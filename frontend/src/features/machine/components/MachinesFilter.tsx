@@ -43,7 +43,7 @@ export function MachinesFilter() {
   const store = useMachineStore();
 
   return (
-    <div className="flex flex-col md:flex-row items-start md:items-center gap-3 px-6 py-4 border-b border-white/[0.05] bg-zinc-950 flex-shrink-0 flex-wrap">
+    <div className="flex flex-col md:flex-row items-start md:items-center gap-3 px-4 sm:px-6 py-4 border-b border-white/[0.05] bg-zinc-950 flex-shrink-0 flex-wrap">
       {/* Search */}
       <div className="relative w-full md:w-72">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
@@ -52,7 +52,7 @@ export function MachinesFilter() {
           placeholder="Search machine ID or name..."
           value={store.searchQuery}
           onChange={(e) => store.setSearchQuery(e.target.value)}
-          className="pl-9 bg-zinc-900/50 border-white/10 text-white placeholder:text-white/30 h-10"
+          className="pl-9 bg-zinc-900/50 border-white/10 text-white placeholder:text-white/30 h-10 w-full"
         />
       </div>
 

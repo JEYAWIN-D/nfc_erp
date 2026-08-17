@@ -22,8 +22,8 @@ export function WorkersKPIs() {
   };
 
   return (
-    <div className="flex-shrink-0 px-6 py-4 border-b border-white/[0.05] bg-zinc-950">
-      <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-4">
+    <div className="flex-shrink-0 px-4 sm:px-6 py-4 border-b border-white/[0.05] bg-zinc-950">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         {KPI_CONFIG.map((kpi, idx) => {
           const Icon = kpi.icon;
           return (

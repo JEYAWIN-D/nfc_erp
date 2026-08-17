@@ -11,19 +11,19 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, breadcrumbs, children, className }: PageHeaderProps) {
   return (
-    <div className={cn("flex flex-col md:flex-row md:items-start justify-between gap-4 border-b border-border/40 pb-6 mb-6", className)}>
-      <div className="space-y-1.5">
+    <div className={cn("flex flex-col md:flex-row md:items-start justify-between gap-3 border-b border-border/40 pb-4 mb-4 md:pb-6 md:mb-6", className)}>
+      <div className="space-y-1 min-w-0">
         {breadcrumbs && (
-          <div className="mb-3">
+          <div className="mb-2">
             {breadcrumbs}
           </div>
         )}
-        <h1 className="text-3xl font-bold tracking-tight text-foreground">{title}</h1>
+        <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold tracking-tight text-foreground leading-tight">{title}</h1>
         {description && (
-          <p className="text-sm text-muted-foreground max-w-2xl">{description}</p>
+          <p className="hidden sm:block text-sm text-muted-foreground max-w-2xl">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-3 shrink-0 flex-wrap mt-2 md:mt-0">{children}</div>}
+      {children && <div className="flex items-center gap-2 shrink-0 flex-wrap md:mt-0">{children}</div>}
     </div>
   );
 }

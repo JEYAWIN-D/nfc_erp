@@ -48,3 +48,7 @@
 [2026-08-15T04:47:05.943Z] Invalid token error: jwt malformed (token: demo-mock-jwt-token)
 [2026-08-15T04:47:05.966Z] Invalid token error: jwt malformed (token: demo-mock-jwt-token)
 [2026-08-15T04:47:05.975Z] Invalid token error: jwt malformed (token: demo-mock-jwt-token)
+[2026-08-17T04:03:20.028Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjcsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc4Njc2OTQ3NywiZXhwIjoxNzg2ODU1ODc3fQ.ub9gUjByChnuHE1vcARLrd362NvYGlE7x6Iem4pso8U)
+[2026-08-17T04:03:20.055Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjcsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc4Njc2OTQ3NywiZXhwIjoxNzg2ODU1ODc3fQ.ub9gUjByChnuHE1vcARLrd362NvYGlE7x6Iem4pso8U)
+[2026-08-17T04:03:20.062Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjcsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc4Njc2OTQ3NywiZXhwIjoxNzg2ODU1ODc3fQ.ub9gUjByChnuHE1vcARLrd362NvYGlE7x6Iem4pso8U)
+[2026-08-17T04:03:20.071Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjcsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc4Njc2OTQ3NywiZXhwIjoxNzg2ODU1ODc3fQ.ub9gUjByChnuHE1vcARLrd362NvYGlE7x6Iem4pso8U)

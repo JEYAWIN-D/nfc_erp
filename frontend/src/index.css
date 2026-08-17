@@ -129,13 +129,32 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+    box-sizing: border-box;
     }
   body {
     @apply bg-background text-foreground;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
     }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
     }
+
+  /* Ensure tables don't overflow on mobile */
+  table {
+    width: 100%;
+  }
+
+  /* Minimum touch target for interactive elements */
+  button, a, [role="button"] {
+    min-height: 36px;
+  }
+
+  /* Mobile: prevent text overflow in cells */
+  td, th {
+    word-break: break-word;
+  }
 }
 
 @layer utilities {

@@ -32,40 +32,76 @@ export class MachineRepository {
       ...(status && { status }),
     };
 
+    // For large limit queries (floor view) use a slim select to avoid huge payloads.
+    // Only full includes when limit <= 100 (detail/paginated views).
+    const isSlimRequest = Number(limit) > 100;
+
     const [total, data] = await Promise.all([
       prisma.machine.count({ where }),
-      prisma.machine.findMany({
-        where,
-        skip,
-        take: Number(limit),
-        orderBy: {
-          [sortBy]: sortOrder,
-        },
-        include: {
-          department: true,
-          machineType: true,
-          terminal: true,
-          room: true,
-          assignments: {
-            where: { status: "ACTIVE" },
-            include: { worker: true, operation: true, shift: true }
-          },
-          bundles: {
-            where: { status: "IN_PROGRESS" },
-            take: 1
-          },
-          productionTasks: {
-            where: { status: { in: ["ASSIGNED", "RUNNING"] } },
+      isSlimRequest
+        ? prisma.machine.findMany({
+            where,
+            skip,
+            take: Number(limit),
+            orderBy: { [sortBy]: sortOrder },
+            select: {
+              id: true,
+              machineCode: true,
+              machineName: true,
+              status: true,
+              roomId: true,
+              rowIndex: true,
+              positionIndex: true,
+              departmentId: true,
+              machineTypeId: true,
+              department: { select: { id: true, name: true } },
+              machineType: { select: { id: true, name: true } },
+              terminal: { select: { id: true, terminalCode: true, status: true, lastHeartbeat: true } },
+              assignments: {
+                where: { status: "ACTIVE" },
+                take: 1,
+                select: {
+                  id: true, operationId: true, shiftId: true, assignedAt: true,
+                  worker: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },
+                  operation: { select: { id: true, operationName: true } },
+                  shift: { select: { id: true, shiftName: true } },
+                }
+              },
+              productionTasks: {
+                where: { status: { in: ["ASSIGNED", "RUNNING"] } },
+                take: 1,
+                select: {
+                  id: true, targetQuantity: true, completedQuantity: true, bundleId: true, createdAt: true,
+                  operation: { select: { id: true, operationName: true } },
+                  worker: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },
+                  productionOrder: { select: { id: true, orderNumber: true, styleName: true } },
+                  department: { select: { id: true, name: true } },
+                }
+              },
+            }
+          })
+        : prisma.machine.findMany({
+            where,
+            skip,
+            take: Number(limit),
+            orderBy: { [sortBy]: sortOrder },
             include: {
-              productionOrder: true,
               department: true,
-              operation: true,
-              worker: true
-            },
-            take: 1
-          }
-        }
-      })
+              machineType: true,
+              terminal: true,
+              room: true,
+              assignments: {
+                where: { status: "ACTIVE" },
+                include: { worker: true, operation: true, shift: true }
+              },
+              bundles: { where: { status: "IN_PROGRESS" }, take: 1 },
+              productionTasks: {
+                where: { status: { in: ["ASSIGNED", "RUNNING"] } },
+                include: { productionOrder: true, department: true, operation: true, worker: true },
+                take: 1
+              }
+            }
+          })
     ]);
 
     return {

@@ -245,7 +245,7 @@ export function useFactoryData(): {
     
     const intervalId = setInterval(() => {
       loadData();
-    }, 15000);
+    }, 60000); // 60s fallback poll — real-time via WebSocket events above
 
     socketService.connect();
     
