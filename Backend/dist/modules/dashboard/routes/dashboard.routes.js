@@ -11,4 +11,5 @@ router.get('/production', dashboard_controller_1.dashboardController.getProducti
 router.get('/qc', dashboard_controller_1.dashboardController.getQCSummary.bind(dashboard_controller_1.dashboardController));
 router.get('/attendance', dashboard_controller_1.dashboardController.getAttendanceSummary.bind(dashboard_controller_1.dashboardController));
 router.get('/live-floor', dashboard_controller_1.dashboardController.getLiveFloor.bind(dashboard_controller_1.dashboardController));
+router.get('/extended-features', dashboard_controller_1.dashboardController.getExtendedFeatures.bind(dashboard_controller_1.dashboardController));
 exports.dashboardRoutes = router;

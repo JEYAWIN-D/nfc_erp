@@ -7,6 +7,7 @@ const express_1 = require("express");
 const department_routes_1 = __importDefault(require("../modules/department/routes/department.routes"));
 const worker_routes_1 = __importDefault(require("../modules/worker/routes/worker.routes"));
 const machine_routes_1 = __importDefault(require("../modules/machine/routes/machine.routes"));
+const machine_type_routes_1 = __importDefault(require("../modules/machine-type/routes/machine-type.routes"));
 const operation_routes_1 = __importDefault(require("../modules/operation/routes/operation.routes"));
 const shift_routes_1 = __importDefault(require("../modules/shift/routes/shift.routes"));
 const assignment_routes_1 = __importDefault(require("../modules/assignment/routes/assignment.routes"));
@@ -23,11 +24,19 @@ const tag_routes_1 = __importDefault(require("../modules/tag/routes/tag.routes")
 const stage_log_routes_1 = __importDefault(require("../modules/stage-log/routes/stage-log.routes"));
 const qc_check_routes_1 = __importDefault(require("../modules/qc-check/routes/qc-check.routes"));
 const iot_routes_1 = __importDefault(require("../modules/iot/routes/iot.routes"));
+const auth_routes_1 = __importDefault(require("../modules/auth/routes/auth.routes"));
+const auth_middleware_1 = require("../middleware/auth.middleware");
 const prisma_1 = __importDefault(require("../config/prisma"));
 const router = (0, express_1.Router)();
+// Public routes
+router.use("/auth", auth_routes_1.default);
+router.use("/iot", iot_routes_1.default); // Terminals might need separate auth, keeping public for now
+// Protected routes
+router.use(auth_middleware_1.requireAuth);
 router.use("/departments", department_routes_1.default);
 router.use("/workers", worker_routes_1.default);
 router.use("/machines", machine_routes_1.default);
+router.use("/machine-types", machine_type_routes_1.default);
 router.use("/operations", operation_routes_1.default);
 router.use("/shifts", shift_routes_1.default);
 router.use("/assignments", assignment_routes_1.default);
@@ -43,7 +52,6 @@ router.use("/planning", planning_routes_1.planningRoutes);
 router.use("/tags", tag_routes_1.default);
 router.use("/stage-logs", stage_log_routes_1.default);
 router.use("/qc-checks", qc_check_routes_1.default);
-router.use("/iot", iot_routes_1.default);
 // Lightweight skills list — no dedicated module needed yet
 const skillsRouter = (0, express_1.Router)();
 skillsRouter.get("/", async (_req, res) => {

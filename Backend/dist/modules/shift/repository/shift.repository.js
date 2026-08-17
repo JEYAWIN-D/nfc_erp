@@ -38,9 +38,25 @@ class ShiftRepository {
         };
     }
     async findById(id) {
-        return prisma_1.default.shift.findUnique({
+        const shift = await prisma_1.default.shift.findUnique({
             where: { id },
+            include: {
+                assignments: {
+                    where: { status: "ACTIVE" },
+                    include: {
+                        worker: {
+                            include: {
+                                department: true,
+                                grade: true
+                            }
+                        },
+                        machine: true,
+                        operation: true
+                    }
+                }
+            }
         });
+        return shift;
     }
     async findByCode(shiftCode) {
         return prisma_1.default.shift.findUnique({

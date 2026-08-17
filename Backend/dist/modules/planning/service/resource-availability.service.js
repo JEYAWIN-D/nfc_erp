@@ -16,34 +16,57 @@ class ResourceAvailabilityService {
                     ? { skills: { some: { skillId: opts.requiredSkillId } } }
                     : {}),
             },
-            include: {
-                skills: { include: { skill: true } },
-                grade: true,
-                department: true,
-                assignments: { where: { status: "ACTIVE" } }
+            select: {
+                id: true,
+                firstName: true,
+                lastName: true,
+                employeeCode: true,
+                departmentId: true,
+                gradeId: true,
+                grade: { select: { id: true, code: true, name: true, priority: true } },
+                department: { select: { id: true, name: true } },
+                skills: {
+                    select: {
+                        skillId: true,
+                        skill: { select: { id: true, name: true, code: true } }
+                    }
+                },
+                assignments: {
+                    where: { status: "ACTIVE" },
+                    take: 1,
+                    select: { id: true, operationId: true, shiftId: true }
+                }
             },
             orderBy: { grade: { priority: "asc" } },
+            take: 200,
         });
     }
     async getAvailableMachines(opts) {
         return prisma_1.default.machine.findMany({
             where: {
                 status: "ACTIVE",
-                assignments: { none: { status: "ACTIVE" } },
                 ...(opts?.departmentId ? { departmentId: opts.departmentId } : {}),
             },
-            include: {
-                machineType: true,
-                department: true,
-                room: true,
-                assignments: { where: { status: "ACTIVE" } }
+            select: {
+                id: true,
+                machineCode: true,
+                machineName: true,
+                departmentId: true,
+                machineTypeId: true,
+                roomId: true,
+                rowIndex: true,
+                positionIndex: true,
+                machineType: { select: { id: true, name: true, code: true } },
+                department: { select: { id: true, name: true } },
+                room: { select: { id: true, name: true } },
+                assignments: {
+                    where: { status: "ACTIVE" },
+                    take: 1,
+                    select: { id: true, workerId: true, operationId: true }
+                }
             },
-            orderBy: [
-                { roomId: "asc" },
-                { rowIndex: "asc" },
-                { positionIndex: "asc" },
-                { id: "asc" }
-            ]
+            orderBy: [{ id: "asc" }],
+            take: 200,
         });
     }
 }

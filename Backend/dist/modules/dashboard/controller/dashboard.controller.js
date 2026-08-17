@@ -66,6 +66,15 @@ class DashboardController {
             next(error);
         }
     }
+    async getExtendedFeatures(req, res, next) {
+        try {
+            const extended = await dashboard_service_1.dashboardService.getExtendedFeatures();
+            res.status(200).json(extended);
+        }
+        catch (error) {
+            next(error);
+        }
+    }
 }
 exports.DashboardController = DashboardController;
 exports.dashboardController = new DashboardController();

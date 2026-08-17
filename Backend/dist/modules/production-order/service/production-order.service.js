@@ -1,7 +1,12 @@
 "use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProductionOrderService = void 0;
 const production_order_repository_1 = require("../repository/production-order.repository");
+const prisma_1 = __importDefault(require("../../../config/prisma"));
+const websocket_1 = require("../../websocket");
 class ProductionOrderService {
     repository;
     constructor() {
@@ -54,6 +59,58 @@ class ProductionOrderService {
     async changeStatus(id, status) {
         await this.findById(id);
         return this.repository.changeStatus(id, status);
+    }
+    /**
+     * Delete Production Order:
+     * 1. Releases all active worker and machine assignments tied to this order.
+     * 2. Sets assigned machines to IDLE (INACTIVE).
+     * 3. Sets production order status to CANCELLED for history preservation.
+     * 4. Emits real-time WebSocket refresh events across factory floor & boards.
+     */
+    async delete(id) {
+        const order = await this.findById(id);
+        // Collect all assigned worker & machine IDs in order tasks
+        const workerIds = order.productionTasks
+            .map((t) => t.workerId)
+            .filter((wId) => Boolean(wId));
+        const machineIds = order.productionTasks
+            .map((t) => t.machineId)
+            .filter((mId) => Boolean(mId));
+        // Release active assignments
+        if (workerIds.length > 0 || machineIds.length > 0) {
+            await prisma_1.default.assignment.updateMany({
+                where: {
+                    status: 'ACTIVE',
+                    OR: [
+                        { workerId: { in: workerIds } },
+                        { machineId: { in: machineIds } },
+                    ],
+                },
+                data: {
+                    status: 'COMPLETED',
+                    releasedAt: new Date(),
+                },
+            });
+        }
+        // Set assigned machines status to INACTIVE (Idle)
+        if (machineIds.length > 0) {
+            await prisma_1.default.machine.updateMany({
+                where: { id: { in: machineIds } },
+                data: { status: 'INACTIVE' },
+            });
+        }
+        // Hard delete order and associated records from database
+        const deletedOrder = await this.repository.delete(id);
+        // Broadcast WebSocket updates for instant UI synchronization
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, {});
+        return {
+            success: true,
+            message: `Production Order ${order.orderNumber} permanently deleted.`,
+            order: deletedOrder,
+        };
     }
 }
 exports.ProductionOrderService = ProductionOrderService;

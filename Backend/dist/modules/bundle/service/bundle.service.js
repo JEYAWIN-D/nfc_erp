@@ -8,6 +8,7 @@ const bundle_repository_1 = require("../repository/bundle.repository");
 const prisma_1 = __importDefault(require("../../../config/prisma"));
 const client_1 = require("@prisma/client");
 const websocket_1 = require("../../websocket");
+const bundle_rules_1 = require("../shared/bundle-rules");
 class BundleService {
     repository;
     constructor() {
@@ -48,7 +49,8 @@ class BundleService {
         return bundle;
     }
     async update(id, data) {
-        await this.findById(id);
+        const bundle = await this.findById(id);
+        bundle_rules_1.BundleRules.validateUnassignment(bundle.status, data);
         if (data.currentWorkerId) {
             const worker = await prisma_1.default.worker.findUnique({ where: { id: data.currentWorkerId } });
             if (!worker)
@@ -69,7 +71,10 @@ class BundleService {
         return updated;
     }
     async changeStatus(id, status) {
-        await this.findById(id);
+        const bundle = await this.findById(id);
+        if (status === client_1.BundleStatus.IN_PROGRESS) {
+            await bundle_rules_1.BundleRules.validateInProgressTransition(id, bundle.productionOrderId, bundle.currentWorkerId, bundle.currentMachineId);
+        }
         const updated = await this.repository.changeStatus(id, status);
         let eventName = websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED;
         if (status === client_1.BundleStatus.IN_PROGRESS)
