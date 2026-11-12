@@ -50,4 +50,29 @@ export class TerminalService {
 
     return updated;
   }
+
+  async recordHeartbeat(identifier: string | number, ipAddress?: string) {
+    let terminal = typeof identifier === 'number'
+      ? await this.terminalRepo.findById(identifier)
+      : await this.terminalRepo.findByCode(identifier);
+
+    if (!terminal && typeof identifier === 'string' && !isNaN(Number(identifier))) {
+      terminal = await this.terminalRepo.findById(Number(identifier));
+    }
+
+    if (!terminal) {
+      throw new Error(`Terminal ${identifier} not found`);
+    }
+
+    const updated = await this.terminalRepo.update(terminal.id, {
+      lastHeartbeat: new Date(),
+      status: RecordStatus.ACTIVE,
+      ...(ipAddress ? { ipAddress } : {})
+    });
+
+    websocketService.publish('terminal.heartbeat', updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+
+    return updated;
+  }
 }

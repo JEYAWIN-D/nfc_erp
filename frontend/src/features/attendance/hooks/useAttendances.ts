@@ -1,5 +1,7 @@
-import { useQuery } from '@tanstack/react-query';
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { attendanceService } from '../services/attendance.service';
+import { socketService } from '@/services/socket';
 
 export function useAttendances(params?: any) {
   return useQuery({
@@ -10,6 +12,25 @@ export function useAttendances(params?: any) {
 }
 
 export function useTodayAttendances() {
+  const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const socket = socketService.connect();
+    const handleUpdate = () => {
+      queryClient.invalidateQueries({ queryKey: ['attendances'] });
+    };
+
+    socket.on('attendance.in', handleUpdate);
+    socket.on('attendance.out', handleUpdate);
+    socket.on('attendance.updated', handleUpdate);
+
+    return () => {
+      socket.off('attendance.in', handleUpdate);
+      socket.off('attendance.out', handleUpdate);
+      socket.off('attendance.updated', handleUpdate);
+    };
+  }, [queryClient]);
+
   return useQuery({
     queryKey: ['attendances', 'today'],
     queryFn: () => attendanceService.getTodayAttendances(),

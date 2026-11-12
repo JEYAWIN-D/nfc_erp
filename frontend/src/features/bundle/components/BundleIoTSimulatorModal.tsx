@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Radio, Activity, CheckCircle, AlertTriangle } from 'lucide-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import axios from 'axios';
+import api from '@/services/axios';
 import { toast } from 'sonner';
 import type { Bundle } from '../types/bundle.types';
 
@@ -18,7 +18,7 @@ export function BundleIoTSimulatorModal({ isOpen, onClose, bundle }: BundleIoTSi
 
   const scanMutation = useMutation({
     mutationFn: async (payload: { tagCode: string; workerCardId: string; terminalCode: string }) => {
-      const response = await axios.post('/api/iot/scan', payload);
+      const response = await api.post('/iot/scan', payload);
       return response.data;
     },
     onSuccess: (data) => {

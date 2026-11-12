@@ -44,7 +44,10 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
 
     const record = recordsMap.get(key)!;
 
-    if (tap.attendanceType === 'CHECK_IN') {
+    const isCheckIn = tap.attendanceType === 'CHECK_IN' || tap.attendanceType === 'IN';
+    const isCheckOut = tap.attendanceType === 'CHECK_OUT' || tap.attendanceType === 'OUT';
+
+    if (isCheckIn) {
       record.checkIn = tap.tapTime;
       record.status = 'present';
       
@@ -53,7 +56,7 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
         record.isLate = true;
         record.lateMinutes = Math.floor((checkInDate.getTime() - new Date(checkInDate).setHours(8, 0, 0, 0)) / 60000);
       }
-    } else if (tap.attendanceType === 'CHECK_OUT') {
+    } else if (isCheckOut) {
       record.checkOut = tap.tapTime;
     }
 
@@ -70,14 +73,21 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
 };
 
 export const mapAttendanceAPIToNFCEvent = (tap: AttendanceAPIResponse): NFCEvent => {
+  const rawType = (tap.attendanceType || '').toUpperCase();
+  const normalizedType = rawType === 'IN' || rawType === 'CHECK_IN'
+    ? 'check_in'
+    : rawType === 'OUT' || rawType === 'CHECK_OUT'
+    ? 'check_out'
+    : (rawType.toLowerCase() as any);
+
   return {
     id: `evt_${tap.id}`,
     workerId: String(tap.workerId),
     workerName: tap.worker ? `${tap.worker.firstName} ${tap.worker.lastName}` : 'Unknown',
     department: tap.worker?.department || 'Sewing',
     timestamp: tap.tapTime,
-    terminalId: tap.terminal?.ipAddress || 'TERM-01', // Fallback
-    type: tap.attendanceType.toLowerCase() as any,
+    terminalId: tap.terminal?.terminalCode || tap.terminal?.terminalName || tap.terminal?.ipAddress || 'TERM-01',
+    type: normalizedType,
     machineId: tap.machine?.machineCode,
   };
 };

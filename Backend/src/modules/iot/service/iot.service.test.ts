@@ -7,7 +7,7 @@ jest.mock('../../../config/prisma', () => ({
     $transaction: jest.fn((callback) => callback(prisma)),
     bundleTagAssignment: { findUnique: jest.fn() },
     worker: { findUnique: jest.fn() },
-    terminal: { findUnique: jest.fn() },
+    terminal: { findUnique: jest.fn(), update: jest.fn() },
     assignment: { findFirst: jest.fn() },
     bundleStageLog: { findFirst: jest.fn(), update: jest.fn(), create: jest.fn() },
     productionTask: { findFirst: jest.fn(), update: jest.fn() },

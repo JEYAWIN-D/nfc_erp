@@ -95,5 +95,25 @@ class TerminalController {
             });
         }
     }
+    async heartbeat(req, res) {
+        try {
+            const identifier = req.params.id || req.body.terminalCode || req.body.id;
+            if (!identifier)
+                throw new Error("Terminal identifier is required");
+            const ipAddress = req.body.ipAddress || req.ip;
+            const result = await terminalService.recordHeartbeat(identifier, ipAddress);
+            return res.status(200).json({
+                success: true,
+                message: "Heartbeat captured successfully",
+                data: result,
+            });
+        }
+        catch (error) {
+            return res.status(400).json({
+                success: false,
+                message: error.message || "Failed to record heartbeat",
+            });
+        }
+    }
 }
 exports.TerminalController = TerminalController;

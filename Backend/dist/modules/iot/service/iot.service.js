@@ -36,6 +36,13 @@ class IotService {
             const openLog = await tx.bundleStageLog.findFirst({
                 where: { bundleId: tag.bundle.id, tagId: tag.id, operationId: operation.id, outTime: null }
             });
+            // Scan activity confirms terminal is alive and communicating
+            if (tx.terminal?.update) {
+                await tx.terminal.update({
+                    where: { id: terminal.id },
+                    data: { lastHeartbeat: new Date() },
+                });
+            }
             if (openLog) {
                 // SCAN OUT
                 await tx.bundleStageLog.update({ where: { id: openLog.id }, data: { outTime: new Date() } });
@@ -58,7 +65,25 @@ class IotService {
                 if (isFinalOperation && task && task.status !== "COMPLETED") {
                     await tx.productionTask.update({ where: { id: task.id }, data: { status: "COMPLETED" } });
                 }
+                const now = new Date();
                 websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, updatedBundle);
+                websocket_1.websocketService.broadcast('BUNDLE_UPDATED', updatedBundle);
+                websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.FACTORY_TICKER_EVENT, {
+                    id: Date.now(),
+                    machineId: terminal.machine.id,
+                    status: isFinalOperation ? 'idle' : 'running',
+                    note: `Bundle ${tag.bundle.bundleNumber} scanned OUT (${operation.operationName})${isFinalOperation ? ' -> QC' : ''}`,
+                    changedAt: now.toISOString(),
+                    machine: {
+                        machineCode: terminal.machine.machineCode,
+                        machineName: terminal.machine.machineName,
+                    },
+                });
+                websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_STATUS_CHANGED, {
+                    machineId: terminal.machine.id,
+                    status: isFinalOperation ? 'idle' : 'running',
+                    changedAt: now,
+                });
                 return { action: "SCAN_OUT", bundle: tag.bundle.bundleNumber, operation: operation.operationName, movedToQC: isFinalOperation };
             }
             else {
@@ -76,7 +101,25 @@ class IotService {
                     where: { id: tag.bundle.id },
                     data: { currentOperationId: operation.id, currentMachineId: terminal.machine.id, currentWorkerId: worker.id, status: "IN_PROGRESS" }
                 });
+                const now = new Date();
                 websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, updatedBundle);
+                websocket_1.websocketService.broadcast('BUNDLE_UPDATED', updatedBundle);
+                websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.FACTORY_TICKER_EVENT, {
+                    id: Date.now(),
+                    machineId: terminal.machine.id,
+                    status: 'running',
+                    note: `Bundle ${tag.bundle.bundleNumber} scanned IN for ${operation.operationName}`,
+                    changedAt: now.toISOString(),
+                    machine: {
+                        machineCode: terminal.machine.machineCode,
+                        machineName: terminal.machine.machineName,
+                    },
+                });
+                websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_STATUS_CHANGED, {
+                    machineId: terminal.machine.id,
+                    status: 'running',
+                    changedAt: now,
+                });
                 return { action: "SCAN_IN", bundle: tag.bundle.bundleNumber, operation: operation.operationName };
             }
         });

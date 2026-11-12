@@ -213,11 +213,13 @@ export function useFactoryData(): {
     };
 
     socket.on('BUNDLE_UPDATED', handleBundleUpdated);
+    socket.on('bundle.updated', handleBundleUpdated);
 
     return () => { 
       mounted = false; 
       clearInterval(intervalId);
       socket.off('BUNDLE_UPDATED', handleBundleUpdated);
+      socket.off('bundle.updated', handleBundleUpdated);
     };
   }, []);
 

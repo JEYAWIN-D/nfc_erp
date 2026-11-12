@@ -4,6 +4,8 @@ const express_1 = require("express");
 const terminal_controller_1 = require("../controller/terminal.controller");
 const router = (0, express_1.Router)();
 const terminalController = new terminal_controller_1.TerminalController();
+router.post("/heartbeat", terminalController.heartbeat);
+router.post("/:id/heartbeat", terminalController.heartbeat);
 router.post("/", terminalController.createTerminal);
 router.get("/", terminalController.getAllTerminals);
 router.get("/:id", terminalController.getTerminalById);
