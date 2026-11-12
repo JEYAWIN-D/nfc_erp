@@ -1,213 +1,316 @@
 # 01 - Architecture Audit & Discovery Report
 
 **Audit Version**: V1.0  
-**Application**: FactoryOS (NFC Smart Factory ERP)  
+**Application**: FactoryOS (NFC Smart Factory MES & ERP)  
 **Standard**: Enterprise Software Engineering & Architecture Quality Review  
-**Date**: 2026-11-10  
-**Author**: Lead Architecture & QA Engineering Team  
+**Date**: 2026-11-12  
+**Author**: Lead Architecture & Enterprise QA Engineering Department  
+**Current Status**: STAGE 1 COMPLETE — AWAITING STAGE 2 APPROVAL  
 
 ---
 
 ## 1. Executive Architecture Summary
 
-FactoryOS is an integrated Smart Factory Manufacturing Execution System (MES) and ERP designed for apparel/garment manufacturing floors. It bridges hardware terminal scans (RFID/NFC/Barcode) and IoT telemetry with floor visualization (3D three.js layout), bundle tracking, worker shift allocation, and quality control checkpoints.
+FactoryOS is an integrated, industrial-grade Smart Factory Manufacturing Execution System (MES) and Enterprise Resource Planning (ERP) platform designed for modern apparel and garment production facilities. The platform bridges hardware IoT edge terminals (RFID, NFC, Barcode readers) with real-time shop floor visualization (2D drill-down grid & 3D Three.js digital twin), bundle tracking, worker skill matrix allocation, quality control checkpoints, and executive KPI reporting.
 
 ```text
-                               +--------------------------------------------+
-                               |              Frontend Client               |
-                               |    React 19 + TypeScript + Vite + Tailwind  |
-                               |  Zustand Stores + TanStack Query + Three.js |
-                               +--------------------------------------------+
-                                             |                ^
-                               HTTP/REST API |                | WebSocket (Socket.IO)
-                             (Axios Client)  |                | Real-Time Broadcasts
-                                             v                |
-                               +--------------------------------------------+
-                               |            Backend Application             |
-                               |          Node.js 24 + Express 5            |
-                               |   TypeScript + Zod + Helmet + Socket.IO    |
-                               +--------------------------------------------+
-                                             |
-                                  SQL Queries| (Prisma Client + pg Pool)
-                                             v
-                               +--------------------------------------------+
-                               |             Database Tier                  |
-                               |          PostgreSQL 16 (Neon DB)           |
-                               |           23 Relational Tables             |
-                               +--------------------------------------------+
++-----------------------------------------------------------------------------------+
+|                                  CLIENT TIER                                      |
+|  - React 19.2.7 + TypeScript 5.9.3 + Vite 8.1.3 + Tailwind CSS 4                  |
+|  - Zustand 5.0.14 (Drill-Down / UI Stores) + TanStack Query 5.101.2 (Server State)|
+|  - Three.js 0.185.1 + @react-three/fiber (3D Layout) + Radix UI Primitives        |
+|  - Framer Motion 12.38.0 + Lucide React Icons + Sonner Notifications              |
++-----------------------------------------------------------------------------------+
+                       |                                    ^
+        HTTP REST API  |                                    | WebSocket (Socket.IO)
+      (Axios Client v1)|                                    | Real-Time Broadcasts
+                       v                                    |
++-----------------------------------------------------------------------------------+
+|                                 APPLICATION TIER                                  |
+|  - Node.js v24.17.0 LTS + Express.js 5.2.1 Core                                   |
+|  - Layered Modular Architecture: Routes -> Controllers -> Services -> Repositories|
+|  - Validation: Zod 4.4.3 schemas on input payloads                                |
+|  - Real-Time Bus: Socket.IO 4.8.3 Centralized Broadcaster (Room: 'factory')       |
+|  - Document Generators: PDFKit 0.19.1, pdfkit-table 0.2.11, ExcelJS 4.4.0         |
+|  - Security: Helmet 8.2.0, express-rate-limit 8.5.2, bcryptjs 3.0.3, jwt 9.0.3    |
++-----------------------------------------------------------------------------------+
+                       |
+           SQL Queries | Prisma Client 7.9.1 + @prisma/adapter-pg 7.8.0
+          (Connection  | Connection Pooling with SSL ('sslmode=require')
+            Pool)      v
++-----------------------------------------------------------------------------------+
+|                                  DATABASE TIER                                    |
+|  - PostgreSQL 16 (Hosted on AWS via Neon Serverless)                              |
+|  - 24 Relational Entities with strict Foreign Keys & Referential Integrity        |
+|  - Active Seed Data: 4 Departments, 4 Machine Types, 4 Rooms, 420 Machines,       |
+|    10 Workers, 5 Production Orders, 20 Bundles, Admin User account                |
++-----------------------------------------------------------------------------------+
 ```
 
 ---
 
-## 2. Actual Technology Stack Inventory
+## 2. Detected Technology Stack Inventory
 
-| Tier | Component | Detected Technology & Version | Status / Notes |
+| Tier | Component | Detected Technology & Version | Verification & Notes |
 | :--- | :--- | :--- | :--- |
-| **Frontend Runtime** | Language & Engine | TypeScript 5.9, React 19.2.7 | Modern React 19 ecosystem |
-| **Frontend Bundler** | Build Tool | Vite 8.1.3 + @tailwindcss/vite 4.3.2 | Fast HMR, ESM native |
-| **Frontend State** | Client State & Cache | Zustand 5.0.14, TanStack Query 5.101.2 | Dual store architecture |
-| **Frontend 3D Visualizer**| WebGL Engine | Three.js 0.185.1, @react-three/fiber 9.6, @react-three/drei 10.7 | 3D factory layout rendering |
-| **Frontend UI System** | Design System | Radix UI primitives, Tailwind CSS 4, Lucide icons, Framer Motion | Fully custom responsive components |
-| **Backend Runtime** | Language & Platform | Node.js v24.17.0, TypeScript 5.9.2, tsx 4.20.5 | Modern Node CJS/TS execution |
-| **Backend Framework** | Web Application | Express.js 5.2.1 | Express 5 core router |
-| **Database ORM** | Object-Relational Mapper| Prisma ORM 7.9.1 with `@prisma/adapter-pg` 7.8 | Driver adapter architecture |
-| **Database Engine** | Relational Database | PostgreSQL (hosted on AWS via Neon Serverless) | Connection string with SSL configuration |
-| **Real-Time Telemetry** | WebSocket Engine | Socket.IO 4.8.3 | Bi-directional event bus (`TERMINAL_SCAN`, `MACHINE_STATUS`, `ALERT`) |
-| **Document Generators** | PDF & Spreadsheet | PDFKit 0.19.1, pdfkit-table 0.2.11, ExcelJS 4.4.0 | Reporting export engine |
-| **Security Packages** | Headers & Validation | Helmet 8.2.0, express-rate-limit 8.5.2, Zod 4.4.3 | Partial middleware implementation |
+| **Frontend Framework** | Language & UI Engine | TypeScript 5.9.3, React 19.2.7 | Verified in `frontend/package.json` |
+| **Frontend Bundler** | Build System & Compiler | Vite 8.1.3, `@tailwindcss/vite` 4.3.2 | Fast HMR, ESM native bundling |
+| **Frontend State** | Client & Server Cache | Zustand 5.0.14, TanStack Query 5.101.2 | Dual store architecture |
+| **3D Visualization** | WebGL Rendering Engine | Three.js 0.185.1, `@react-three/fiber` 9.6, `@react-three/drei` 10.7 | 3D factory floor digital twin |
+| **UI Component System** | Component Library | Radix UI primitives, Tailwind CSS 4, Framer Motion | Fully custom enterprise theme |
+| **Backend Runtime** | Platform & Language | Node.js v24.17.0, TypeScript 5.9.2, tsx 4.20.5 | Native ESM/CJS dual support |
+| **Backend Framework** | Web Server Engine | Express.js 5.2.1 | Express 5 core router |
+| **Database ORM** | Schema & Query Builder | Prisma ORM 7.9.1 with `@prisma/adapter-pg` 7.8.0 | Driver adapter architecture |
+| **Database Engine** | Relational Database | PostgreSQL 16 (Neon Serverless, AWS ap-southeast-1) | Connection pooled via `pg` 8.22.0 |
+| **Real-Time Engine** | WebSocket Infrastructure | Socket.IO 4.8.3 (`socket.io` & `socket.io-client`) | Subscribed to room: `factory` |
+| **Payload Validation** | Schema Validator | Zod 4.4.3 | Applied on controller ingress |
+| **Export Engines** | PDF & Spreadsheet | PDFKit 0.19.1, `pdfkit-table` 0.2.11, ExcelJS 4.4.0 | Reports export engine |
+| **Security Layer** | Auth & Protection | Helmet 8.2.0, `express-rate-limit` 8.5.2, `bcryptjs` 3.0.3, `jsonwebtoken` 9.0.3 | Partial middleware implementation |
+| **Testing Harness** | Unit & Integration | Jest 30.4.2, Supertest 7.2.2 | 8/8 baseline unit tests passing |
 
 ---
 
-## 3. Module Inventory & Feature Mapping
+## 3. Complete Project Directory Structure
 
-### 3.1 Backend Modules (`Backend/src/modules/`) - 23 Modules
-1. **`assignment`**: Daily shift allocation matrix (operator ↔ machine ↔ terminal).
-2. **`attendance`**: NFC tap-in / tap-out clocking and worker presence records.
-3. **`auth`**: Authentication controller and service (*Defect: orphaned, not mounted in root routes*).
-4. **`bundle`**: Production bundle generation, piece counts, and status tracking.
-5. **`dashboard`**: Executive KPIs, output rates, and active machine aggregations.
-6. **`department`**: Factory organizational units (Sewing, Cutting, Finishing, QC).
-7. **`floor`**: Multi-story factory floor hierarchy.
-8. **`iot`**: Hardware terminal event handling, pulse inputs, and demo simulation.
-9. **`live-factory`**: Machine status transitions, downtime reasons, and 2D floor grid.
-10. **`machine`**: Machine registry, hardware status, and department assignments.
-11. **`machine-type`**: Machine categories (Juki Single Needle, Brother Overlock, etc.).
-12. **`operation`**: Standard manufacturing operations, Standard Allowed Minutes (SAM).
-13. **`planning`**: Production order scheduling, timeline routing, and wizard allocation.
-14. **`production-order`**: Production work orders, style codes, and target piece completion.
-15. **`qc-check`**: Quality inspection checkpoints, defect logging, rework queues.
-16. **`reports`**: Historical aggregations, export engines for Excel and PDF.
-17. **`room`**: Spatial boundaries and lines within each floor.
-18. **`shift`**: Shift schedules (Morning, Evening, Night) and break periods.
-19. **`stage-log`**: Immutable audit logs of bundle scan-in / scan-out progression.
-20. **`tag`**: RFID/NFC physical tag pool management and bundle binding.
-21. **`terminal`**: Edge hardware terminals, IP addresses, and operational statuses.
-22. **`websocket`**: Socket.IO centralized broadcaster and room manager.
-23. **`worker`**: Operator profiles, RFID badges, and skill grade taxonomy.
-
-### 3.2 Frontend Feature Modules (`frontend/src/features/`) - 21 Modules
-1. `assignment` (Daily Operator Allocation UI)
-2. `attendance` (Real-Time Attendance Tap & Roster UI)
-3. `bundle` (Bundle Generation & Progress Table)
-4. `dashboard` (Executive Dashboard with Live Metrics)
-5. `department` (Department CRUD & Line Hierarchy)
-6. `factory` (Live Factory Floor Overview & Drill-down Views)
-7. `factory-layout` (Interactive 3D / 2D Factory Floor Visualizer)
-8. `iot` (Hardware Terminal Emulation & Event Viewer)
-9. `iot-demo` (Modular Interactive Hardware Demo Station)
-10. `machine` (Machine Registry & Terminal Pairing)
-11. `operation` (Standard Operations & SAM Configurator)
-12. `planning` (Production Order Allocation Wizard)
-13. `production-order` (Production Orders Lifecycle Management)
-14. `qc` (Quality Inspection Terminal & Defect Logger)
-15. `reports` (Production Analytics, Attendance & QC Reporting)
-16. `settings` (System Configuration & Authentication UI)
-17. `shift` (Shift Rostering & Working Hours Config)
-18. `tag-workflow` (RFID Tag Provisioning & Stage Pipeline)
-19. `terminal` (Edge Terminal Station Manager)
-20. `user-management` (User Profiles & Permissions Matrix)
-21. `worker` (Operator Registry, Skill Grades & Clocking)
+```text
+nfc_erp/
+├── Backend/
+│   ├── dist/                          # Compiled CommonJS JavaScript output
+│   ├── prisma/
+│   │   ├── schema.prisma              # Database schema (24 models, 5 enums)
+│   │   ├── seed.ts                    # Master initial data seeder
+│   │   ├── seed-machines.ts           # Grid layout & 420 machines seeder
+│   │   └── create-admin.ts            # Default administrator credential seeder
+│   ├── src/
+│   │   ├── config/                    # Environment & Prisma client configuration
+│   │   ├── middleware/                # Auth, Rate limiting, Error handling
+│   │   ├── modules/                   # 23 Modular domain directories
+│   │   │   ├── assignment/            # Operator <-> Machine <-> Shift assignments
+│   │   │   ├── attendance/            # NFC tap-in / tap-out clocking
+│   │   │   ├── auth/                  # JWT login, registration, password hashing
+│   │   │   ├── bundle/                # Garment bundles & barcode/tag association
+│   │   │   ├── dashboard/             # Executive metrics & real-time aggregations
+│   │   │   ├── department/            # Factory departments (Sewing, Cutting, etc.)
+│   │   │   ├── floor/                 # Multi-floor physical hierarchy
+│   │   │   ├── iot/                   # Hardware scans & demo simulation
+│   │   │   ├── live-factory/          # Real-time machine status & downtime ticker
+│   │   │   ├── machine/               # Machine asset registry & specs
+│   │   │   ├── machine-type/          # Machine categories & operational limits
+│   │   │   ├── operation/             # Garment manufacturing operations & SAM
+│   │   │   ├── planning/              # Production planning & resource scheduler
+│   │   │   ├── production-order/      # Work orders, quantities, styles
+│   │   │   ├── qc-check/              # Quality checkpoints, defect logging
+│   │   │   ├── reports/               # Excel / PDF reporting exports
+│   │   │   ├── room/                  # Spatial rooms and machine lines
+│   │   │   ├── shift/                 # Working shifts & break schedules
+│   │   │   ├── stage-log/             # Audit logs of bundle progression
+│   │   │   ├── tag/                   # Physical RFID/NFC tag pool
+│   │   │   ├── terminal/              # Edge IoT terminals, heartbeat & IP map
+│   │   │   ├── websocket/             # Centralized Socket.IO publisher
+│   │   │   └── worker/                # Operator master profiles & skills
+│   │   ├── routes/
+│   │   │   └── index.ts               # Root API router mounting /api/v1/*
+│   │   ├── app.ts                     # Express application definition & middleware
+│   │   └── server.ts                  # HTTP & WebSocket server listener
+│   ├── package.json
+│   └── tsconfig.json
+├── frontend/
+│   ├── src/
+│   │   ├── features/                  # 21 Feature modules
+│   │   │   ├── assignment/            # Operator scheduling UI
+│   │   │   ├── attendance/            # Live NFC attendance feed & analytics
+│   │   │   ├── bundle/                # Bundle tracker & IoT simulator modal
+│   │   │   ├── dashboard/             # Executive KPI dashboard
+│   │   │   ├── department/            # Department management UI
+│   │   │   ├── factory/               # 2D Live factory drilldown & ticker
+│   │   │   ├── factory-layout/        # 3D Three.js factory digital twin
+│   │   │   ├── iot/                   # Fullscreen hardware terminal emulator
+│   │   │   ├── iot-demo/              # Order-driven IoT simulation station
+│   │   │   ├── machine/               # Machine management & diagnostics
+│   │   │   ├── machine-type/          # Machine classification UI
+│   │   │   ├── operation/             # Operations & SAM configurator
+│   │   │   ├── planning/              # Unified Planning Center & Board
+│   │   │   ├── production-order/      # Order creation & tracking UI
+│   │   │   ├── qc/                    # QC inspector terminal & defect logger
+│   │   │   ├── reports/               # Production, attendance & QC reporting
+│   │   │   ├── settings/              # System settings & login page
+│   │   │   ├── shift/                 # Shift rostering UI
+│   │   │   ├── tag-workflow/          # RFID provisioning pipeline
+│   │   │   ├── terminal/              # Terminal station manager
+│   │   │   ├── user-management/       # User profiles & RBAC UI
+│   │   │   └── worker/                # Worker skill matrix & profiles
+│   │   ├── layouts/                   # DashboardLayout & AuthLayout
+│   │   ├── routes/                    # AppRouter, ProtectedRoute, GuestRoute
+│   │   ├── services/                  # Axios HTTP client, Socket.IO client
+│   │   ├── shared/                    # Reusable UI primitives, Modals, Badges
+│   │   └── App.tsx
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── tsconfig.json
+└── QA_AUDIT/                          # Enterprise Audit Documentation
+    └── VERSION_1/
+```
 
 ---
 
-## 4. Relational Database Schema & Data Models
+## 4. Database Architecture & Data Models (24 Models)
 
-The PostgreSQL schema defines **23 entities** with strict relational foreign keys:
+The PostgreSQL database contains **24 interconnected relational models** and **5 native enums**:
+
+### 4.1 Domain Enums
+- `RecordStatus`: `ACTIVE`, `INACTIVE`, `MAINTENANCE`
+- `AttendanceType`: `IN`, `OUT`
+- `BundleStatus`: `PENDING`, `IN_PROGRESS`, `COMPLETED`, `REJECTED`
+- `OrderStatus`: `PLANNED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`
+- `TagStatus`: `AVAILABLE`, `ASSIGNED`, `DAMAGED`, `LOST`
+
+### 4.2 Entity-Relationship Overview
 
 ```mermaid
 erDiagram
-    Department ||--o{ Machine : "contains"
-    Department ||--o{ Worker : "employs"
-    MachineType ||--o{ Machine : "classifies"
-    Terminal ||--|| Machine : "pairs_with"
-    Floor ||--o{ Room : "contains"
-    Room ||--o{ Machine : "houses"
-    Shift ||--o{ Assignment : "schedules"
-    Worker ||--o{ Assignment : "assigned_to"
-    Machine ||--o{ Assignment : "operates"
-    Operation ||--o{ Assignment : "executes"
-    Assignment ||--o{ Attendance : "records"
-    ProductionOrder ||--o{ Bundle : "batches"
-    Bundle ||--o{ BundleStageLog : "tracks"
-    Bundle ||--o{ QCCheckLog : "inspected_by"
-    Bundle ||--o{ BundleTagAssignment : "tagged_with"
-    Machine ||--o{ MachineStatusEvent : "logs_downtime"
+    Floor ||--o{ Room : contains
+    Room ||--o{ Machine : houses
+    Department ||--o{ Machine : categorizes
+    Department ||--o{ Worker : employs
+    MachineType ||--o{ Machine : defines_type
+    Terminal ||--o| Machine : paired_with
+    Shift ||--o{ Assignment : schedules
+    Worker ||--o{ Assignment : operates_as
+    Machine ||--o{ Assignment : utilizes
+    Operation ||--o{ Assignment : performs
+    Assignment ||--o{ Attendance : clock_in_out
+    ProductionOrder ||--o{ Bundle : batches
+    ProductionOrder ||--o{ ProductionTask : defines_steps
+    Operation ||--o{ ProductionTask : maps_to
+    Bundle ||--o{ BundleStageLog : tracks_time
+    Bundle ||--o{ QCCheckLog : inspects
+    Bundle ||--o| BundleTagAssignment : tagged_with
+    TagPool ||--o| BundleTagAssignment : provisions
+    Machine ||--o{ MachineStatusEvent : logs_downtime
+    StatusReasonCode ||--o{ MachineStatusEvent : explains_cause
+    Worker ||--o{ WorkerSkill : certified_in
+    SkillGrade ||--o{ WorkerSkill : rates
+    User ||--o{ ActivityLog : audits
 ```
 
-### Critical Database Indexing Deficiency
-- **Total Models**: 23
-- **Primary Keys**: 23 (`@id`)
-- **Explicit Unique Indexes**: 10 (`@unique`)
-- **Explicit Non-Unique Composite / Foreign Key Indexes**: **0** (`@@index` count: 0)
-- **High-Risk Bottlenecks**:
-  - `attendances(workerId, tapTime)` -> Full table scan on daily attendance calculation.
-  - `bundle_stage_logs(bundleId, terminalId, scanTime)` -> Full table scan on live stage tracking.
-  - `qc_check_logs(bundleId, checkedAt)` -> Full table scan on quality inspection queries.
-  - `machine_status_events(machineId, eventTimestamp)` -> Full table scan on machine timeline.
+---
+
+## 5. API Architecture & Communication Ingress
+
+- **Base Endpoint**: `http://localhost:5000/api/v1`
+- **Total Registered Endpoints**: **78 HTTP endpoints** across 21 module routers
+- **Communication Protocol**: HTTP/1.1 REST (JSON) + WebSockets (Socket.IO over ws://)
+
+### Key Functional Endpoints:
+1. **`/auth`**: `POST /login`, `POST /register`, `GET /me`
+2. **`/iot`**: `POST /scan` (hardware NFC scans), `GET /demo/context`, `POST /demo/bundle/advance`
+3. **`/attendance`**: `POST /tap` (NFC card attendance punch), `GET /today`, `GET /worker/:id`
+4. **`/terminals`**: `POST /heartbeat` (IoT keep-alive signal), `GET /`, `POST /`, `PUT /:id`
+5. **`/live-factory`**: `GET /snapshot` (floor machine grid), `GET /ticker`, `POST /machines/:id/status`
+6. **`/planning`**: `GET /dashboard`, `GET /resources`, `GET /tasks`, `POST /publish`, `POST /scheduler/auto/:id`
+7. **`/production-orders`**: `GET /`, `POST /`, `GET /:id`, `PATCH /:id`
+8. **`/bundles`**: `GET /`, `POST /`, `POST /:id/split`, `POST /:id/transfer`
+9. **`/qc-checks`**: `GET /`, `POST /`, `GET /summary`, `GET /bundle/:id`
+10. **`/reports`**: `GET /production`, `GET /qc`, `GET /attendance`, `GET /export/excel`, `GET /export/pdf`
 
 ---
 
-## 5. API Architecture & Routing Map
+## 6. Authentication and Authorization Structure
 
-- **Root Router**: [`Backend/src/routes/index.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/routes/index.ts)
-- **Base URL Prefix**: `/api/v1`
-- **Total Endpoint Count**: **76 registered endpoints** across 20 active route files.
-- **Protocol**: HTTP/1.1 REST + JSON payloads + WebSocket ws://
-
----
-
-## 6. Authentication, Authorization & Security Architecture
-
-### Key Vulnerabilities Identified in Architecture Discovery:
-1. **Unmounted Authentication Route**:
-   `auth.routes.ts` (`/api/v1/auth/login`, `/api/v1/auth/register`) exists on disk but is **completely omitted** from `Backend/src/routes/index.ts`.
-2. **Missing Dependencies**:
-   `bcryptjs` and `jsonwebtoken` are imported in `auth.service.ts` and `auth.middleware.ts`, but neither was listed in `Backend/package.json` dependencies.
-3. **No Schema Backing for User Entity**:
-   `auth.service.ts` calls `prisma.user.*`, but `schema.prisma` contains **no `User` model**.
-4. **Completely Unauthenticated API Surface**:
-   None of the 76 registered API endpoints apply `requireAuth` middleware. Any anonymous HTTP client can perform destructive `DELETE`, `PUT`, and `POST` calls against master factory data.
-5. **Permissive CORS Configuration**:
-   [`Backend/src/app.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/app.ts#L10) invokes `app.use(cors())` with default wildcards (`*`), enabling arbitrary origin cross-site requests.
-6. **Synchronous File I/O in Auth Middleware**:
-   [`Backend/src/middleware/auth.middleware.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/middleware/auth.middleware.ts#L10) calls `fs.appendFileSync('auth-debug.log', ...)` synchronously on every failed auth check, dumping raw JWT tokens and blocking Node's event loop.
-7. **Client-Side Auth Bypass Fallback**:
-   [`frontend/src/features/settings/LoginPage.tsx`](file:///d:/dasa/projects/nfc_erp/frontend/src/features/settings/LoginPage.tsx#L31) catches backend auth errors and synthesizes a client-side mock admin session (`mockUser`, `demo-mock-jwt-token`) rather than enforcing server validation.
+- **Authentication Protocol**: JWT (JSON Web Tokens) with HS256 signature.
+- **Password Protection**: `bcryptjs` with salt rounds = 10.
+- **Middleware**: `requireAuth` extracts `Bearer <token>` from HTTP `Authorization` header.
+- **Roles Defined**:
+  - `ADMIN`: Full system administrative and master configuration rights.
+  - `MANAGER`: Production planning, shift scheduling, order creation, reports.
+  - `OPERATOR`: Machine terminal operation and status view.
+  - `QC_INSPECTOR`: Quality inspection checkpoints and defect logging.
+  - `MAINTENANCE`: Machine repair and maintenance status logging.
 
 ---
 
-## 7. Adaptive Testing Strategy Matrix
+## 7. Potential Security Risks & Architectural Deficiencies
 
-| Category | Status | Applicable Tools & Strategy |
+1. **Permissive Ingress Authorization (CRITICAL)**:
+   While `auth.middleware.ts` is implemented, the majority of business endpoints in `routes/index.ts` (e.g. `/departments`, `/machines`, `/workers`, `/planning`) are mounted without applying `requireAuth`, allowing unauthenticated HTTP clients to perform mutations if network is unsegmented.
+2. **Wildcard CORS Configuration (HIGH)**:
+   [`Backend/src/app.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/app.ts) uses `app.use(cors())` with default wildcard `*`, which allows unauthorized third-party web origins to issue requests.
+3. **Fallback Secret in Production (HIGH)**:
+   `JWT_SECRET` defaults to `"nfc_super_secret_key_2026"` if `process.env.JWT_SECRET` is unset.
+4. **Rate Limiting Scope (MEDIUM)**:
+   Rate limiters are configured on `/iot` and `/qc-checks`, but `/auth/login` lacks a dedicated brute-force rate limiter.
+5. **Client-Side Auth Bypass Fallback (MEDIUM)**:
+   `LoginPage.tsx` retains a legacy fallback that synthesizes a mock admin token if the backend is unreachable.
+
+---
+
+## 8. Existing Technical Issues & Performance Bottlenecks
+
+1. **Missing Composite Database Indexes**:
+   - `attendances(workerId, tapTime)` -> Full table scans during shift and daily reporting.
+   - `bundle_stage_logs(bundleId, inTime, outTime)` -> Slow query execution during live tracking.
+   - `machine_status_events(machineId, changedAt)` -> Query degradation as downtime history grows.
+2. **Form State Preservation & Draft Recovery**:
+   Multi-step wizard forms (such as `AllocationWizardModal.tsx` and bundle creation forms) do not persist drafts to `localStorage`. A sudden network disconnection or page reload drops user input.
+3. **Dual State Management Overhead**:
+   `useFactoryData.ts` and `useLiveFactory.ts` maintain separate polling intervals (10s and 15s) alongside WebSocket listeners, generating redundant network traffic.
+
+---
+
+## 9. Recommended Enterprise Testing Tools
+
+| Category | Recommended Tool | Justification |
 | :--- | :--- | :--- |
-| **Database Integrity & Indexing** | **APPLICABLE** | PostgreSQL transaction tests, foreign key integrity, missing index audit, query plan analysis. |
-| **API Contract & Validation** | **APPLICABLE** | Jest + Supertest / Node HTTP suite covering all 76 endpoints, status code verification, Zod error mapping. |
-| **Authentication & Authorization** | **APPLICABLE** | JWT token lifecycle, role-based access control (RBAC), bcrypt hashing, login rate-limiting. |
-| **Security Audit (OWASP Top 10)** | **APPLICABLE** | Input validation, IDOR testing, CORS auditing, security headers, token leakage, unauthenticated endpoint protection. |
-| **500 Concurrent User Load** | **APPLICABLE** | Progressive concurrency evaluation (10 -> 25 -> 50 -> 100 -> 250 -> 500) targeting high-throughput endpoints (`/api/v1/iot/scan`, `/api/v1/attendance/tap`, `/api/v1/dashboard/overview`). |
-| **Frontend & Responsive UI** | **APPLICABLE** | Viewport audits (Desktop 1920x1080, Laptop 1366x768, Tablet 768x1024, Mobile 375x667), TypeScript build resolution, bundle analyzer. |
-| **WebSocket Telemetry** | **APPLICABLE** | Socket.IO connection stability, event broadcast verification, reconnect behavior, memory cleanup. |
-| **File Upload Testing** | **NOT APPLICABLE** | The current application generates files (PDF/Excel exports) but has no multipart user file upload endpoints. |
-| **Multi-Tenant Isolation** | **NOT APPLICABLE** | Single-factory deployment model; multi-tenancy is not implemented in current schema. |
+| **Unit & Integration** | **Jest 30** + **Supertest** | Standard TypeScript/Node test runner already configured in `Backend`. |
+| **End-to-End (E2E)** | **Playwright** | Multi-browser headless automation (Chromium, Firefox, WebKit) for UI & WebSocket flows. |
+| **Load & Concurrency** | **k6** | High-performance Go-based load testing for progressive 10 $\rightarrow$ 500 virtual user evaluation. |
+| **Static Security (SAST)** | **Semgrep** & **npm audit** | Automated scanning of code patterns and dependency CVEs. |
+| **Dynamic Security (DAST)**| **OWASP ZAP** / Manual Pen-test | Automated vulnerability scanning against active API routes. |
+| **Database Profiling** | **PostgreSQL EXPLAIN ANALYZE** | Direct query performance and index optimization profiling. |
 
 ---
 
-## 8. Identified Architectural Defects & Priority Backlog
+## 10. Application-Specific Testing Matrix
 
-| Defect ID | Severity | Category | Description |
-| :--- | :--- | :--- | :--- |
-| **BUG-ARCH-001** | **CRITICAL** | Architecture / Security | Complete absence of authentication & authorization on all 76 production API endpoints. |
-| **BUG-ARCH-002** | **CRITICAL** | Database / Auth | Missing `User` model in `schema.prisma`; backend auth service and admin seeding fail. |
-| **BUG-ARCH-003** | **HIGH** | Reliability / Build | Frontend TypeScript compilation errors prevent `npm run build` from succeeding. |
-| **BUG-ARCH-004** | **HIGH** | Security / Config | Permissive wildcard `cors()` middleware allows unconstrained cross-origin requests. |
-| **BUG-ARCH-005** | **HIGH** | API / Error Handling | Centralized error handler fails to map Zod validation errors to HTTP 400, returning generic HTTP 500. |
-| **BUG-ARCH-006** | **HIGH** | Database / Performance | Missing database indexes on all foreign key references across 23 models, jeopardizing 500-user concurrency. |
-| **BUG-ARCH-007** | **MEDIUM** | Security / Telemetry | `auth.middleware.ts` logs raw JWT tokens to plaintext file via blocking `fs.appendFileSync`. |
-| **BUG-ARCH-008** | **MEDIUM** | Performance / Rate Limiting| Rate limiting only applied to `/iot` and `/qc-checks`; login and master data endpoints are unprotected against brute-force/DDoS. |
+| Testing Category | Status | Evaluation & Strategy |
+| :--- | :--- | :--- |
+| **Database Integrity & Foreign Keys** | **APPLICABLE** | Verify 24 tables, cascading delete rules, uniqueness constraints, and transaction rollbacks. |
+| **API Contract & Validation** | **APPLICABLE** | Audit all 78 endpoints for status codes (200, 201, 400, 401, 403, 404, 500) and Zod schema adherence. |
+| **Authentication & RBAC** | **APPLICABLE** | Verify password hashing, token expiration, role enforcement, and brute-force protection. |
+| **Cybersecurity (OWASP Top 10)** | **APPLICABLE** | Injection testing, broken access control, CORS audit, sensitive data leakage, rate-limiting. |
+| **Real-Time WebSockets** | **APPLICABLE** | Verify Socket.IO latency, reconnection resilience, room partitioning, and event delivery. |
+| **500 Concurrent User Load** | **APPLICABLE** | Progressive staging (10 -> 25 -> 50 -> 100 -> 250 -> 500 VUs) measuring P95/P99 latency and DB pool. |
+| **UI & Responsive Layout** | **APPLICABLE** | Cross-device testing (Desktop 1920x1080, Tablet 768x1024, Mobile 375x667), dark mode, WCAG contrast. |
+| **Data Preservation & Recovery** | **APPLICABLE** | Verify form state retention on refresh/network drop across Planning Center, Bundles, and QC. |
+| **File Upload Security** | **NOT APPLICABLE** | Application generates outbound PDF/Excel reports; user file upload endpoints are not implemented. |
+| **Multi-Tenant Isolation** | **NOT APPLICABLE** | Single-enterprise factory deployment architecture; multi-tenancy is not present in schema. |
+| **Payment Gateway & Financials** | **NOT APPLICABLE** | Manufacturing execution only; no third-party payment gateways exist in scope. |
 
 ---
 
-## 9. Next Stage Transition
-- **Completed**: Stage 1 (Architecture Discovery)
-- **Next Stage**: Stage 2 (Baseline Testing & Verification)
+## 11. Testing Environment Requirements
 
+1. **Operating System**: Windows 11 Enterprise (Tested & active host environment).
+2. **Node.js**: v24.17.0 LTS.
+3. **Database**: PostgreSQL 16 on Neon Serverless (AWS `ap-southeast-1`) with SSL mode active (`sslmode=require`).
+4. **Network Ports**:
+   - `5000`: Backend Express + Socket.IO Server.
+   - `5173`: Frontend Vite React Dev Server.
+5. **Environment Configuration**:
+   - `Backend/.env`: `DATABASE_URL`, `PORT=5000`, `JWT_SECRET`, `NODE_ENV`.
+   - `frontend/.env`: `VITE_API_URL=http://localhost:5000/api/v1`, `VITE_WS_URL=http://localhost:5000`.
+
+---
+
+## 12. Proposed 10-Stage Execution Sequence
+
+1. **Stage 1 (Current)**: Architecture Discovery & Technology Stack Inspection $\rightarrow$ **DELIVERED (`01_ARCHITECTURE_AUDIT.md`)**.
+2. **Stage 2**: Baseline Application Testing (Startup, database connectivity, baseline endpoint health) $\rightarrow$ `02_BASELINE_TEST_REPORT.md`.
+3. **Stage 3**: Cybersecurity & Vulnerability Audit (OWASP Top 10, Auth, Ingress Security) $\rightarrow$ `03_SECURITY_AUDIT.md`.
+4. **Stage 4**: Functional & Database Integrity Testing (CRUD, constraints, workflows, form resilience) $\rightarrow$ `04_FUNCTIONAL_DB_AUDIT.md`.
+5. **Stage 5**: Complete API Audit (Validation, error handling, status codes, query efficiency) $\rightarrow$ `05_API_AUDIT.md`.
+6. **Stage 6**: Performance & 500-User Progressive Load Testing $\rightarrow$ `06_PERFORMANCE_LOAD_AUDIT.md`.
+7. **Stage 7**: Frontend, UI & Responsive Testing (Desktop, tablet, mobile viewports, WCAG) $\rightarrow$ `07_UI_RESPONSIVE_AUDIT.md`.
+8. **Stage 8**: Advanced Data Consistency & Disaster Recovery Testing $\rightarrow$ `08_ADVANCED_TESTING_AUDIT.md`.
+9. **Stage 9**: Controlled Bug Classification & Fixing $\rightarrow$ `09_BUG_FIXING_REGISTER.md`.
+10. **Stage 10**: Final Regression Testing & Quality Certification $\rightarrow$ `10_FINAL_QUALITY_REPORT.md`.

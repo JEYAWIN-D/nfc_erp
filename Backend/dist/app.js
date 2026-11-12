@@ -6,10 +6,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = __importDefault(require("express"));
 const cors_1 = __importDefault(require("cors"));
 const helmet_1 = __importDefault(require("helmet"));
+// @ts-ignore
+const compression_1 = __importDefault(require("compression"));
 const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const zod_1 = require("zod");
 const routes_1 = __importDefault(require("./routes"));
 const app = (0, express_1.default)();
+app.use((0, compression_1.default)());
 // Secure CORS configuration (BUG-007 fix)
 const defaultAllowedOrigins = [
     "http://localhost:5173",
@@ -50,6 +53,19 @@ const authLimiter = (0, express_rate_limit_1.default)({
 app.use("/api/v1/auth", authLimiter);
 app.use("/api/v1/iot", (0, express_rate_limit_1.default)({ windowMs: 60_000, max: 120 }));
 app.use("/api/v1/qc-checks", (0, express_rate_limit_1.default)({ windowMs: 60_000, max: 120 }));
+// Root and Health Endpoints
+app.get("/", (req, res) => {
+    res.json({
+        status: "OK",
+        message: "NFC ERP Backend is running",
+    });
+});
+app.get("/health", (req, res) => {
+    res.json({
+        status: "healthy",
+        timestamp: new Date().toISOString(),
+    });
+});
 app.use("/api/v1", routes_1.default);
 // Centralized Enterprise Error Handler (BUG-006 fix)
 app.use((err, req, res, next) => {
@@ -61,19 +77,19 @@ app.use((err, req, res, next) => {
             errors: err.issues || err.errors || err.message,
         });
     }
-    // 2. Prisma Unique Constraint Violation -> 409 Conflict
-    if (err.code === "P2002") {
+    // 2. Prisma Unique Constraint Violation & Business Duplicates -> 409 Conflict
+    if (err.code === "P2002" || (typeof err.message === "string" && err.message.includes("already exists"))) {
         const target = err.meta?.target ? ` on field: ${err.meta.target}` : "";
         return res.status(409).json({
             success: false,
-            error: `Resource collision: duplicate record${target}`,
+            error: err.message || `Resource collision: duplicate record${target}`,
         });
     }
-    // 3. Prisma Record Not Found -> 404
-    if (err.code === "P2025") {
+    // 3. Prisma Record Not Found & Business Not Found -> 404
+    if (err.code === "P2025" || (typeof err.message === "string" && err.message.includes("not found"))) {
         return res.status(404).json({
             success: false,
-            error: "Requested record not found",
+            error: err.message || "Requested record not found",
         });
     }
     // 4. Custom status errors

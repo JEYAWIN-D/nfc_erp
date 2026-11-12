@@ -26,27 +26,32 @@ const qc_check_routes_1 = __importDefault(require("../modules/qc-check/routes/qc
 const iot_routes_1 = __importDefault(require("../modules/iot/routes/iot.routes"));
 const live_factory_routes_1 = __importDefault(require("../modules/live-factory/routes/live-factory.routes"));
 const auth_routes_1 = __importDefault(require("../modules/auth/routes/auth.routes"));
+const auth_middleware_1 = require("../middleware/auth.middleware");
 const router = (0, express_1.Router)();
+// 1. Public Authentication Endpoints
 router.use("/auth", auth_routes_1.default);
-router.use("/departments", department_routes_1.default);
-router.use("/workers", worker_routes_1.default);
-router.use("/machines", machine_routes_1.default);
-router.use("/machine-types", machine_type_routes_1.default);
-router.use("/operations", operation_routes_1.default);
-router.use("/shifts", shift_routes_1.default);
-router.use("/assignments", assignment_routes_1.default);
+// 2. Hardware Edge Endpoints (NFC tap & reader ingress)
+router.use("/iot", iot_routes_1.default);
+// 3. Mixed Endpoints (terminal & attendance have internal public/protected separation)
 router.use("/terminals", terminal_routes_1.default);
 router.use("/attendance", attendance_routes_1.default);
-router.use("/production-orders", production_order_routes_1.default);
-router.use("/bundles", bundle_routes_1.default);
-router.use("/floors", floor_routes_1.default);
-router.use("/rooms", room_routes_1.default);
-router.use("/dashboard", dashboard_routes_1.dashboardRoutes);
-router.use("/reports", reports_routes_1.reportsRoutes);
-router.use("/planning", planning_routes_1.planningRoutes);
-router.use("/tags", tag_routes_1.default);
-router.use("/stage-logs", stage_log_routes_1.default);
-router.use("/qc-checks", qc_check_routes_1.default);
-router.use("/iot", iot_routes_1.default);
-router.use("/live-factory", live_factory_routes_1.default);
+// 4. Protected Management & Operations Endpoints (Require Valid Bearer Token)
+router.use("/departments", auth_middleware_1.requireAuth, department_routes_1.default);
+router.use("/workers", auth_middleware_1.requireAuth, worker_routes_1.default);
+router.use("/machines", auth_middleware_1.requireAuth, machine_routes_1.default);
+router.use("/machine-types", auth_middleware_1.requireAuth, machine_type_routes_1.default);
+router.use("/operations", auth_middleware_1.requireAuth, operation_routes_1.default);
+router.use("/shifts", auth_middleware_1.requireAuth, shift_routes_1.default);
+router.use("/assignments", auth_middleware_1.requireAuth, assignment_routes_1.default);
+router.use("/production-orders", auth_middleware_1.requireAuth, production_order_routes_1.default);
+router.use("/bundles", auth_middleware_1.requireAuth, bundle_routes_1.default);
+router.use("/floors", auth_middleware_1.requireAuth, floor_routes_1.default);
+router.use("/rooms", auth_middleware_1.requireAuth, room_routes_1.default);
+router.use("/dashboard", auth_middleware_1.requireAuth, dashboard_routes_1.dashboardRoutes);
+router.use("/reports", auth_middleware_1.requireAuth, reports_routes_1.reportsRoutes);
+router.use("/planning", auth_middleware_1.requireAuth, planning_routes_1.planningRoutes);
+router.use("/tags", auth_middleware_1.requireAuth, tag_routes_1.default);
+router.use("/stage-logs", auth_middleware_1.requireAuth, stage_log_routes_1.default);
+router.use("/qc-checks", auth_middleware_1.requireAuth, qc_check_routes_1.default);
+router.use("/live-factory", auth_middleware_1.requireAuth, live_factory_routes_1.default);
 exports.default = router;

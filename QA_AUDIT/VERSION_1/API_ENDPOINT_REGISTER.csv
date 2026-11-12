@@ -8,8 +8,8 @@ API-006,attendance,POST,/api/v1/attendance/tap,attendanceController.tapAttendanc
 API-007,attendance,GET,/api/v1/attendance,attendanceController.getAllAttendances,No,None,ACTIVE
 API-008,attendance,GET,/api/v1/attendance/today,attendanceController.getTodayAttendances,No,None,ACTIVE
 API-009,attendance,GET,/api/v1/attendance/worker/:id,attendanceController.getWorkerAttendances,No,None,ACTIVE
-API-010,auth,POST,/api/v1/auth/register,controller.register,No,None,ORPHANED_UNMOUNTED
-API-011,auth,POST,/api/v1/auth/login,controller.login,No,None,ORPHANED_UNMOUNTED
+API-010,auth,POST,/api/v1/auth/register,controller.register,No,RegisterSchema,ACTIVE
+API-011,auth,POST,/api/v1/auth/login,controller.login,No,LoginSchema,ACTIVE
 API-012,bundle,POST,/api/v1/bundles,controller.create,No,createBundleSchema,ACTIVE
 API-013,bundle,GET,/api/v1/bundles,controller.findAll,No,None,ACTIVE
 API-014,bundle,GET,/api/v1/bundles/:id,controller.findById,No,None,ACTIVE
@@ -115,4 +115,7 @@ API-113,worker,GET,/api/v1/workers,controller.getAll,No,None,ACTIVE
 API-114,worker,GET,/api/v1/workers/:id,controller.getById,No,None,ACTIVE
 API-115,worker,PUT,/api/v1/workers/:id,controller.update,No,updateWorkerSchema,ACTIVE
 API-116,worker,PATCH,/api/v1/workers/:id/status,controller.changeStatus,No,changeWorkerStatusSchema,ACTIVE
+API-117,auth,GET,/api/v1/auth/me,controller.getMe,Yes,None,ACTIVE
+API-118,terminal,POST,/api/v1/terminals/heartbeat,terminalController.heartbeat,No,None,ACTIVE
+API-119,terminal,POST,/api/v1/terminals/:id/heartbeat,terminalController.heartbeat,No,None,ACTIVE
 

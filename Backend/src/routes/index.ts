@@ -23,31 +23,38 @@ import qcCheckRoutes from "../modules/qc-check/routes/qc-check.routes";
 import iotRoutes from "../modules/iot/routes/iot.routes";
 import liveFactoryRoutes from "../modules/live-factory/routes/live-factory.routes";
 import authRoutes from "../modules/auth/routes/auth.routes";
+import { requireAuth } from "../middleware/auth.middleware";
 
 const router = Router();
 
+// 1. Public Authentication Endpoints
 router.use("/auth", authRoutes);
-router.use("/departments", departmentRoutes);
-router.use("/workers", workerRoutes);
-router.use("/machines", machineRoutes);
-router.use("/machine-types", machineTypeRoutes);
-router.use("/operations", operationRoutes);
-router.use("/shifts", shiftRoutes);
-router.use("/assignments", assignmentRoutes);
+
+// 2. Hardware Edge Endpoints (NFC tap & reader ingress)
+router.use("/iot", iotRoutes);
+
+// 3. Mixed Endpoints (terminal & attendance have internal public/protected separation)
 router.use("/terminals", terminalRoutes);
 router.use("/attendance", attendanceRoutes);
-router.use("/production-orders", productionOrderRoutes);
-router.use("/bundles", bundleRoutes);
-router.use("/floors", floorRoutes);
-router.use("/rooms", roomRoutes);
 
-router.use("/dashboard", dashboardRoutes);
-router.use("/reports", reportsRoutes);
-router.use("/planning", planningRoutes);
-router.use("/tags", tagRoutes);
-router.use("/stage-logs", stageLogRoutes);
-router.use("/qc-checks", qcCheckRoutes);
-router.use("/iot", iotRoutes);
-router.use("/live-factory", liveFactoryRoutes);
+// 4. Protected Management & Operations Endpoints (Require Valid Bearer Token)
+router.use("/departments", requireAuth, departmentRoutes);
+router.use("/workers", requireAuth, workerRoutes);
+router.use("/machines", requireAuth, machineRoutes);
+router.use("/machine-types", requireAuth, machineTypeRoutes);
+router.use("/operations", requireAuth, operationRoutes);
+router.use("/shifts", requireAuth, shiftRoutes);
+router.use("/assignments", requireAuth, assignmentRoutes);
+router.use("/production-orders", requireAuth, productionOrderRoutes);
+router.use("/bundles", requireAuth, bundleRoutes);
+router.use("/floors", requireAuth, floorRoutes);
+router.use("/rooms", requireAuth, roomRoutes);
+router.use("/dashboard", requireAuth, dashboardRoutes);
+router.use("/reports", requireAuth, reportsRoutes);
+router.use("/planning", requireAuth, planningRoutes);
+router.use("/tags", requireAuth, tagRoutes);
+router.use("/stage-logs", requireAuth, stageLogRoutes);
+router.use("/qc-checks", requireAuth, qcCheckRoutes);
+router.use("/live-factory", requireAuth, liveFactoryRoutes);
 
 export default router;

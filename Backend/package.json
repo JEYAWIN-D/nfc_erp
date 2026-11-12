@@ -8,6 +8,7 @@
     "dev": "concurrently \"tsx watch src/server.ts\" \"npm run prisma:watch\"",
     "build": "tsc",
     "start": "node dist/server.js",
+    "test": "jest",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",

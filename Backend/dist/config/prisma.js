@@ -39,7 +39,12 @@ const adapter_pg_1 = require("@prisma/adapter-pg");
 const dotenv = __importStar(require("dotenv"));
 dotenv.config();
 const connectionString = `${process.env.DATABASE_URL}`;
-const pool = new pg_1.Pool({ connectionString });
+const pool = new pg_1.Pool({
+    connectionString,
+    max: parseInt(process.env.DB_POOL_MAX || "30", 10),
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 5000,
+});
 const adapter = new adapter_pg_1.PrismaPg(pool);
 const prisma = new client_1.PrismaClient({
     adapter,

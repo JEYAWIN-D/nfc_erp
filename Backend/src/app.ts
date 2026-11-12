@@ -1,12 +1,16 @@
 import express, { Request, Response, NextFunction } from "express";
 import cors from "cors";
 import helmet from "helmet";
+// @ts-ignore
+import compression from "compression";
 import rateLimit from "express-rate-limit";
 import { ZodError } from "zod";
 
 import routes from "./routes";
 
 const app = express();
+
+app.use(compression());
 
 // Secure CORS configuration (BUG-007 fix)
 const defaultAllowedOrigins = [
@@ -55,6 +59,21 @@ app.use("/api/v1/auth", authLimiter);
 app.use("/api/v1/iot", rateLimit({ windowMs: 60_000, max: 120 }));
 app.use("/api/v1/qc-checks", rateLimit({ windowMs: 60_000, max: 120 }));
 
+// Root and Health Endpoints
+app.get("/", (req: Request, res: Response) => {
+  res.json({
+    status: "OK",
+    message: "NFC ERP Backend is running",
+  });
+});
+
+app.get("/health", (req: Request, res: Response) => {
+  res.json({
+    status: "healthy",
+    timestamp: new Date().toISOString(),
+  });
+});
+
 app.use("/api/v1", routes);
 
 // Centralized Enterprise Error Handler (BUG-006 fix)
@@ -68,20 +87,20 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
     });
   }
 
-  // 2. Prisma Unique Constraint Violation -> 409 Conflict
-  if (err.code === "P2002") {
+  // 2. Prisma Unique Constraint Violation & Business Duplicates -> 409 Conflict
+  if (err.code === "P2002" || (typeof err.message === "string" && err.message.includes("already exists"))) {
     const target = err.meta?.target ? ` on field: ${err.meta.target}` : "";
     return res.status(409).json({
       success: false,
-      error: `Resource collision: duplicate record${target}`,
+      error: err.message || `Resource collision: duplicate record${target}`,
     });
   }
 
-  // 3. Prisma Record Not Found -> 404
-  if (err.code === "P2025") {
+  // 3. Prisma Record Not Found & Business Not Found -> 404
+  if (err.code === "P2025" || (typeof err.message === "string" && err.message.includes("not found"))) {
     return res.status(404).json({
       success: false,
-      error: "Requested record not found",
+      error: err.message || "Requested record not found",
     });
   }
 

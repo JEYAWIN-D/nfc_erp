@@ -27,19 +27,11 @@ export default function LoginPage() {
       login(user, token);
       navigate("/planning/center");
     } catch (err: any) {
-      // Demo fallback when backend API is unreachable or offline (e.g. static Vercel deployment)
-      if (email === "admin@factory.com" || !err.response) {
-        const mockUser = {
-          id: 1,
-          email: email || "admin@factory.com",
-          name: "Factory Administrator",
-          role: "admin" as const,
-        };
-        login(mockUser, "demo-mock-jwt-token");
-        navigate("/planning/center");
+      if (!err.response) {
+        setError("Unable to connect to the server. Please check your network connection.");
         return;
       }
-      setError(err.response?.data?.error || "Login failed");
+      setError(err.response?.data?.error || "Invalid email or password");
     } finally {
       setIsLoading(false);
     }
