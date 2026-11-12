@@ -22,6 +22,11 @@ interface FactoryStore {
 
   // Drill-down navigation
   drillLevel: DrillLevel;
+  currentLevel: DrillLevel;
+  selectedFacility: string | null;
+  selectedFloor: string | null;
+  selectedRoom: string | null;
+  selectedRow: string | null;
   selectedFloorId: string | null;
   selectedRoomId: string | null;
   selectedRowId: string | null;
@@ -29,6 +34,7 @@ interface FactoryStore {
   drillToRoom: (roomId: string) => void;
   drillToRow: (rowId: string) => void;
   drillUp: (level: DrillLevel) => void;
+  navigateLevel: (level: DrillLevel, ids?: { facility?: string; floor?: string; room?: string; row?: string }) => void;
 
   // Heatmap
   heatmapMode: HeatmapMode | null; // null = normal status coloring
@@ -55,17 +61,34 @@ export const useFactoryStore = create<FactoryStore>((set) => ({
 
   // Drill-down
   drillLevel: 'facility',
+  currentLevel: 'facility',
+  selectedFacility: null,
+  selectedFloor: null,
+  selectedRoom: null,
+  selectedRow: null,
   selectedFloorId: null,
   selectedRoomId: null,
   selectedRowId: null,
-  drillToFloor: (floorId) => set({ drillLevel: 'floor', selectedFloorId: floorId, selectedRoomId: null, selectedRowId: null }),
-  drillToRoom: (roomId) => set({ drillLevel: 'room', selectedRoomId: roomId, selectedRowId: null }),
-  drillToRow: (rowId) => set({ drillLevel: 'row', selectedRowId: rowId }),
+  drillToFloor: (floorId) => set({ drillLevel: 'floor', currentLevel: 'floor', selectedFloorId: floorId, selectedFloor: floorId, selectedRoomId: null, selectedRoom: null, selectedRowId: null, selectedRow: null }),
+  drillToRoom: (roomId) => set({ drillLevel: 'room', currentLevel: 'room', selectedRoomId: roomId, selectedRoom: roomId, selectedRowId: null, selectedRow: null }),
+  drillToRow: (rowId) => set({ drillLevel: 'row', currentLevel: 'row', selectedRowId: rowId, selectedRow: rowId }),
   drillUp: (level) => {
-    if (level === 'facility') set({ drillLevel: 'facility', selectedFloorId: null, selectedRoomId: null, selectedRowId: null, selectedMachineId: null });
-    else if (level === 'floor') set({ drillLevel: 'floor', selectedRoomId: null, selectedRowId: null, selectedMachineId: null });
-    else if (level === 'room') set({ drillLevel: 'room', selectedRowId: null, selectedMachineId: null });
+    if (level === 'facility') set({ drillLevel: 'facility', currentLevel: 'facility', selectedFloorId: null, selectedFloor: null, selectedRoomId: null, selectedRoom: null, selectedRowId: null, selectedRow: null, selectedMachineId: null });
+    else if (level === 'floor') set({ drillLevel: 'floor', currentLevel: 'floor', selectedRoomId: null, selectedRoom: null, selectedRowId: null, selectedRow: null, selectedMachineId: null });
+    else if (level === 'room') set({ drillLevel: 'room', currentLevel: 'room', selectedRowId: null, selectedRow: null, selectedMachineId: null });
   },
+  navigateLevel: (level, ids) =>
+    set((state) => ({
+      drillLevel: level,
+      currentLevel: level,
+      selectedFacility: ids?.facility !== undefined ? ids.facility : state.selectedFacility,
+      selectedFloor: ids?.floor !== undefined ? ids.floor : state.selectedFloor,
+      selectedFloorId: ids?.floor !== undefined ? ids.floor : state.selectedFloorId,
+      selectedRoom: ids?.room !== undefined ? ids.room : state.selectedRoom,
+      selectedRoomId: ids?.room !== undefined ? ids.room : state.selectedRoomId,
+      selectedRow: ids?.row !== undefined ? ids.row : state.selectedRow,
+      selectedRowId: ids?.row !== undefined ? ids.row : state.selectedRowId,
+    })),
 
   // Heatmap
   heatmapMode: null,

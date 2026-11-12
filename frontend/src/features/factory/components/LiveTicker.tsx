@@ -64,7 +64,7 @@ export function LiveTicker({ events }: LiveTickerProps) {
           style={{ animation: 'ticker-scroll 40s linear infinite' }}
         >
           {items.map((ev, idx) => {
-            const ReasonIcon = ev.reasonCode?.iconName ? ICON_MAP[ev.reasonCode.iconName] : null;
+            const ReasonIcon = (ev.reasonCode?.iconName ? ICON_MAP[ev.reasonCode.iconName] : null) as React.ComponentType<{ className?: string }> | null;
             const statusColor = STATUS_COLORS[ev.status?.toLowerCase()] ?? 'text-white/50';
 
             return (

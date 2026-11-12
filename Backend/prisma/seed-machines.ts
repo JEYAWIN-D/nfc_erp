@@ -2,10 +2,17 @@
 import prisma from "../src/config/prisma";
 
 async function main() {
-  const floor = await prisma.floor.findFirst();
+  let floor = await prisma.floor.findFirst();
   if (!floor) {
-    console.log("No floor found");
-    return;
+    floor = await prisma.floor.create({
+      data: {
+        floorNumber: 1,
+        name: "Ground Floor",
+        factoryName: "Main Factory",
+        status: "ACTIVE"
+      }
+    });
+    console.log("Created Floor 1: Ground Floor");
   }
 
   // Get all departments

@@ -6,6 +6,7 @@ import {
   BundlesSummary, 
   QCSummary, 
   DashboardOverviewResponse,
+  DashboardExtendedResponse,
   LiveMachineCard
 } from "../types/dashboard.types";
 
@@ -151,6 +152,19 @@ export class DashboardService {
 
   async getAttendanceSummary() {
     return this.repository.getAttendanceSummary();
+  }
+
+  async getExtendedFeatures(): Promise<DashboardExtendedResponse> {
+    return {
+      leaderboard: [],
+      idleAlerts: [],
+      diagnostics: [],
+      floorMiniMap: { rooms: [] },
+      etaEstimator: [],
+      shiftComparison: [],
+      topDefects: [],
+      quarantineAlerts: []
+    };
   }
 }
 

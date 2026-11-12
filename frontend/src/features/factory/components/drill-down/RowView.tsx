@@ -16,7 +16,7 @@ const STATUS_META: Record<string, { ring: string; bg: string; dot: string; label
 };
 
 // Reason code → Lucide icon map
-const REASON_ICONS: Record<string, React.ElementType> = {
+const REASON_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   UserX,
   Wrench,
   Package,
@@ -51,7 +51,7 @@ const MachineCircle = memo(function MachineCircle({
   const [hovered, setHovered] = useState(false);
   const meta = STATUS_META[machine.status] ?? STATUS_META.no_worker;
   const ReasonIcon = machine.currentEvent?.reasonIcon
-    ? (REASON_ICONS[machine.currentEvent.reasonIcon] ?? AlertCircle)
+    ? ((REASON_ICONS[machine.currentEvent.reasonIcon] ?? AlertCircle) as React.ComponentType<{ className?: string }>)
     : null;
 
   const heatmapClass = heatmapMode === 'reason' && machine.currentEvent?.reasonCode

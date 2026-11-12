@@ -53,3 +53,20 @@ export interface QCQueryParams {
   qcTier?: 'LINE_QC' | 'FINAL_QC';
   status?: 'PASS' | 'FAIL' | 'REWORK';
 }
+
+
+export interface CreateQCRequest {
+  bundleId: number;
+  tagId?: number;
+  qcPersonId: number;
+  qcTier: 'LINE_QC' | 'FINAL_QC';
+  operationId?: number;
+  workerId?: number;
+  status: 'PASS' | 'FAIL' | 'REWORK';
+  passQuantity?: number;
+  rejectQuantity?: number;
+  reworkQuantity?: number;
+  defectNotes?: string;
+}
+
+export type UpdateQCRequest = Partial<CreateQCRequest>;

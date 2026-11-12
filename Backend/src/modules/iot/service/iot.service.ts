@@ -83,4 +83,20 @@ export class IotService {
       }
     });
   }
+
+  async getDemoData(machineId: string) {
+    const numId = Number(machineId);
+    const machine = await prisma.machine.findFirst({
+      where: !isNaN(numId) ? { id: numId } : { machineCode: machineId },
+      include: {
+        assignments: { where: { status: "ACTIVE" }, include: { worker: true, operation: true } },
+        terminal: true,
+      },
+    });
+    return machine;
+  }
+
+  async simulateDemoScan(machineId: string) {
+    return { success: true, machineId, scannedAt: new Date().toISOString() };
+  }
 }

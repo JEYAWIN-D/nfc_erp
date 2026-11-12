@@ -1,23 +1,38 @@
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
-import fs from "fs";
 
 const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
 
-export const requireAuth = (req: Request, res: Response, next: NextFunction) => {
-  const authHeader = req.headers.authorization || (req.headers['x-authorization'] as string);
+export interface AuthenticatedUser {
+  userId: number;
+  email: string;
+  role: string;
+  name: string;
+}
+
+export interface AuthenticatedRequest extends Request {
+  user?: AuthenticatedUser;
+}
+
+export const requireAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization || (req.headers["x-authorization"] as string);
+
   if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    fs.appendFileSync('auth-debug.log', `[${new Date().toISOString()}] Missing or invalid header: ${authHeader}\n`);
-    return res.status(401).json({ error: "Unauthorized: Missing token" });
+    return res.status(401).json({
+      success: false,
+      error: "Unauthorized: Missing or malformed authorization token",
+    });
   }
 
   const token = authHeader.split(" ")[1];
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    (req as any).user = decoded;
+    const decoded = jwt.verify(token, JWT_SECRET) as AuthenticatedUser;
+    req.user = decoded;
     next();
   } catch (error: any) {
-    fs.appendFileSync('auth-debug.log', `[${new Date().toISOString()}] Invalid token error: ${error.message} (token: ${token})\n`);
-    return res.status(401).json({ error: "Unauthorized: Invalid token" });
+    return res.status(401).json({
+      success: false,
+      error: "Unauthorized: Invalid or expired token",
+    });
   }
 };

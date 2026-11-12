@@ -32,5 +32,17 @@ class IotController {
             return res.status(400).json({ success: false, error: e.message });
         }
     }
+    async simulateDemoScan(req, res) {
+        try {
+            const machineIdentifier = req.params.machineId;
+            if (!machineIdentifier)
+                throw new Error("Invalid machine ID");
+            const result = await service.simulateDemoScan(machineIdentifier);
+            return res.json({ success: true, data: result });
+        }
+        catch (e) {
+            return res.status(400).json({ success: false, error: e.message });
+        }
+    }
 }
 exports.IotController = IotController;

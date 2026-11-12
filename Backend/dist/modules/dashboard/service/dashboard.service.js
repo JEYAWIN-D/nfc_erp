@@ -123,6 +123,18 @@ class DashboardService {
     async getAttendanceSummary() {
         return this.repository.getAttendanceSummary();
     }
+    async getExtendedFeatures() {
+        return {
+            leaderboard: [],
+            idleAlerts: [],
+            diagnostics: [],
+            floorMiniMap: { rooms: [] },
+            etaEstimator: [],
+            shiftComparison: [],
+            topDefects: [],
+            quarantineAlerts: []
+        };
+    }
 }
 exports.DashboardService = DashboardService;
 exports.dashboardService = new DashboardService();

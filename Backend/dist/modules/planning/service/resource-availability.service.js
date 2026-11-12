@@ -28,8 +28,6 @@ class ResourceAvailabilityService {
     async getAvailableMachines(opts) {
         return prisma_1.default.machine.findMany({
             where: {
-                status: "ACTIVE",
-                assignments: { none: { status: "ACTIVE" } },
                 ...(opts?.departmentId ? { departmentId: opts.departmentId } : {}),
             },
             include: {
@@ -39,9 +37,6 @@ class ResourceAvailabilityService {
                 assignments: { where: { status: "ACTIVE" } }
             },
             orderBy: [
-                { roomId: "asc" },
-                { rowIndex: "asc" },
-                { positionIndex: "asc" },
                 { id: "asc" }
             ]
         });

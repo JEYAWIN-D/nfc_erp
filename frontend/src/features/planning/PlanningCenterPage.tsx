@@ -181,10 +181,12 @@ export default function PlanningCenterPage() {
           setSelectedOperations(draft?.selectedOperations || []);
         }
       } else {
-        setSelectedOrderId(null);
-        localStorage.removeItem('planning_selected_order');
-        setAssignments({});
-        setSelectedOperations([]);
+        if (selectedOrderId !== null) {
+          setSelectedOrderId(null);
+          localStorage.removeItem('planning_selected_order');
+        }
+        setAssignments(prev => Object.keys(prev).length > 0 ? {} : prev);
+        setSelectedOperations(prev => prev.length > 0 ? [] : prev);
       }
     }
   }, [pendingOrders, loadingOrders, selectedOrderId]);

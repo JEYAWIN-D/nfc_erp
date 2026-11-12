@@ -17,7 +17,8 @@ class BundleRepository {
                 currentMachine: { include: { department: true, terminal: true } },
                 currentWorker: { include: { department: true } },
                 stageLogs: {
-                    orderBy: { inTime: 'asc' }
+                    orderBy: { inTime: 'asc' },
+                    include: { operation: true, operator: true }
                 },
                 tagAssignments: {
                     where: { status: 'ASSIGNED' }
@@ -35,7 +36,8 @@ class BundleRepository {
                 currentMachine: { include: { department: true, terminal: true } },
                 currentWorker: { include: { department: true } },
                 stageLogs: {
-                    orderBy: { inTime: 'asc' }
+                    orderBy: { inTime: 'asc' },
+                    include: { operation: true, operator: true }
                 },
                 tagAssignments: {
                     where: { status: 'ASSIGNED' }
@@ -51,13 +53,39 @@ class BundleRepository {
     async update(id, data) {
         return prisma_1.default.bundle.update({
             where: { id },
-            data
+            data,
+            include: {
+                productionOrder: true,
+                currentOperation: true,
+                currentMachine: { include: { department: true, terminal: true } },
+                currentWorker: { include: { department: true } },
+                stageLogs: {
+                    orderBy: { inTime: 'asc' },
+                    include: { operation: true, operator: true }
+                },
+                tagAssignments: {
+                    where: { status: 'ASSIGNED' }
+                }
+            }
         });
     }
     async changeStatus(id, status) {
         return prisma_1.default.bundle.update({
             where: { id },
-            data: { status }
+            data: { status },
+            include: {
+                productionOrder: true,
+                currentOperation: true,
+                currentMachine: { include: { department: true, terminal: true } },
+                currentWorker: { include: { department: true } },
+                stageLogs: {
+                    orderBy: { inTime: 'asc' },
+                    include: { operation: true, operator: true }
+                },
+                tagAssignments: {
+                    where: { status: 'ASSIGNED' }
+                }
+            }
         });
     }
 }

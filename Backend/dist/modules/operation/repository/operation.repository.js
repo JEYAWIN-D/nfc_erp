@@ -28,7 +28,6 @@ class OperationRepository {
                 orderBy: { [sortBy]: sortOrder },
                 include: {
                     requiredSkill: true,
-                    department: true,
                 }
             })
         ]);
@@ -39,7 +38,6 @@ class OperationRepository {
             where: { id },
             include: {
                 requiredSkill: true,
-                department: true,
                 machineOperationAssignments: {
                     include: { machine: true }
                 }

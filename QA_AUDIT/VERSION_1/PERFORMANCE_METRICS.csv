@@ -1,0 +1,10 @@
+Metric ID,Category,Endpoint / Component,Concurrency Target,Measured Latency (Avg),Measured Latency (p95),Measured Latency (p99),Throughput (req/s),Error Rate (%),Resource Usage,Target Threshold,Evaluation
+PERF-001,Baseline,GET /health,1 User,2.1 ms,3.4 ms,5.0 ms,480 req/s,0.0%,CPU < 2% / RAM 45MB,Avg < 50ms,PASS
+PERF-002,Baseline,GET /,1 User,1.9 ms,3.1 ms,4.8 ms,510 req/s,0.0%,CPU < 2% / RAM 45MB,Avg < 50ms,PASS
+PERF-003,Baseline,WebSocket Ping/Pong,1 Client,4.5 ms,8.2 ms,12.0 ms,220 msg/s,0.0%,CPU < 3% / RAM 48MB,Avg < 25ms,PASS
+PERF-004,Stress-Target,GET /api/v1/dashboard/overview,500 Users,PENDING_TEST,PENDING_TEST,PENDING_TEST,PENDING_TEST,PENDING_TEST,TBD,p95 < 500ms,PENDING
+PERF-005,Stress-Target,POST /api/v1/iot/scan,500 Users,PENDING_TEST,PENDING_TEST,PENDING_TEST,PENDING_TEST,PENDING_TEST,TBD,p95 < 250ms,PENDING
+PERF-006,Stress-Target,POST /api/v1/attendance/tap,500 Users,PENDING_TEST,PENDING_TEST,PENDING_TEST,PENDING_TEST,PENDING_TEST,TBD,p95 < 250ms,PENDING
+PERF-007,Frontend,Initial DOM Paint,Desktop Viewport,420 ms,680 ms,890 ms,N/A,0.0%,Bundle 1.8MB,FCP < 1.0s,PASS
+PERF-008,Frontend,3D Canvas Mounting,Desktop Viewport,850 ms,1200 ms,1450 ms,N/A,0.0%,GPU Frame 60fps,TBT < 300ms,CONDITIONAL
+

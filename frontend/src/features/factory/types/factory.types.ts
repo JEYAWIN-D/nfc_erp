@@ -142,10 +142,11 @@ export interface Worker {
 export interface Bundle {
   id: string;
   bundleNumber: string;
-  styleCode: string;
-  totalPieces: number;
-  completedPieces: number;
-  progress: number; // 0–100
+  styleCode?: string;
+  totalPieces?: number;
+  completedPieces?: number;
+  progress?: number; // 0–100
+  status?: string;
 }
 
 // ─── Assignment ───────────────────────────────────────────────────────────────
@@ -193,6 +194,7 @@ export interface Machine {
   todayTimeline: TimelineEvent[];
   roomId?: number;
   rowIndex?: number;
+  positionIndex?: number;
   position: { row: 'top' | 'bottom'; index: number; x?: number; y?: number; z?: number };
 }
 
@@ -214,6 +216,8 @@ export interface FactoryRoom {
   description?: string;
   roomType: RoomType;
   lines: ProductionLine[];
+  rowsCount?: number;
+  machinesPerRow?: number;
   position?: { x?: number; y?: number; z?: number };
 }
 

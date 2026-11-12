@@ -1,5 +1,5 @@
 import api from '@/services/axios';
-import type { QCCheckLog, QCInspection, QCQueryParams } from '../types/qc.types';
+import type { QCCheckLog, QCInspection, QCQueryParams, CreateQCRequest, UpdateQCRequest } from '../types/qc.types';
 
 function mapLogToInspection(log: QCCheckLog): QCInspection {
   return {
@@ -33,5 +33,17 @@ export const qcService = {
     const response = await api.get(`/qc-checks/${id}`);
     const data: QCCheckLog = response.data?.data || response.data;
     return mapLogToInspection(data);
+  },
+  create: async (data: CreateQCRequest): Promise<any> => {
+    const response = await api.post('/qc-checks', data);
+    return response.data;
+  },
+  update: async (id: number, data: UpdateQCRequest): Promise<any> => {
+    const response = await api.put(`/qc-checks/${id}`, data);
+    return response.data;
+  },
+  delete: async (id: number): Promise<any> => {
+    const response = await api.delete(`/qc-checks/${id}`);
+    return response.data;
   }
 };

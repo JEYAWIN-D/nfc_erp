@@ -152,7 +152,7 @@ function InspectorContent({
           {machine.assignment && machine.bundle ? (
             <div className="space-y-2">
               <InfoRow label="Bundle #"    value={machine.bundle.bundleNumber} />
-              <InfoRow label="Style Code"  value={machine.bundle.styleCode} />
+              <InfoRow label="Style Code"  value={machine.bundle.styleCode || '—'} />
               <InfoRow label="Operation"   value={machine.assignment.operationName} />
               <InfoRow label="Started At"  value={new Date(machine.assignment.startedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} />
             </div>

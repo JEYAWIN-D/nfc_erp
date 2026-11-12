@@ -37,7 +37,6 @@ export class OperationRepository {
         orderBy: { [sortBy]: sortOrder },
         include: {
           requiredSkill: true,
-          department: true,
         }
       })
     ]);
@@ -50,7 +49,6 @@ export class OperationRepository {
       where: { id },
       include: {
         requiredSkill: true,
-        department: true,
         machineOperationAssignments: {
           include: { machine: true }
         }

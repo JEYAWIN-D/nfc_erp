@@ -3,7 +3,7 @@ import { Router } from "express";
 import departmentRoutes from "../modules/department/routes/department.routes";
 import workerRoutes from "../modules/worker/routes/worker.routes";
 import machineRoutes from "../modules/machine/routes/machine.routes";
-import { machineTypeRoutes } from "../modules/machine-type/routes/machine-type.routes";
+import machineTypeRoutes from "../modules/machine-type/routes/machine-type.routes";
 import operationRoutes from "../modules/operation/routes/operation.routes";
 import shiftRoutes from "../modules/shift/routes/shift.routes";
 import assignmentRoutes from "../modules/assignment/routes/assignment.routes";
@@ -22,9 +22,11 @@ import stageLogRoutes from "../modules/stage-log/routes/stage-log.routes";
 import qcCheckRoutes from "../modules/qc-check/routes/qc-check.routes";
 import iotRoutes from "../modules/iot/routes/iot.routes";
 import liveFactoryRoutes from "../modules/live-factory/routes/live-factory.routes";
+import authRoutes from "../modules/auth/routes/auth.routes";
 
 const router = Router();
 
+router.use("/auth", authRoutes);
 router.use("/departments", departmentRoutes);
 router.use("/workers", workerRoutes);
 router.use("/machines", machineRoutes);

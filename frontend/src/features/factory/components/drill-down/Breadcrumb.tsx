@@ -1,6 +1,6 @@
 import { ChevronRight, Factory } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { DrillLevel } from '../store/factory.store';
+import type { DrillLevel } from '../../store/factory.store';
 
 interface BreadcrumbSegment {
   label: string;

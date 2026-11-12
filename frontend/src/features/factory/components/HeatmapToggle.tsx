@@ -6,7 +6,7 @@ import { useFactoryStore } from '../store/factory.store';
 export function HeatmapToggle() {
   const { heatmapMode, setHeatmapMode } = useFactoryStore();
 
-  const options: { mode: HeatmapMode | null; label: string; icon: React.ElementType }[] = [
+  const options: { mode: HeatmapMode | null; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { mode: null, label: 'Status', icon: Layers },
     { mode: 'reason', label: 'Reason', icon: Tag },
   ];

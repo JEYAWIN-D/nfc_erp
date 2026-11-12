@@ -26,6 +26,8 @@ model Assignment {
   worker      Worker           @relation(fields: [workerId], references: [id])
   attendances Attendance[]
 
+  @@index([workerId, shiftId, status])
+  @@index([machineId, status])
   @@map("assignments")
 }
 
@@ -46,6 +48,9 @@ model Attendance {
   terminal       Terminal       @relation(fields: [terminalId], references: [id])
   worker         Worker         @relation(fields: [workerId], references: [id])
 
+  @@index([workerId, tapTime])
+  @@index([machineId, tapTime])
+  @@index([shiftId])
   @@map("attendances")
 }
 
@@ -74,6 +79,9 @@ model Bundle {
   stageLogs          BundleStageLog[]
   qcCheckLogs        QCCheckLog[]
 
+  @@index([productionOrderId, status])
+  @@index([currentMachineId])
+  @@index([currentWorkerId])
   @@map("bundles")
 }
 
@@ -425,6 +433,9 @@ model BundleStageLog {
   operation Operation           @relation(fields: [operationId], references: [id])
   operator  Worker              @relation("StageLogOperator", fields: [operatorId], references: [id])
 
+  @@index([bundleId, inTime])
+  @@index([tagId])
+  @@index([operatorId])
   @@map("bundle_stage_logs")
 }
 
@@ -453,6 +464,9 @@ model QCCheckLog {
   operation Operation?           @relation(fields: [operationId], references: [id])
   worker    Worker?              @relation("QCCheckedWorker", fields: [workerId], references: [id])
 
+  @@index([bundleId, checkedAt])
+  @@index([status])
+  @@index([qcPersonId])
   @@map("qc_check_logs")
 }
 
@@ -550,5 +564,19 @@ model MachineStatusEvent {
   machine           Machine           @relation(fields: [machineId], references: [id])
   reasonCode        StatusReasonCode? @relation(fields: [reasonCodeId], references: [id])
 
+  @@index([machineId, changedAt])
   @@map("machine_status_events")
+}
+
+model User {
+  id        Int          @id @default(autoincrement())
+  email     String       @unique
+  name      String
+  password  String
+  role      String       @default("USER")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@map("users")
 }

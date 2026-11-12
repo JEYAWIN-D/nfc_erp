@@ -408,7 +408,7 @@ export class PlanningService {
           const seqOrder = opOrderObj ? opOrderObj.stepOrder : 0;
           const assignmentsForOp = data.assignments.filter(a => a.operationId === opId);
           const op = await tx.operation.findUnique({ where: { id: opId } });
-          const actualDeptId = op?.departmentId || deptId;
+          const actualDeptId = (op as any)?.departmentId || deptId;
           const estimatedTime = op ? Math.ceil(order.plannedQuantity * op.standardMinuteValue) : 60;
 
           if (assignmentsForOp.length > 0) {

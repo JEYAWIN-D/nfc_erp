@@ -1,0 +1,19 @@
+Test ID,Category,Module,Scenario,Preconditions,Test Steps,Expected Result,Actual Result,Status,Test Date
+TC-BASE-001,Baseline,Backend,Backend Server Initialization,Node.js installed and dependencies present,Run npm run dev in Backend,Server boots and listens on port 5000 with WebSocket initialized,Server boots and prints Server running on port 5000,PASS,2026-11-10
+TC-BASE-002,Baseline,Frontend,Frontend Dev Server Initialization,Vite installed and dependencies present,Run npm run dev in frontend,Vite server boots and listens on port 5173,Vite server starts cleanly on port 5173,PASS,2026-11-10
+TC-BASE-003,Baseline,Frontend,Production Build Verification,tsc -b && vite build executed,Run npm run build in frontend,TypeScript passes with zero errors and generates dist bundle,Fails with multiple strict TypeScript type errors,FAIL,2026-11-10
+TC-BASE-004,Baseline,Backend,Prisma Client Generation,prisma/schema.prisma valid,Run npm run prisma:generate,Prisma Client generated successfully to node_modules,Prisma Client v7.9.1 generated in 518ms,PASS,2026-11-10
+TC-BASE-005,Baseline,Backend,Automated Unit Test Suite Execution,Jest configured in Backend,Run npx jest in Backend,All unit tests pass without failure,8 tests passed across 2 suites (qc-check & iot),PASS,2026-11-10
+TC-AUTH-001,Authentication,Auth API,Register Endpoint Existence,Backend server running,POST /api/v1/auth/register with user payload,Returns 201 Created with sanitized user object,Returns 404 Route Not Found (unmounted route),FAIL,2026-11-10
+TC-AUTH-002,Authentication,Auth API,Login Endpoint Existence,Backend server running,POST /api/v1/auth/login with credentials,Returns 200 OK with valid JWT token,Returns 404 Route Not Found (unmounted route),FAIL,2026-11-10
+TC-AUTH-003,Authentication,Client Auth,Admin Login Flow,Frontend login page rendered,Submit admin@factory.com / password,Logs in via backend JWT token,Bypasses backend via client-side mock token fallback,FAIL,2026-11-10
+TC-API-001,API,Health,Backend Health Check,Backend server running,GET /health,Returns 200 with status: healthy and timestamp,Returns 200 OK with healthy JSON,PASS,2026-11-10
+TC-API-002,API,Root,Backend Root Check,Backend server running,GET /,Returns 200 with status: OK,Returns 200 OK with message,PASS,2026-11-10
+TC-API-003,API,Department,Department Validation Handling,Backend server running,POST /api/v1/departments with empty payload {},Returns HTTP 400 Bad Request with field errors,Returns HTTP 500 Internal Server Error (Zod unhandled),FAIL,2026-11-10
+TC-API-004,API,Machine-Type,Machine Type Route Handler Mount,Backend server running,GET /api/v1/machine-types,Returns 200 OK with list of machine types,Returns 200 OK after default import fix,PASS,2026-11-10
+TC-SEC-001,Security,CORS,Cross-Origin Protection,Backend server running,Send request with Origin: http://malicious-site.com,Blocks or omits wildcard Allow-Origin header,Returns Access-Control-Allow-Origin: * permitting all origins,FAIL,2026-11-10
+TC-SEC-002,Security,Auth Guard,API Access Control,Backend server running,Send GET /api/v1/workers without Bearer token,Returns 401 Unauthorized,Returns 200 OK without token (unprotected endpoint),FAIL,2026-11-10
+TC-SEC-003,Security,Logging,Token Leakage in Logs,Backend server running,Inspect auth-debug.log file on disk,Contains no raw secret tokens,Contains expired plaintext JWT tokens dumped by auth middleware,FAIL,2026-11-10
+TC-DB-001,Database,Schema,User Model Verification,schema.prisma inspected,Check for model User {...},User model exists and correlates with auth service,No User model found in schema.prisma,FAIL,2026-11-10
+TC-DB-002,Database,Indexing,Foreign Key Performance Indexes,schema.prisma inspected,Verify @@index on high-volume foreign keys,Indexes exist on attendances and logs,Zero @@index directives found in schema,FAIL,2026-11-10
+

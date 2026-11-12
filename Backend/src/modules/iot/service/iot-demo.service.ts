@@ -10,9 +10,11 @@ export interface DemoActivityLogEntry {
   details?: any;
 }
 
+const inMemoryLogs: DemoActivityLogEntry[] = [];
+
 export class IotDemoService {
   /**
-   * Helper to write timestamped activity logs to Database (ActivityLog model)
+   * Helper to write timestamped activity logs
    */
   async writeActivity(
     category: 'ATTENDANCE' | 'MACHINE' | 'BUNDLE' | 'SYSTEM',
@@ -24,47 +26,64 @@ export class IotDemoService {
     const db = tx || prisma;
     const productionOrderId = details?.productionOrderId ? Number(details.productionOrderId) : undefined;
 
-    const created = await db.activityLog.create({
-      data: {
+    let entry: DemoActivityLogEntry;
+    if ((db as any).activityLog) {
+      const created = await (db as any).activityLog.create({
+        data: {
+          category,
+          eventType,
+          message,
+          details: details ? JSON.parse(JSON.stringify(details)) : undefined,
+          productionOrderId: productionOrderId || null,
+        },
+      });
+      entry = {
+        id: String(created.id),
+        timestamp: created.timestamp.toISOString(),
+        category: created.category as any,
+        eventType: created.eventType,
+        message: created.message,
+        details: created.details,
+      };
+    } else {
+      entry = {
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        timestamp: new Date().toISOString(),
         category,
         eventType,
         message,
-        details: details ? JSON.parse(JSON.stringify(details)) : undefined,
-        productionOrderId: productionOrderId || null,
-      },
-    });
-
-    const entry: DemoActivityLogEntry = {
-      id: created.id,
-      timestamp: created.timestamp.toISOString(),
-      category: created.category as any,
-      eventType: created.eventType,
-      message: created.message,
-      details: created.details,
-    };
+        details,
+      };
+      inMemoryLogs.unshift(entry);
+      if (inMemoryLogs.length > 200) inMemoryLogs.pop();
+    }
 
     websocketService.publish('iot.demo.log', entry);
     return entry;
   }
 
   /**
-   * Get recent simulation activity logs from Database
+   * Get recent simulation activity logs
    */
   async getActivityLogs(productionOrderId?: number): Promise<DemoActivityLogEntry[]> {
-    const logs = await prisma.activityLog.findMany({
-      where: productionOrderId ? { OR: [{ productionOrderId: null }, { productionOrderId }] } : undefined,
-      orderBy: { timestamp: 'desc' },
-      take: 100,
-    });
+    if ((prisma as any).activityLog) {
+      const logs = await (prisma as any).activityLog.findMany({
+        where: productionOrderId ? { OR: [{ productionOrderId: null }, { productionOrderId }] } : undefined,
+        orderBy: { timestamp: 'desc' },
+        take: 100,
+      });
 
-    return logs.map((l) => ({
-      id: l.id,
-      timestamp: l.timestamp.toISOString(),
-      category: l.category as any,
-      eventType: l.eventType,
-      message: l.message,
-      details: l.details,
-    }));
+      return logs.map((l: any) => ({
+        id: String(l.id),
+        timestamp: l.timestamp.toISOString(),
+        category: l.category as any,
+        eventType: l.eventType,
+        message: l.message,
+        details: l.details,
+      }));
+    }
+
+    return inMemoryLogs;
   }
 
   /**
@@ -81,11 +100,11 @@ export class IotDemoService {
       const activeOrder =
         orders.find(
           (o) =>
-            o.status === 'RUNNING' ||
-            o.status === 'READY_FOR_PRODUCTION' ||
+            (o.status as any) === 'RUNNING' ||
+            (o.status as any) === 'READY_FOR_PRODUCTION' ||
             o.status === 'IN_PROGRESS' ||
             o.status === 'PLANNED' ||
-            o.status === 'DRAFT'
+            (o.status as any) === 'DRAFT'
         ) || orders[0];
       productionOrderId = activeOrder.id;
     }
@@ -121,7 +140,7 @@ export class IotDemoService {
                 machine: { include: { department: true } },
                 shift: true,
               },
-              orderBy: { sequenceOrder: 'asc' },
+              orderBy: { priority: 'asc' },
             },
           },
         })
@@ -132,11 +151,11 @@ export class IotDemoService {
       const fallbackOrder =
         orders.find(
           (o) =>
-            o.status === 'RUNNING' ||
-            o.status === 'READY_FOR_PRODUCTION' ||
+            (o.status as any) === 'RUNNING' ||
+            (o.status as any) === 'READY_FOR_PRODUCTION' ||
             o.status === 'IN_PROGRESS' ||
             o.status === 'PLANNED' ||
-            o.status === 'DRAFT'
+            (o.status as any) === 'DRAFT'
         ) || orders[0];
       selectedOrder = await prisma.productionOrder.findUnique({
         where: { id: fallbackOrder.id },
@@ -152,7 +171,7 @@ export class IotDemoService {
               machine: { include: { department: true } },
               shift: true,
             },
-            orderBy: { sequenceOrder: 'asc' },
+            orderBy: { priority: 'asc' },
           },
         },
       });
@@ -555,7 +574,7 @@ export class IotDemoService {
                 attendances: { some: { attendanceType: 'IN' } },
               },
             },
-            orderBy: { sequenceOrder: 'asc' },
+            orderBy: { priority: 'asc' },
             include: { worker: true, machine: true, operation: true },
           });
 
@@ -732,9 +751,13 @@ export class IotDemoService {
         },
       });
 
-      await prisma.activityLog.deleteMany({
-        where: { productionOrderId },
-      });
+      if ((prisma as any).activityLog) {
+        await (prisma as any).activityLog.deleteMany({
+          where: { productionOrderId },
+        });
+      } else {
+        inMemoryLogs.length = 0;
+      }
     } else {
       await prisma.machine.updateMany({
         data: { status: 'INACTIVE' },
@@ -749,7 +772,11 @@ export class IotDemoService {
         },
       });
 
-      await prisma.activityLog.deleteMany({});
+      if ((prisma as any).activityLog) {
+        await (prisma as any).activityLog.deleteMany({});
+      } else {
+        inMemoryLogs.length = 0;
+      }
     }
 
     // Scoped active workers lookup
