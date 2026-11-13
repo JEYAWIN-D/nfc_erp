@@ -7,6 +7,7 @@ import { OperationRepository } from "../../operation/repository/operation.reposi
 import { ShiftRepository } from "../../shift/repository/shift.repository";
 import { RecordStatus, AssignmentStatus } from "@prisma/client";
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
+import { iotCommandService } from "../../iot/service/iot-command.service";
 
 export async function validateAssignmentInput(tx: any, data: { workerId: number, machineId: number, operationId: number, shiftId: number }) {
   const [worker, machine, operation, shift] = await Promise.all([
@@ -156,8 +157,38 @@ export class AssignmentService {
 
       return assignment;
     }, { isolationLevel: "Serializable" })
-    .then((assignment) => {
+    .then(async (assignment) => {
       websocketService.publish(WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, assignment);
+      try {
+        const machine = await prisma.machine.findUnique({
+          where: { id: assignment.machineId },
+          include: { terminal: true, room: true }
+        });
+        const worker = await prisma.worker.findUnique({
+          where: { id: assignment.workerId }
+        });
+        if (machine?.terminal) {
+          const seatId = `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
+          await iotCommandService.sendCommand({
+            commandType: "STAFF_ALLOCATION_UPDATE",
+            deviceId: machine.terminal.terminalCode,
+            machineId: machine.id,
+            seatId,
+            operationId: assignment.operationId,
+            staffId: worker?.id,
+            nfcId: worker?.nfcCardId || undefined,
+            payload: {
+              room_id: machine.room?.name || "Room A",
+              row_id: `ROW-${machine.rowIndex || 1}`,
+              seat_id: seatId,
+              machine_code: machine.machineCode,
+              worker_name: worker ? `${worker.firstName} ${worker.lastName}` : null
+            }
+          });
+        }
+      } catch (cmdErr) {
+        console.warn("Failed to dispatch staff allocation IoT command:", cmdErr);
+      }
       return assignment;
     })
     .catch((error: any) => {
@@ -187,6 +218,17 @@ export class AssignmentService {
     }
     
     const released = await this.assignmentRepo.releaseAssignment(id);
+
+    // Reconcile and close active operator sessions on this machine
+    await (prisma as any).operator_sessions.updateMany({
+      where: { machine_id: assignment.machineId, status: 'ACTIVE' },
+      data: {
+        status: 'REPLACED',
+        logout_time: new Date(),
+        logout_reason: 'Assignment released for operator replacement'
+      }
+    });
+
     websocketService.publish(WEBSOCKET_EVENTS.ASSIGNMENT_RELEASED, released);
     
     return released;

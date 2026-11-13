@@ -3,13 +3,36 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const iot_controller_1 = require("../controller/iot.controller");
 const iot_demo_controller_1 = require("../controller/iot-demo.controller");
+const iot_monitoring_controller_1 = require("../controller/iot-monitoring.controller");
+const auth_middleware_1 = require("../../../middleware/auth.middleware");
 const router = (0, express_1.Router)();
 const ctrl = new iot_controller_1.IotController();
-// Existing production endpoints
+// ==========================================
+// 1. HARDWARE INGRESS (No Auth required for edge IoT devices)
+// ==========================================
 router.post('/scan', ctrl.handleScan.bind(ctrl));
+router.post('/signal', iot_monitoring_controller_1.iotMonitoringController.handleSignal.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.post('/command/:commandUuid/ack', iot_monitoring_controller_1.iotMonitoringController.acknowledgeCommand.bind(iot_monitoring_controller_1.iotMonitoringController));
+// ==========================================
+// 2. CENTRAL IOT COMMUNICATION MONITORING
+// ==========================================
+router.get('/monitoring/commands', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.getCommands.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.get('/monitoring/events', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.getEvents.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.get('/monitoring/sessions', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.getOperatorSessions.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.get('/monitoring/machine-status', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.getLiveMachineStatus.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.get('/monitoring/stats', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.getMonitoringStats.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.post('/command/:commandUuid/retry', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.retryCommand.bind(iot_monitoring_controller_1.iotMonitoringController));
+// ==========================================
+// 3. IOT TESTING & DEVICE SIMULATOR SUITE
+// ==========================================
+router.post('/simulate/device-ack', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.simulateDeviceAck.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.post('/simulate/nfc-tap', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.simulateNfcTap.bind(iot_monitoring_controller_1.iotMonitoringController));
+router.post('/simulate/bundle-scan', auth_middleware_1.requireAuth, iot_monitoring_controller_1.iotMonitoringController.simulateBundleScan.bind(iot_monitoring_controller_1.iotMonitoringController));
+// ==========================================
+// 4. LEGACY / DEMO ENDPOINTS
+// ==========================================
 router.get('/demo-data/:machineId', ctrl.getDemoData.bind(ctrl));
 router.post('/demo-scan/:machineId', ctrl.simulateDemoScan.bind(ctrl));
-// Dedicated Order-Driven IoT Demo Module endpoints (/api/v1/iot/demo/*)
 router.get('/demo/context', iot_demo_controller_1.iotDemoController.getContext.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/worker/toggle', iot_demo_controller_1.iotDemoController.toggleWorker.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/machine/toggle', iot_demo_controller_1.iotDemoController.toggleMachine.bind(iot_demo_controller_1.iotDemoController));

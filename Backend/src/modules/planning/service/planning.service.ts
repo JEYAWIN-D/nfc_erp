@@ -4,6 +4,7 @@ import { CreateTaskDTO, UpdateTaskDTO, PublishPlanDTO } from "../dto/planning.dt
 import { resourceAvailabilityService } from "./resource-availability.service";
 import { validateAssignmentInput, validateAssignmentInputBulk } from "../../assignment/service/assignment.service";
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
+import { iotCommandService } from "../../iot/service/iot-command.service";
 
 export class PlanningService {
   private async generateUniqueTaskIds(tx: any, count: number): Promise<string[]> {
@@ -404,8 +405,6 @@ export class PlanningService {
         const taskData = [];
         
         for (const opId of data.operations) {
-          const opOrderObj = data.operationOrder?.find(o => o.operationId === opId);
-          const seqOrder = opOrderObj ? opOrderObj.stepOrder : 0;
           const assignmentsForOp = data.assignments.filter(a => a.operationId === opId);
           const op = await tx.operation.findUnique({ where: { id: opId } });
           const actualDeptId = (op as any)?.departmentId || deptId;
@@ -427,7 +426,6 @@ export class PlanningService {
                 shiftId: assignment.shiftId || defaultShiftId!,
                 targetQuantity: splitQuantity,
                 estimatedTime: splitTime,
-                sequenceOrder: seqOrder,
                 status: "ASSIGNED" as const,
                 priority: order.priority
               });
@@ -441,7 +439,6 @@ export class PlanningService {
                 departmentId: actualDeptId,
                 targetQuantity: order.plannedQuantity,
                 estimatedTime,
-                sequenceOrder: seqOrder,
                 status: "PLANNED" as const,
                 priority: order.priority
             });
@@ -453,13 +450,21 @@ export class PlanningService {
         }
       }
 
-      // 2.6 (Removed: displayOrder update on Operation is no longer needed since sequenceOrder is per-task)
+      // 2.6 Update displayOrder on Operation if operationOrder is provided
+      if (data.operationOrder && data.operationOrder.length > 0) {
+        for (const opOrder of data.operationOrder) {
+          await tx.operation.update({
+            where: { id: opOrder.operationId },
+            data: { displayOrder: opOrder.stepOrder }
+          });
+        }
+      }
 
-      // 3. Mark Production Order as READY_FOR_PRODUCTION
+      // 3. Mark Production Order as IN_PROGRESS (Active on IoT floor)
       if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
         await tx.productionOrder.update({
           where: { id: order.id },
-          data: { status: "READY_FOR_PRODUCTION" as any }
+          data: { status: "IN_PROGRESS" }
         });
       }
 
@@ -502,6 +507,43 @@ export class PlanningService {
       result.createdAssignments.forEach((assignment: any) => {
         websocketService.publish(WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, assignment);
       });
+
+      // Dispatch two-way IoT Configuration Commands for each allocated seat & machine
+      for (const assignment of result.createdAssignments) {
+        try {
+          const machine = await prisma.machine.findUnique({
+            where: { id: assignment.machineId },
+            include: { terminal: true, room: true }
+          });
+          const worker = await prisma.worker.findUnique({
+            where: { id: assignment.workerId }
+          });
+          if (machine?.terminal) {
+            const seatId = `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
+            await iotCommandService.sendCommand({
+              commandType: "MACHINE_ALLOCATION_UPDATE",
+              deviceId: machine.terminal.terminalCode,
+              machineId: machine.id,
+              seatId,
+              orderId: data.productionOrderId,
+              operationId: assignment.operationId,
+              staffId: worker?.id,
+              nfcId: worker?.nfcCardId || undefined,
+              configurationVersion: 1,
+              payload: {
+                room_id: machine.room?.name || "Room A",
+                row_id: `ROW-${machine.rowIndex || 1}`,
+                seat_id: seatId,
+                machine_code: machine.machineCode,
+                worker_name: worker ? `${worker.firstName} ${worker.lastName}` : null
+              }
+            });
+          }
+        } catch (cmdErr) {
+          console.warn("Failed to dispatch IoT command for assignment:", cmdErr);
+        }
+      }
+
       // Remove it from the final result sent to the client to save bandwidth
       delete (result as any).createdAssignments;
     }

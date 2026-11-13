@@ -210,16 +210,31 @@
 
 ---
 
-### [MOD-017] User Entity Schema & Client Synchronization
-- **Timestamp**: 2026-11-12T11:15:20+05:30
-- **File**: [`Backend/prisma/schema.prisma`](file:///d:/dasa/projects/nfc_erp/Backend/prisma/schema.prisma)
-- **Bug ID**: `BUG-002`
-- **Category**: Database Schema Integrity
-- **Severity**: CRITICAL
-- **Reason**: `schema.prisma` omitted the `User` model, causing `prisma.user` method lookups to fail in authentication and user creation services.
-- **Change Description**: Declared `model User` with unique email, hashed password, role, and audit timestamps. Rebuilt Prisma client bindings (`npx prisma generate`). Verified against Neon PostgreSQL.
-- **Retest Result**: PASS. `TC-BASE-003`, `TC-BASE-005`, and `TC-SEC-006` verify seamless user authentication and claim retrieval.
-- **Regression Result**: PASS. All relational foreign keys and Prisma operations across existing models remain intact.
+### [MOD-018] Fix Invalid sequenceOrder in ProductionTask Batch Creation
+- **Timestamp**: 2026-11-13T14:11:00+05:30
+- **File**: [`Backend/src/modules/planning/service/planning.service.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/modules/planning/service/planning.service.ts)
+- **Bug ID**: `BUG-020`
+- **Category**: Database ORM & Publishing Workflow
+- **Severity**: HIGH
+- **Reason**: `publishPlan` threw `Unknown argument sequenceOrder` during `tx.productionTask.createMany()` because `sequenceOrder` was passed into the task payload despite not being a column in `model ProductionTask` in Prisma or PostgreSQL.
+- **Change Description**: Removed invalid `sequenceOrder` argument from `taskData.push` payloads and restored `displayOrder` synchronization on `model Operation` based on `data.operationOrder`.
+- **Retest Result**: PASS. Backend compiles with 0 errors and all 48 test suites pass.
+- **Regression Result**: PASS.
+
+---
+
+### [MOD-019] Fix Invalid OrderStatus Enum Value in Production Order Update
+- **Timestamp**: 2026-11-13T14:15:20+05:30
+- **File**: [`Backend/src/modules/planning/service/planning.service.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/modules/planning/service/planning.service.ts), [`Backend/src/modules/iot/service/iot-demo.service.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/modules/iot/service/iot-demo.service.ts)
+- **Bug ID**: `BUG-021`
+- **Category**: Database Enum & State Transition Integrity
+- **Severity**: HIGH
+- **Reason**: `publishPlan` attempted to update `productionOrder.status` to `"READY_FOR_PRODUCTION" as any`, which is not a member of PostgreSQL `enum OrderStatus` (`PLANNED`, `IN_PROGRESS`, `COMPLETED`, `CLOSED`), causing Prisma runtime validation to throw `Invalid value for argument status. Expected OrderStatus`.
+- **Change Description**: Transitioned order status to `"IN_PROGRESS"` upon plan publication, conforming strictly to the database enum.
+- **Retest Result**: PASS. Backend compiles cleanly with 0 errors and all test suites pass.
+- **Regression Result**: PASS.
+
+
 
 
 

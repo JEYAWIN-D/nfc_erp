@@ -14,6 +14,7 @@ const operation_repository_1 = require("../../operation/repository/operation.rep
 const shift_repository_1 = require("../../shift/repository/shift.repository");
 const client_1 = require("@prisma/client");
 const websocket_1 = require("../../websocket");
+const iot_command_service_1 = require("../../iot/service/iot-command.service");
 async function validateAssignmentInput(tx, data) {
     const [worker, machine, operation, shift] = await Promise.all([
         tx.worker.findUnique({ where: { id: data.workerId } }),
@@ -152,8 +153,39 @@ class AssignmentService {
             });
             return assignment;
         }, { isolationLevel: "Serializable" })
-            .then((assignment) => {
+            .then(async (assignment) => {
             websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, assignment);
+            try {
+                const machine = await prisma_1.default.machine.findUnique({
+                    where: { id: assignment.machineId },
+                    include: { terminal: true, room: true }
+                });
+                const worker = await prisma_1.default.worker.findUnique({
+                    where: { id: assignment.workerId }
+                });
+                if (machine?.terminal) {
+                    const seatId = `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
+                    await iot_command_service_1.iotCommandService.sendCommand({
+                        commandType: "STAFF_ALLOCATION_UPDATE",
+                        deviceId: machine.terminal.terminalCode,
+                        machineId: machine.id,
+                        seatId,
+                        operationId: assignment.operationId,
+                        staffId: worker?.id,
+                        nfcId: worker?.nfcCardId || undefined,
+                        payload: {
+                            room_id: machine.room?.name || "Room A",
+                            row_id: `ROW-${machine.rowIndex || 1}`,
+                            seat_id: seatId,
+                            machine_code: machine.machineCode,
+                            worker_name: worker ? `${worker.firstName} ${worker.lastName}` : null
+                        }
+                    });
+                }
+            }
+            catch (cmdErr) {
+                console.warn("Failed to dispatch staff allocation IoT command:", cmdErr);
+            }
             return assignment;
         })
             .catch((error) => {
@@ -180,6 +212,15 @@ class AssignmentService {
             throw new Error("Assignment is already released");
         }
         const released = await this.assignmentRepo.releaseAssignment(id);
+        // Reconcile and close active operator sessions on this machine
+        await prisma_1.default.operator_sessions.updateMany({
+            where: { machine_id: assignment.machineId, status: 'ACTIVE' },
+            data: {
+                status: 'REPLACED',
+                logout_time: new Date(),
+                logout_reason: 'Assignment released for operator replacement'
+            }
+        });
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_RELEASED, released);
         return released;
     }

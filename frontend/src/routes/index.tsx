@@ -16,6 +16,7 @@ import IotTerminalPage from "@/features/iot/IotTerminalPage";
 import IotDemoPage from "@/features/iot/IotDemoPage";
 import ModularIotDemoPage from "@/features/iot-demo/IotDemoPage";
 import QCTerminalPage from "@/features/qc/QCTerminalPage";
+import IotMonitoringPage from "@/features/iot/IotMonitoringPage";
 
 // Worker
 import WorkersPage from "@/features/worker/WorkersPage";
@@ -92,6 +93,7 @@ export function AppRouter() {
           <Route path="/planning/board" element={<PlanningBoardPage />} />
           <Route path="/live-factory" element={<LiveFactoryPage />} />
           <Route path="/iot-demo" element={<ModularIotDemoPage />} />
+          <Route path="/iot/monitoring" element={<IotMonitoringPage />} />
           <Route path="/factory-layout" element={<Navigate to="/live-factory" replace />} />
           <Route path="/departments" element={<DepartmentManagement />} />
           <Route path="/workers" element={<WorkersPage />} />

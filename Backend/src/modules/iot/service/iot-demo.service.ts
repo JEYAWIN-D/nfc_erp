@@ -342,16 +342,15 @@ export class IotDemoService {
         });
       }
 
-      // 3. Update Order status to RUNNING if it was READY_FOR_PRODUCTION or PLANNED
+      // 3. Update Order status to IN_PROGRESS if it was PLANNED
       if (
         task?.productionOrder &&
-        (task.productionOrder.status === ('READY_FOR_PRODUCTION' as any) ||
-          task.productionOrder.status === 'PLANNED' ||
+        (task.productionOrder.status === 'PLANNED' ||
           task.productionOrder.status === 'IN_PROGRESS')
       ) {
         await prisma.productionOrder.update({
           where: { id: task.productionOrderId },
-          data: { status: 'RUNNING' as any },
+          data: { status: 'IN_PROGRESS' },
         });
 
         await this.writeActivity(

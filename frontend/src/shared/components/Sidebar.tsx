@@ -26,7 +26,8 @@ import {
   Zap,
   Map,
   History,
-  Tag
+  Tag,
+  Radio
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Logo } from "@/shared/components/Logo";
@@ -48,6 +49,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: "Production Planning", icon: CalendarDays, path: "/planning/center" },
   { label: "Planning Board", icon: Kanban, path: "/planning/board" },
   { label: "Production Execution", icon: Zap, path: "/iot-demo" },
+  { label: "IoT Monitoring", icon: Radio, path: "/iot/monitoring" },
   { label: "Live Factory", icon: Factory, path: "/live-factory" },
   { label: "QC", icon: ShieldCheck, path: "/qc" },
   { label: "Departments", icon: Building2, path: "/departments" },

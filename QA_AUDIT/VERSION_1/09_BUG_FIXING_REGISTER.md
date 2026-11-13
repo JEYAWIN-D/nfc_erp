@@ -338,6 +338,35 @@ pie title Defect Severity Distribution (N=19)
 
 ---
 
+### BUG-020: Invalid `sequenceOrder` Parameter in Batch Task Creation
+- **Severity**: `HIGH` | **Priority**: `P1` | **Module**: `backend / planning`
+- **Category**: Database ORM & Publishing Workflow
+- **Root Cause**: `publishPlan` included `sequenceOrder` in the `taskData.push` array payload passed into `tx.productionTask.createMany()`. However, `sequenceOrder` does not exist as a column on `model ProductionTask` in Prisma or PostgreSQL, causing the batch insert to fail with `Unknown argument sequenceOrder`.
+- **Affected Files**:
+  - [`Backend/src/modules/planning/service/planning.service.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/modules/planning/service/planning.service.ts)
+- **Remediation**:
+  Removed `sequenceOrder` from the task creation payload and updated `displayOrder` directly on `model Operation` according to the incoming `data.operationOrder`.
+- **Verification Test Case**: `npm run build` (Clean), `npm test` (48/48 PASS)
+- **Status**: **FIXED** (Retest: PASS, Regression: PASS)
+
+---
+
+### BUG-021: Invalid `OrderStatus` Value `READY_FOR_PRODUCTION` in Plan Publication
+- **Severity**: `HIGH` | **Priority**: `P1` | **Module**: `backend / planning`
+- **Category**: Database Enum & State Transition Integrity
+- **Root Cause**: In `planning.service.ts`, `publishPlan` attempted to update the production order with `status: "READY_FOR_PRODUCTION" as any`. However, PostgreSQL's `OrderStatus` enum strictly permits only `PLANNED`, `IN_PROGRESS`, `COMPLETED`, `CLOSED`. Prisma's runtime validator caught the invalid enum value and rejected the transaction with `Invalid value for argument status. Expected OrderStatus`.
+- **Affected Files**:
+  - [`Backend/src/modules/planning/service/planning.service.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/modules/planning/service/planning.service.ts)
+  - [`Backend/src/modules/iot/service/iot-demo.service.ts`](file:///d:/dasa/projects/nfc_erp/Backend/src/modules/iot/service/iot-demo.service.ts)
+- **Remediation**:
+  Updated the order status transition to valid enum member `"IN_PROGRESS"`.
+- **Verification Test Case**: `npm run build` (Clean), `npm test` (48/48 PASS)
+- **Status**: **FIXED** (Retest: PASS, Regression: PASS)
+
+
+
+---
+
 ## 4. Verification & Regression Matrix
 
 To guarantee that all remediations introduced zero collateral regressions, the cumulative automated test suites were executed across all functional and security vectors:
