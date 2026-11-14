@@ -91,12 +91,54 @@ export class ProductionOrderRepository {
   }
 
   async delete(id: number) {
-    // Cascading delete associated production tasks, stage logs, tags, qc logs, bundles, and order
-    await prisma.productionTask.deleteMany({ where: { productionOrderId: id } });
-    await prisma.bundleStageLog.deleteMany({ where: { bundle: { productionOrderId: id } } });
-    await prisma.bundleTagAssignment.deleteMany({ where: { bundle: { productionOrderId: id } } });
-    await prisma.qCCheckLog.deleteMany({ where: { bundle: { productionOrderId: id } } });
-    await prisma.bundle.deleteMany({ where: { productionOrderId: id } });
-    return prisma.productionOrder.delete({ where: { id } });
+    // 1. Unlink bundle tag assignments so physical RFID/QR tags return to AVAILABLE inventory
+    await prisma.bundleTagAssignment.updateMany({
+      where: { bundle: { productionOrderId: id } },
+      data: { bundleId: null, status: 'AVAILABLE', releasedAt: new Date() }
+    });
+
+    // 2. Cascade delete QC logs for bundles in this order
+    await prisma.qCCheckLog.deleteMany({
+      where: { bundle: { productionOrderId: id } }
+    });
+
+    // 3. Cascade delete stage logs for bundles in this order
+    await prisma.bundleStageLog.deleteMany({
+      where: { bundle: { productionOrderId: id } }
+    });
+
+    // 4. Cascade delete production tasks
+    await prisma.productionTask.deleteMany({
+      where: { productionOrderId: id }
+    });
+
+    // 5. Cascade delete bundles
+    await prisma.bundle.deleteMany({
+      where: { productionOrderId: id }
+    });
+
+    // 6. Cascade delete ERP sync logs referencing this order
+    if ((prisma as any).erp_sync_logs) {
+      await (prisma as any).erp_sync_logs.deleteMany({
+        where: { orderId: id }
+      });
+    }
+
+    // 7. Cascade delete IoT command logs and event logs for this order
+    if ((prisma as any).iot_command_logs) {
+      await (prisma as any).iot_command_logs.deleteMany({
+        where: { order_id: id }
+      });
+    }
+    if ((prisma as any).iot_event_logs) {
+      await (prisma as any).iot_event_logs.deleteMany({
+        where: { orderId: id }
+      });
+    }
+
+    // 8. Delete the production order itself
+    return prisma.productionOrder.delete({
+      where: { id }
+    });
   }
 }

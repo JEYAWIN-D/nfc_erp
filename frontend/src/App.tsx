@@ -12,8 +12,8 @@ export default function App() {
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    // Show loading screen on app start
-    const timer = setTimeout(() => setIsLoading(false), 2200);
+    // Graceful brief splash transition on app start
+    const timer = setTimeout(() => setIsLoading(false), 300);
     return () => clearTimeout(timer);
   }, []);
 

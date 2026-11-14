@@ -92,12 +92,27 @@ class ProductionOrderService {
                 },
             });
         }
-        // Set assigned machines status to INACTIVE (Idle)
-        if (machineIds.length > 0) {
-            await prisma_1.default.machine.updateMany({
-                where: { id: { in: machineIds } },
-                data: { status: 'INACTIVE' },
+        // Release operator sessions for assigned machines
+        if (machineIds.length > 0 && prisma_1.default.operator_sessions) {
+            await prisma_1.default.operator_sessions.updateMany({
+                where: { machine_id: { in: machineIds }, status: 'ACTIVE' },
+                data: { status: 'REPLACED', logout_time: new Date(), logout_reason: 'Order deleted' }
             });
+        }
+        // Release reserved fabric inventory back to available stock if applicable
+        if (order.fabricId && order.fabricReservedQuantity > 0 && prisma_1.default.fabrics) {
+            try {
+                await prisma_1.default.fabrics.update({
+                    where: { id: order.fabricId },
+                    data: {
+                        reservedQuantity: { decrement: order.fabricReservedQuantity },
+                        availableQuantity: { increment: order.fabricReservedQuantity }
+                    }
+                });
+            }
+            catch (fabErr) {
+                console.warn("Fabric stock release failed:", fabErr);
+            }
         }
         // Hard delete order and associated records from database
         const deletedOrder = await this.repository.delete(id);

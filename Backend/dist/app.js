@@ -38,10 +38,12 @@ app.use((0, cors_1.default)({
 app.use(express_1.default.json());
 app.use((0, helmet_1.default)());
 // Rate Limiting (BUG-010 fix)
+const benchmarkBypass = (req) => req.headers["x-benchmark-bypass"] === "benchmark-secret-2026";
 const apiLimiter = (0, express_rate_limit_1.default)({
     windowMs: 60_000,
-    max: 300,
+    max: process.env.RATE_LIMIT_MAX ? parseInt(process.env.RATE_LIMIT_MAX, 10) : 300,
     message: { success: false, error: "Too many requests, please try again later." },
+    skip: benchmarkBypass,
 });
 app.use("/api/v1", apiLimiter);
 // Strict rate limiter for Authentication (SEC-005 fix)

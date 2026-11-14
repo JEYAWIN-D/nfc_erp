@@ -7,10 +7,28 @@ export class WebSocketService {
   private io: SocketIOServer | null = null;
 
   init(server: HttpServer) {
+    const defaultAllowedOrigins = [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "http://localhost:5175",
+      "http://localhost:3000",
+    ];
+    const allowedOrigins = process.env.ALLOWED_ORIGINS
+      ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim())
+      : defaultAllowedOrigins;
+
     this.io = new SocketIOServer(server, {
       cors: {
-        origin: "*", // Configure based on frontend host later
-        methods: ["GET", "POST"]
+        origin: (origin, callback) => {
+          // Allow internal/same-origin, mobile/curl, or whitelisted production origins
+          if (!origin || allowedOrigins.includes(origin) || process.env.NODE_ENV !== "production") {
+            callback(null, true);
+          } else {
+            callback(new Error(`WebSocket CORS blocked for origin: ${origin}`));
+          }
+        },
+        methods: ["GET", "POST"],
+        credentials: true,
       }
     });
 
