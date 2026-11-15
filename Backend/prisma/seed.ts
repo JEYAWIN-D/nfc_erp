@@ -419,21 +419,6 @@ async function main() {
     } catch (e) { /* skip */ }
   }
 
-  console.log('Ensuring default administrative user exists...');
-  const bcrypt = await import('bcryptjs');
-  const adminPassword = await bcrypt.default.hash('Admin@Factory2026!', 10);
-  await prisma.user.upsert({
-    where: { email: 'admin@factory.com' },
-    update: {},
-    create: {
-      email: 'admin@factory.com',
-      name: 'System Administrator',
-      password: adminPassword,
-      role: 'ADMIN',
-      status: 'ACTIVE'
-    }
-  });
-
   console.log('✅ Comprehensive seed completed!');
   console.log('Summary:');
   console.log(`  - 4 Departments`);

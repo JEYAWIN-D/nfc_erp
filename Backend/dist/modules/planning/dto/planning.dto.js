@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PublishPlanSchema = exports.UpdateTaskSchema = exports.CreateTaskSchema = void 0;
+exports.ValidateAllocationsSchema = exports.PublishPlanSchema = exports.UpdateTaskSchema = exports.CreateTaskSchema = void 0;
 const zod_1 = require("zod");
 const client_1 = require("@prisma/client");
 exports.CreateTaskSchema = zod_1.z.object({
@@ -38,11 +38,25 @@ exports.PublishPlanSchema = zod_1.z.object({
         shiftId: zod_1.z.number().nullable().optional(),
         roomId: zod_1.z.number().nullable().optional(),
         rowIndex: zod_1.z.number().nullable().optional(),
-        positionIndex: zod_1.z.number().nullable().optional()
+        positionIndex: zod_1.z.number().nullable().optional(),
+        workstationId: zod_1.z.number().nullable().optional(),
     })),
     operations: zod_1.z.array(zod_1.z.number()).optional(),
     operationOrder: zod_1.z.array(zod_1.z.object({
         operationId: zod_1.z.number(),
         stepOrder: zod_1.z.number()
     })).optional()
+});
+exports.ValidateAllocationsSchema = zod_1.z.object({
+    productionOrderId: zod_1.z.number(),
+    shiftId: zod_1.z.number().nullable().optional(),
+    assignments: zod_1.z.array(zod_1.z.object({
+        operationId: zod_1.z.number(),
+        workerId: zod_1.z.number(),
+        machineId: zod_1.z.number(),
+        workstationId: zod_1.z.number().nullable().optional(),
+        roomId: zod_1.z.number().nullable().optional(),
+        rowIndex: zod_1.z.number().nullable().optional(),
+        positionIndex: zod_1.z.number().nullable().optional(),
+    }))
 });

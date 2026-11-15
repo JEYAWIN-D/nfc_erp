@@ -109,6 +109,29 @@ class PlanningController {
             res.status(500).json({ error: error.message });
         }
     }
+    async getAvailableWorkstations(req, res) {
+        try {
+            const { roomId, factoryRowId } = req.query;
+            const workstations = await planning_service_1.planningService.getAvailableWorkstations({
+                roomId: roomId ? parseInt(roomId, 10) : undefined,
+                factoryRowId: factoryRowId ? parseInt(factoryRowId, 10) : undefined,
+            });
+            res.json({ success: true, data: workstations });
+        }
+        catch (error) {
+            res.status(500).json({ success: false, error: error.message });
+        }
+    }
+    async validateAllocations(req, res) {
+        try {
+            const parsedData = planning_dto_1.ValidateAllocationsSchema.parse(req.body);
+            const result = await planning_service_1.planningService.validateAllocations(parsedData);
+            res.json({ success: true, data: result });
+        }
+        catch (error) {
+            res.status(400).json({ success: false, error: error.message });
+        }
+    }
 }
 exports.PlanningController = PlanningController;
 exports.planningController = new PlanningController();

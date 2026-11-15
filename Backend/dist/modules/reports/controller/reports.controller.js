@@ -82,6 +82,26 @@ class ReportsController {
             next(error);
         }
     }
+    async getWorkstationAttribution(req, res, next) {
+        try {
+            const filters = this.getFilters(req);
+            const data = await reports_service_1.reportsService.getWorkstationAttributionAnalytics(filters);
+            res.status(200).json(data);
+        }
+        catch (error) {
+            next(error);
+        }
+    }
+    async getWorkstationUtilization(req, res, next) {
+        try {
+            const filters = this.getFilters(req);
+            const data = await reports_service_1.reportsService.getWorkstationUtilizationAnalytics(filters);
+            res.status(200).json(data);
+        }
+        catch (error) {
+            next(error);
+        }
+    }
     async exportReport(req, res, next) {
         try {
             const filters = this.getFilters(req);

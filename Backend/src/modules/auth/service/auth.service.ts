@@ -1,9 +1,8 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import prisma from "../../../config/prisma";
-import { env } from "../../../config/env";
 
-const JWT_SECRET = env.JWT_SECRET;
+const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
 
 export const authService = {
   async register(data: any) {

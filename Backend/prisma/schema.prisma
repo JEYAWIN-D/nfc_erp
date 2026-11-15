@@ -197,7 +197,6 @@ model ProductionOrder {
   fabrics                fabrics?         @relation(fields: [fabricId], references: [id])
   productionTasks        ProductionTask[]
 
-  @@index([status])
   @@map("production_orders")
 }
 
@@ -346,9 +345,6 @@ model ProductionTask {
   shift             Shift?          @relation(fields: [shiftId], references: [id])
   worker            Worker?         @relation(fields: [workerId], references: [id])
 
-  @@index([productionOrderId])
-  @@index([machineId])
-  @@index([workerId])
   @@map("production_tasks")
 }
 

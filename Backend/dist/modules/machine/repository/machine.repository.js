@@ -35,6 +35,11 @@ class MachineRepository {
                     machineType: true,
                     terminal: true,
                     room: true,
+                    workstation: {
+                        include: {
+                            factoryRow: true,
+                        },
+                    },
                     assignments: {
                         where: { status: "ACTIVE" },
                         include: { worker: true, operation: true, shift: true }
@@ -71,6 +76,11 @@ class MachineRepository {
                 machineType: true,
                 terminal: true,
                 room: true,
+                workstation: {
+                    include: {
+                        factoryRow: true,
+                    },
+                },
                 assignments: {
                     where: { status: "ACTIVE" },
                     include: { worker: true, operation: true, shift: true }

@@ -41,13 +41,10 @@ app.use(express.json());
 app.use(helmet());
 
 // Rate Limiting (BUG-010 fix)
-const benchmarkBypass = (req: Request) => req.headers["x-benchmark-bypass"] === "benchmark-secret-2026";
-
 const apiLimiter = rateLimit({
   windowMs: 60_000,
-  max: process.env.RATE_LIMIT_MAX ? parseInt(process.env.RATE_LIMIT_MAX, 10) : 300,
+  max: 300,
   message: { success: false, error: "Too many requests, please try again later." },
-  skip: benchmarkBypass,
 });
 app.use("/api/v1", apiLimiter);
 

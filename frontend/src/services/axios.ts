@@ -33,9 +33,8 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
   (response) => response,
   (error) => {
-    // Only redirect if 401 occurred outside the login screen to allow login failure messages to render
-    if (error.response?.status === 401 && window.location.pathname !== "/login") {
-      useAuthStore.getState().logout();
+    if (error.response?.status === 401) {
+      localStorage.removeItem("factory-os-auth");
       window.location.href = "/login";
     }
     return Promise.reject(error);

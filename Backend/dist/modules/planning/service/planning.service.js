@@ -147,7 +147,14 @@ class PlanningService {
     async getResourceAvailability() {
         const workers = await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkers();
         const machines = await resource_availability_service_1.resourceAvailabilityService.getAvailableMachines();
-        return { workers, machines };
+        const workstations = await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkstations();
+        return { workers, machines, workstations };
+    }
+    async getAvailableWorkstations(filters) {
+        return await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkstations(filters);
+    }
+    async validateAllocations(data) {
+        return await resource_availability_service_1.resourceAvailabilityService.validateMultiProjectAllocations(data.productionOrderId, data.assignments, data.shiftId);
     }
     async runAutoScheduler(taskId) {
         const task = await prisma_1.default.productionTask.findUnique({
@@ -199,6 +206,13 @@ class PlanningService {
         };
     }
     async publishPlan(data) {
+        // Validate resource allocation against multi-project constraints
+        if (data.assignments && data.assignments.length > 0) {
+            const validation = await resource_availability_service_1.resourceAvailabilityService.validateMultiProjectAllocations(data.productionOrderId, data.assignments, data.assignments[0]?.shiftId);
+            if (!validation.isValid) {
+                throw new Error(`Resource Conflict Detected:\n• ${validation.conflicts.join('\n• ')}`);
+            }
+        }
         let tagUpdatesToPerform = [];
         const result = await prisma_1.default.$transaction(async (tx) => {
             const order = await tx.productionOrder.findUnique({
@@ -364,6 +378,14 @@ class PlanningService {
                             const taskId = generatedTaskIds[idIndex++];
                             const splitQuantity = Math.max(1, Math.ceil(order.plannedQuantity / assignmentsForOp.length));
                             const splitTime = Math.max(1, Math.ceil(estimatedTime / assignmentsForOp.length));
+                            // Resolve workstationId: use explicit assignment or find station where machine is currently installed
+                            let workstationId = assignment.workstationId || null;
+                            if (!workstationId && assignment.machineId) {
+                                const ws = await tx.workstation.findFirst({
+                                    where: { currentMachineId: assignment.machineId }
+                                });
+                                workstationId = ws?.id || null;
+                            }
                             taskData.push({
                                 taskId,
                                 productionOrderId: order.id,
@@ -371,6 +393,7 @@ class PlanningService {
                                 departmentId: actualDeptId,
                                 machineId: assignment.machineId,
                                 workerId: assignment.workerId,
+                                workstationId,
                                 shiftId: assignment.shiftId || defaultShiftId,
                                 targetQuantity: splitQuantity,
                                 estimatedTime: splitTime,
@@ -395,6 +418,16 @@ class PlanningService {
                 }
                 if (taskData.length > 0) {
                     await tx.productionTask.createMany({ data: taskData });
+                    // Update allocated workstations operationalStatus to RUNNING
+                    const allocatedWorkstationIds = taskData
+                        .map(t => t.workstationId)
+                        .filter((id) => Boolean(id));
+                    if (allocatedWorkstationIds.length > 0) {
+                        await tx.workstation.updateMany({
+                            where: { id: { in: allocatedWorkstationIds } },
+                            data: { operationalStatus: "RUNNING" }
+                        });
+                    }
                 }
             }
             // 2.6 Update displayOrder on Operation if operationOrder is provided
@@ -459,7 +492,10 @@ class PlanningService {
                         where: { id: assignment.workerId }
                     });
                     if (machine?.terminal) {
-                        const seatId = `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
+                        const ws = await prisma_1.default.workstation.findFirst({
+                            where: { currentMachineId: machine.id }
+                        });
+                        const seatId = ws?.stationCode || `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
                         await iot_command_service_1.iotCommandService.sendCommand({
                             commandType: "MACHINE_ALLOCATION_UPDATE",
                             deviceId: machine.terminal.terminalCode,
@@ -490,6 +526,8 @@ class PlanningService {
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        websocket_1.websocketService.publish("workstation.updated", {});
+        websocket_1.websocketService.publish("factory.plan.published", { productionOrderId: data.productionOrderId });
         return result;
     }
     async getHistory() {

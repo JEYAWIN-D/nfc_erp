@@ -11,5 +11,7 @@ router.get("/machines", reports_controller_1.reportsController.getMachines.bind(
 router.get("/qc", reports_controller_1.reportsController.getQC.bind(reports_controller_1.reportsController));
 router.get("/bundles", reports_controller_1.reportsController.getBundles.bind(reports_controller_1.reportsController));
 router.get("/dashboard", reports_controller_1.reportsController.getDashboard.bind(reports_controller_1.reportsController));
+router.get("/workstation-attribution", reports_controller_1.reportsController.getWorkstationAttribution.bind(reports_controller_1.reportsController));
+router.get("/workstation-utilization", reports_controller_1.reportsController.getWorkstationUtilization.bind(reports_controller_1.reportsController));
 router.get("/export", reports_controller_1.reportsController.exportReport.bind(reports_controller_1.reportsController));
 exports.reportsRoutes = router;

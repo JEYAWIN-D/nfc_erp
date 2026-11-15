@@ -67,5 +67,50 @@ class QCCheckController {
             return res.status(400).json({ success: false, error: e.message });
         }
     }
+    // ─── Module 8.2 Rework Endpoints ──────────────────────────────────────────
+    async getReworkQueue(req, res) {
+        try {
+            const status = req.query.status;
+            const workstationId = req.query.workstationId ? Number(req.query.workstationId) : undefined;
+            const workerId = req.query.workerId ? Number(req.query.workerId) : undefined;
+            const queue = await service.getReworkQueue({ status, workstationId, workerId });
+            return res.json({ success: true, data: queue });
+        }
+        catch (e) {
+            return res.status(500).json({ success: false, error: e.message });
+        }
+    }
+    async startRework(req, res) {
+        try {
+            const reworkId = Number(req.params.id);
+            const workerId = req.body.workerId ? Number(req.body.workerId) : undefined;
+            const record = await service.startRework(reworkId, workerId);
+            return res.json({ success: true, data: record });
+        }
+        catch (e) {
+            return res.status(400).json({ success: false, error: e.message });
+        }
+    }
+    async completeRework(req, res) {
+        try {
+            const reworkId = Number(req.params.id);
+            const record = await service.completeRework(reworkId);
+            return res.json({ success: true, data: record });
+        }
+        catch (e) {
+            return res.status(400).json({ success: false, error: e.message });
+        }
+    }
+    async reinspectRework(req, res) {
+        try {
+            const reworkId = Number(req.params.id);
+            const dto = qc_check_dto_1.ReinspectReworkSchema.parse(req.body);
+            const record = await service.reinspectRework(reworkId, dto);
+            return res.json({ success: true, data: record });
+        }
+        catch (e) {
+            return res.status(400).json({ success: false, error: e.message });
+        }
+    }
 }
 exports.QCCheckController = QCCheckController;

@@ -17,6 +17,8 @@ const production_order_routes_1 = __importDefault(require("../modules/production
 const bundle_routes_1 = __importDefault(require("../modules/bundle/routes/bundle.routes"));
 const floor_routes_1 = __importDefault(require("../modules/floor/routes/floor.routes"));
 const room_routes_1 = __importDefault(require("../modules/room/routes/room.routes"));
+const workstation_routes_1 = __importDefault(require("../modules/workstation/routes/workstation.routes"));
+const factory_row_routes_1 = __importDefault(require("../modules/factory-row/routes/factory-row.routes"));
 const dashboard_routes_1 = require("../modules/dashboard/routes/dashboard.routes");
 const reports_routes_1 = require("../modules/reports/routes/reports.routes");
 const planning_routes_1 = require("../modules/planning/routes/planning.routes");
@@ -47,6 +49,8 @@ router.use("/production-orders", auth_middleware_1.requireAuth, production_order
 router.use("/bundles", auth_middleware_1.requireAuth, bundle_routes_1.default);
 router.use("/floors", auth_middleware_1.requireAuth, floor_routes_1.default);
 router.use("/rooms", auth_middleware_1.requireAuth, room_routes_1.default);
+router.use("/workstations", auth_middleware_1.requireAuth, workstation_routes_1.default);
+router.use("/factory-rows", auth_middleware_1.requireAuth, factory_row_routes_1.default);
 router.use("/dashboard", auth_middleware_1.requireAuth, dashboard_routes_1.dashboardRoutes);
 router.use("/reports", auth_middleware_1.requireAuth, reports_routes_1.reportsRoutes);
 router.use("/planning", auth_middleware_1.requireAuth, planning_routes_1.planningRoutes);

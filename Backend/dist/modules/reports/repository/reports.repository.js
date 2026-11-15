@@ -155,5 +155,45 @@ class ReportsRepository {
             orderBy: { createdAt: 'desc' }
         });
     }
+    async getWorkstationAttributionReport(params) {
+        const where = {};
+        if (params.workerId)
+            where.operatorId = params.workerId;
+        if (params.startDate || params.endDate) {
+            where.createdAt = this.buildDateFilter(params.startDate, params.endDate);
+        }
+        return prisma_1.default.bundleStageLog.findMany({
+            where,
+            include: {
+                bundle: {
+                    include: {
+                        productionOrder: true
+                    }
+                },
+                operator: true,
+                operation: true
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+    }
+    async getWorkstationUtilizationReport(params) {
+        return prisma_1.default.workstation.findMany({
+            include: {
+                currentMachine: true,
+                factoryRow: true,
+                faultLogs: {
+                    where: params.startDate || params.endDate ? {
+                        reportedAt: this.buildDateFilter(params.startDate, params.endDate)
+                    } : undefined
+                },
+                staffReplacements: true,
+                productionTasks: {
+                    include: {
+                        productionOrder: true
+                    }
+                }
+            }
+        });
+    }
 }
 exports.ReportsRepository = ReportsRepository;

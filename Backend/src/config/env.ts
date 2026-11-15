@@ -7,10 +7,6 @@ dotenv.config();
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   PORT: z.string().optional().default("5000"),
-  NODE_ENV: z.enum(["development", "production", "test"]).optional().default("development"),
-  JWT_SECRET: z.string().min(8, "JWT_SECRET must be at least 8 characters"),
-  ALLOWED_ORIGINS: z.string().optional(),
-  DB_POOL_MAX: z.string().optional().default("30"),
 });
 
 const parsed = envSchema.safeParse(process.env);

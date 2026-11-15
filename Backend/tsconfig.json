@@ -22,12 +22,5 @@
 
   "include": ["src/**/*"],
 
-  "exclude": [
-    "node_modules",
-    "dist",
-    "src/**/*.test.ts",
-    "src/load_benchmark.ts",
-    "src/assign-machines.ts",
-    "src/fix-machines.ts"
-  ]
+  "exclude": ["node_modules", "dist"]
 }

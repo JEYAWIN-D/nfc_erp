@@ -13,19 +13,11 @@ const pool = new Pool({
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 5000,
 });
-
-// Guard against unhandled pool client terminations
-pool.on("error", (err) => {
-  console.error("[PostgreSQL Pool Error] Unexpected error on idle client:", err.message);
-});
-
 const adapter = new PrismaPg(pool);
-
-const isProd = process.env.NODE_ENV === "production";
 
 const prisma = new PrismaClient({
   adapter,
-  log: isProd ? ["error", "warn"] : ["info", "warn", "error"],
+  log: ["query", "info", "warn", "error"],
 });
 
 export default prisma;

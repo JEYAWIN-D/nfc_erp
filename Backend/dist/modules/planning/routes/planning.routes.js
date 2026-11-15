@@ -6,6 +6,8 @@ const planning_controller_1 = require("../controller/planning.controller");
 const router = (0, express_1.Router)();
 router.get("/dashboard", planning_controller_1.planningController.getDashboardMetrics);
 router.get("/resources", planning_controller_1.planningController.getResourceAvailability);
+router.get("/workstations", planning_controller_1.planningController.getAvailableWorkstations);
+router.post("/validate-allocations", planning_controller_1.planningController.validateAllocations);
 router.get("/tasks", planning_controller_1.planningController.getAllTasks);
 router.post("/tasks", planning_controller_1.planningController.createTask);
 router.get("/tasks/:id", planning_controller_1.planningController.getTaskById);
