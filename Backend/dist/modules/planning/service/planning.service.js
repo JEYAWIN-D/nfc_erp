@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.planningService = exports.PlanningService = void 0;
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+const client_1 = require("@prisma/client");
 const resource_availability_service_1 = require("./resource-availability.service");
 const assignment_service_1 = require("../../assignment/service/assignment.service");
 const websocket_1 = require("../../websocket");
@@ -239,6 +240,10 @@ class PlanningService {
                 }
                 const bundleNumbers = await this.generateUniqueBundleNumbers(tx, order.orderNumber, data.bundles.length);
                 let bundleIdx = 0;
+                const firstOpId = data.operations?.[0] || null;
+                const firstAssignment = (data.assignments && firstOpId)
+                    ? data.assignments.find(a => a.operationId === firstOpId) || data.assignments[0]
+                    : data.assignments?.[0];
                 const CHUNK_SIZE = 100;
                 for (let i = 0; i < data.bundles.length; i += CHUNK_SIZE) {
                     const chunkBundles = data.bundles.slice(i, i + CHUNK_SIZE);
@@ -250,7 +255,10 @@ class PlanningService {
                                 bundleNumber,
                                 productionOrderId: order.id,
                                 quantity: Math.max(1, Math.floor(b.quantity)),
-                                status: "CREATED"
+                                status: "CREATED",
+                                currentOperationId: firstOpId,
+                                currentMachineId: firstAssignment?.machineId || null,
+                                currentWorkerId: firstAssignment?.workerId || null
                             };
                         })
                     });
@@ -407,7 +415,7 @@ class PlanningService {
             if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
                 await tx.productionOrder.update({
                     where: { id: order.id },
-                    data: { status: "READY_FOR_PRODUCTION" }
+                    data: { status: client_1.OrderStatus.READY_FOR_PRODUCTION }
                 });
             }
             // 4. Update tags inside transaction
@@ -449,8 +457,11 @@ class PlanningService {
             delete result.createdAssignments;
         }
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: data.productionOrderId });
         return result;
     }
     async getHistory() {

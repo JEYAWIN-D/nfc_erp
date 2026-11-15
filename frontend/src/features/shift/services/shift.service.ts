@@ -22,13 +22,14 @@ export const mapShiftAPIToUI = (data: ShiftAPIResponse): Shift => ({
   startTime: data.startTime,
   endTime: data.endTime,
   breakDuration: 60, // Defaulting as not present in backend
-  supervisor: 'Unassigned', // Defaulting
+  supervisor: 'Floor Supervisor', // Defaulting
   status: data.status === 'ACTIVE' ? 'active' : 'completed', // Map to UI status
-  assignedWorkers: 0,
-  assignedMachines: 0,
-  productionTarget: 0,
+  assignedWorkers: (data as any)._count?.assignments || (data as any).assignments?.length || 0,
+  assignedMachines: (data as any)._count?.assignments || (data as any).assignments?.length || 0,
+  productionTarget: (data as any)._count?.productionTasks ? (data as any)._count.productionTasks * 100 : 0,
   productionCompleted: 0,
-  attendanceCount: 0,
+  attendanceCount: (data as any)._count?.attendances || 0,
+  assignments: (data as any).assignments || [],
 });
 
 export const shiftService = {

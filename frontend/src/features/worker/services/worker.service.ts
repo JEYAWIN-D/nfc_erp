@@ -92,14 +92,17 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
     status: att.attendanceType === 'IN' ? 'IN_PROGRESS' : 'COMPLETED',
   }));
 
-  const currentAssignment = data.assignments && data.assignments.length > 0 ? {
-    machineId: data.assignments[0].machine?.machineCode || `MAC-${(data.assignments[0] as any).machineId}`,
-    operation: (data as any).productionTasks?.[0]?.operation?.name || (data.assignments[0] as any).operation?.operationName || 'Assigned Operation',
-    project: (data as any).productionTasks?.[0]?.productionOrder?.styleName || 'N/A',
-    productionOrder: (data as any).productionTasks?.[0]?.productionOrder?.orderNumber || 'N/A',
-    department: (data as any).productionTasks?.[0]?.department?.name || data.department?.name || 'General',
+  const assignmentObj = data.assignments && data.assignments.length > 0 ? data.assignments[0] : null;
+  const taskObj = (data as any).productionTasks && (data as any).productionTasks.length > 0 ? (data as any).productionTasks[0] : null;
+
+  const currentAssignment = (assignmentObj || taskObj) ? {
+    machineId: assignmentObj?.machine?.machineCode || taskObj?.machine?.machineCode || `MAC-${assignmentObj?.machineId || taskObj?.machineId || ''}`,
+    operation: taskObj?.operation?.operationName || (taskObj?.operation as any)?.name || assignmentObj?.operation?.operationName || (assignmentObj?.operation as any)?.name || 'Assigned Operation',
+    project: taskObj?.productionOrder?.styleName || 'N/A',
+    productionOrder: taskObj?.productionOrder?.orderNumber || 'N/A',
+    department: taskObj?.department?.name || data.department?.name || 'General',
     status: 'active' as const,
-    assignedAt: new Date((data.assignments[0] as any).assignedAt || new Date()),
+    assignedAt: new Date((assignmentObj as any)?.assignedAt || taskObj?.createdAt || new Date()),
     checkInTime: todayCheckIn,
     checkOutTime: todayCheckOut,
     attendanceState,
@@ -114,7 +117,7 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
     grade: (data.grade?.code || 'C') as any,
     primarySkill: data.skills && data.skills.length > 0 ? data.skills[0].skill.name : 'Unassigned',
     secondarySkills: data.skills && data.skills.length > 1 ? data.skills.slice(1).map(s => s.skill.name) : [],
-    shift: 'Morning',
+    shift: (assignmentObj as any)?.shift?.shiftName || 'Morning',
     nfcCardId: data.nfcCardId || '',
     currentAssignment,
     joiningDate: new Date(data.createdAt),

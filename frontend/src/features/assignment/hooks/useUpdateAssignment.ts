@@ -12,7 +12,12 @@ export function useUpdateAssignment() {
       toast.success('Assignment updated successfully');
       queryClient.invalidateQueries({ queryKey: ['assignments'] });
       queryClient.invalidateQueries({ queryKey: ['assignments', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['machines'] });
+      queryClient.invalidateQueries({ queryKey: ['workers'] });
       queryClient.invalidateQueries({ queryKey: ['planning'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      import('@/features/machine/store/machine.store').then(m => m.useMachineStore.getState().triggerRefresh());
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.message || 'Failed to update assignment');

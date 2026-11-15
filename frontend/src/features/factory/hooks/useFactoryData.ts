@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { FACTORY_CONFIG } from '../data/factory.mock';
 import type {
   FactoryConfig, FactoryStats, Machine, MachineStatus,
-  MachineContext,
+  MachineContext, Bundle,
   FactoryBuilding, FactoryFloorLevel, FactoryRoom, ProductionLine
 } from '../types/factory.types';
 import api from '@/services/axios';
@@ -118,9 +118,20 @@ export function useFactoryData(): {
               bundleId: activeTask?.bundleId?.toString() || '',
               startedAt: activeAssignment?.assignedAt || activeTask?.createdAt || new Date().toISOString(),
               targetPieces: activeTask?.targetQuantity || 100,
-              completedPieces: 0
+              completedPieces: activeTask?.completedQuantity || 0
             };
           }
+
+          // Resolve active bundle from machine or task
+          const activeRawBundle = (m.bundles && m.bundles.length > 0) ? m.bundles[0] : null;
+          const bundleObj: Bundle | null = activeRawBundle ? {
+            id: String(activeRawBundle.id),
+            bundleNumber: activeRawBundle.bundleNumber,
+            styleCode: activeTask?.productionOrder?.styleName || activeTask?.productionOrder?.styleNumber || 'Garment Style',
+            totalPieces: activeRawBundle.quantity || 100,
+            completedPieces: activeRawBundle.completedQuantity || 0,
+            progress: activeRawBundle.quantity ? Math.round(((activeRawBundle.completedQuantity || 0) / activeRawBundle.quantity) * 100) : 0,
+          } : null;
 
           // Machine seat status mapping:
           // 'running'     (Green)  = Assigned Worker is Checked IN (present)
@@ -147,7 +158,7 @@ export function useFactoryData(): {
             department: uiMachine.department || 'General',
             worker,
             assignment,
-            bundle: null,
+            bundle: bundleObj,
             healthScore: uiMachine.healthScore || 100,
             uptimePercent: 99,
             efficiency: uiMachine.efficiency || 0,
@@ -254,23 +265,37 @@ export function useFactoryData(): {
     };
 
     socketService.on('attendance.updated', handleSyncUpdate);
+    socketService.on('attendance.in', handleSyncUpdate);
+    socketService.on('attendance.out', handleSyncUpdate);
     socketService.on('machine.updated', handleSyncUpdate);
+    socketService.on('machine.running', handleSyncUpdate);
+    socketService.on('machine.idle', handleSyncUpdate);
     socketService.on('bundle.updated', handleSyncUpdate);
     socketService.on('assignment.created', handleSyncUpdate);
     socketService.on('assignment.updated', handleSyncUpdate);
+    socketService.on('assignment.released', handleSyncUpdate);
     socketService.on('dashboard.refresh', handleSyncUpdate);
     socketService.on('dashboard.livefloor.updated', handleSyncUpdate);
+    socketService.on('order.updated', handleSyncUpdate);
+    socketService.on('production-order.updated', handleSyncUpdate);
 
     return () => { 
       mounted = false; 
       clearInterval(intervalId);
       socketService.off('attendance.updated', handleSyncUpdate);
+      socketService.off('attendance.in', handleSyncUpdate);
+      socketService.off('attendance.out', handleSyncUpdate);
       socketService.off('machine.updated', handleSyncUpdate);
+      socketService.off('machine.running', handleSyncUpdate);
+      socketService.off('machine.idle', handleSyncUpdate);
       socketService.off('bundle.updated', handleSyncUpdate);
       socketService.off('assignment.created', handleSyncUpdate);
       socketService.off('assignment.updated', handleSyncUpdate);
+      socketService.off('assignment.released', handleSyncUpdate);
       socketService.off('dashboard.refresh', handleSyncUpdate);
       socketService.off('dashboard.livefloor.updated', handleSyncUpdate);
+      socketService.off('order.updated', handleSyncUpdate);
+      socketService.off('production-order.updated', handleSyncUpdate);
     };
   }, [refreshTrigger]);
 

@@ -36,7 +36,24 @@ export class ShiftRepository {
         take: Number(limit),
         orderBy: {
           [sortBy]: sortOrder,
-        }
+        },
+        include: {
+          _count: {
+            select: {
+              assignments: true,
+              attendances: true,
+              productionTasks: true,
+            },
+          },
+          assignments: {
+            where: { status: "ACTIVE" },
+            include: {
+              worker: true,
+              machine: true,
+              operation: true,
+            },
+          },
+        },
       })
     ]);
 
@@ -52,6 +69,13 @@ export class ShiftRepository {
     const shift = await prisma.shift.findUnique({
       where: { id },
       include: {
+        _count: {
+          select: {
+            assignments: true,
+            attendances: true,
+            productionTasks: true,
+          },
+        },
         assignments: {
           where: { status: "ACTIVE" },
           include: {

@@ -1,4 +1,5 @@
 import prisma from '../../../config/prisma';
+import { OrderStatus } from '@prisma/client';
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
 
 export interface DemoActivityLogEntry {
@@ -332,7 +333,7 @@ export class IotDemoService {
       ) {
         await prisma.productionOrder.update({
           where: { id: task.productionOrderId },
-          data: { status: 'RUNNING' as any },
+          data: { status: OrderStatus.RUNNING },
         });
 
         await this.writeActivity(
@@ -661,7 +662,7 @@ export class IotDemoService {
           });
           await tx.productionOrder.update({
             where: { id: bundle.productionOrderId },
-            data: { status: 'QC' as any },
+            data: { status: OrderStatus.QC },
           });
           await this.writeActivity(
             'SYSTEM',
@@ -677,8 +678,12 @@ export class IotDemoService {
     });
 
     websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, result.updatedBundle);
+    websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
     websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
     websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+    if (bundle.productionOrderId) {
+      websocketService.publish("production-order.updated", { orderId: bundle.productionOrderId });
+    }
 
     return {
       success: true,

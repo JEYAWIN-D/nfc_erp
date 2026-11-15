@@ -38,7 +38,7 @@ export class AssignmentRepository {
       ...(status && { status }),
     };
 
-    const [total, data] = await Promise.all([
+    const [total, rawData] = await Promise.all([
       prisma.assignment.count({ where }),
       prisma.assignment.findMany({
         where,
@@ -56,6 +56,38 @@ export class AssignmentRepository {
       })
     ]);
 
+    // Attach active production task (and order/bundle/department) for live synchronization
+    const workerIds = rawData.map(a => a.workerId);
+    const machineIds = rawData.map(a => a.machineId);
+    const tasks = (workerIds.length > 0 && machineIds.length > 0)
+      ? await prisma.productionTask.findMany({
+          where: {
+            OR: [
+              { workerId: { in: workerIds } },
+              { machineId: { in: machineIds } }
+            ],
+            status: { in: ['ASSIGNED', 'RUNNING', 'COMPLETED', 'PLANNED'] }
+          },
+          include: {
+            productionOrder: true,
+            bundle: true,
+            department: true
+          },
+          orderBy: { id: 'desc' }
+        })
+      : [];
+
+    const data = rawData.map(a => {
+      const task = tasks.find(t => t.workerId === a.workerId && t.machineId === a.machineId && t.operationId === a.operationId)
+        || tasks.find(t => t.workerId === a.workerId && t.machineId === a.machineId)
+        || tasks.find(t => t.machineId === a.machineId);
+
+      return {
+        ...a,
+        productionTask: task || null
+      };
+    });
+
     return {
       total,
       page,
@@ -65,7 +97,7 @@ export class AssignmentRepository {
   }
 
   async findById(id: number) {
-    return prisma.assignment.findUnique({
+    const a = await prisma.assignment.findUnique({
       where: { id },
       include: {
         worker: true,
@@ -74,6 +106,27 @@ export class AssignmentRepository {
         shift: true,
       },
     });
+
+    if (!a) return null;
+
+    const task = await prisma.productionTask.findFirst({
+      where: {
+        workerId: a.workerId,
+        machineId: a.machineId,
+        status: { in: ['ASSIGNED', 'RUNNING', 'COMPLETED', 'PLANNED'] }
+      },
+      include: {
+        productionOrder: true,
+        bundle: true,
+        department: true
+      },
+      orderBy: { id: 'desc' }
+    });
+
+    return {
+      ...a,
+      productionTask: task || null
+    };
   }
 
   async findActiveWorkerAssignment(workerId: number, shiftId?: number) {

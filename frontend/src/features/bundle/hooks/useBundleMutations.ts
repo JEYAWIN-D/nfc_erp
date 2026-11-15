@@ -9,6 +9,13 @@ export function useBundleMutations() {
     mutationFn: (data: CreateBundleRequest) => bundleService.create(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bundles'] });
+      queryClient.invalidateQueries({ queryKey: ['planning'] });
+      queryClient.invalidateQueries({ queryKey: ['machines'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+      queryClient.invalidateQueries({ queryKey: ['stage-logs'] });
+      import('@/features/machine/store/machine.store').then(m => m.useMachineStore.getState().triggerRefresh());
     },
   });
 
@@ -18,6 +25,13 @@ export function useBundleMutations() {
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ['bundles'] });
       queryClient.invalidateQueries({ queryKey: ['bundles', variables.id] });
+      queryClient.invalidateQueries({ queryKey: ['planning'] });
+      queryClient.invalidateQueries({ queryKey: ['machines'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['tags'] });
+      queryClient.invalidateQueries({ queryKey: ['stage-logs'] });
+      import('@/features/machine/store/machine.store').then(m => m.useMachineStore.getState().triggerRefresh());
     },
   });
 
@@ -25,6 +39,11 @@ export function useBundleMutations() {
     mutationFn: (id: number) => bundleService.delete(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['bundles'] });
+      queryClient.invalidateQueries({ queryKey: ['planning'] });
+      queryClient.invalidateQueries({ queryKey: ['machines'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      import('@/features/machine/store/machine.store').then(m => m.useMachineStore.getState().triggerRefresh());
     },
   });
 

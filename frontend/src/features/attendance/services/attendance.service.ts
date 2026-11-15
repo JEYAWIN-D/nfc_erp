@@ -31,12 +31,12 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
         workerId: String(tap.workerId),
         employeeCode: tap.worker?.employeeCode || 'UNK',
         workerName: tap.worker ? `${tap.worker.firstName} ${tap.worker.lastName}` : 'Unknown',
-        department: tap.worker?.department || 'Sewing', // Mocked or map properly
-        shift: tap.shift?.shiftName || 'Morning',
-        machineId: tap.machine?.machineCode,
-        machineName: tap.machine?.name,
+        department: tap.worker?.department?.name || tap.worker?.department || 'Sewing',
+        shift: tap.shift?.shiftName || 'Morning Shift',
+        machineId: tap.machine?.machineCode || (tap.machineId ? `MCH-${tap.machineId}` : undefined),
+        machineName: tap.machine?.machineName || tap.machine?.name || 'Sewing Machine',
         date: dateStr,
-        status: 'absent', // Will determine based on taps
+        status: 'absent',
         isLate: false,
         nfcCardId: tap.worker?.nfcCardId || 'NFC-000000',
       });
@@ -44,7 +44,7 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
 
     const record = recordsMap.get(key)!;
 
-    if (tap.attendanceType === 'CHECK_IN') {
+    if (tap.attendanceType === 'IN' || tap.attendanceType === 'CHECK_IN') {
       record.checkIn = tap.tapTime;
       record.status = 'present';
       
@@ -53,7 +53,7 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
         record.isLate = true;
         record.lateMinutes = Math.floor((checkInDate.getTime() - new Date(checkInDate).setHours(8, 0, 0, 0)) / 60000);
       }
-    } else if (tap.attendanceType === 'CHECK_OUT') {
+    } else if (tap.attendanceType === 'OUT' || tap.attendanceType === 'CHECK_OUT') {
       record.checkOut = tap.tapTime;
     }
 

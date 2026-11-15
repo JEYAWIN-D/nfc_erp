@@ -7,6 +7,7 @@ import { queryClient } from "@/services/queryClient";
 import { AppRouter } from "@/routes";
 import { LoadingScreen } from "@/shared/components/LoadingScreen";
 import { ErrorBoundary } from "@/shared/components/ErrorBoundary";
+import { GlobalDataSync } from "@/shared/hooks/useGlobalDataSync";
 
 export default function App() {
   const [isLoading, setIsLoading] = useState(true);
@@ -26,6 +27,7 @@ export default function App() {
       storageKey="factory-os-theme"
     >
       <QueryClientProvider client={queryClient}>
+        <GlobalDataSync />
         <BrowserRouter>
           {/* Premium loading screen on app init */}
           <LoadingScreen isVisible={isLoading} />

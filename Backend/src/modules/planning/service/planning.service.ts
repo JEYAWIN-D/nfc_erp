@@ -1,5 +1,5 @@
 import prisma from "../../../config/prisma";
-import { TaskStatus } from "@prisma/client";
+import { TaskStatus, OrderStatus } from "@prisma/client";
 import { CreateTaskDTO, UpdateTaskDTO, PublishPlanDTO } from "../dto/planning.dto";
 import { resourceAvailabilityService } from "./resource-availability.service";
 import { validateAssignmentInput, validateAssignmentInputBulk } from "../../assignment/service/assignment.service";
@@ -262,6 +262,11 @@ export class PlanningService {
         const bundleNumbers = await this.generateUniqueBundleNumbers(tx, order.orderNumber, data.bundles.length);
         let bundleIdx = 0;
         
+        const firstOpId = data.operations?.[0] || null;
+        const firstAssignment = (data.assignments && firstOpId)
+          ? data.assignments.find(a => a.operationId === firstOpId) || data.assignments[0]
+          : data.assignments?.[0];
+
         const CHUNK_SIZE = 100;
         for (let i = 0; i < data.bundles.length; i += CHUNK_SIZE) {
           const chunkBundles = data.bundles.slice(i, i + CHUNK_SIZE);
@@ -274,7 +279,10 @@ export class PlanningService {
                 bundleNumber,
                 productionOrderId: order.id,
                 quantity: Math.max(1, Math.floor(b.quantity)),
-                status: "CREATED"
+                status: "CREATED",
+                currentOperationId: firstOpId,
+                currentMachineId: firstAssignment?.machineId || null,
+                currentWorkerId: firstAssignment?.workerId || null
               };
             })
           });
@@ -461,7 +469,7 @@ export class PlanningService {
       if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
         await tx.productionOrder.update({
           where: { id: order.id },
-          data: { status: "READY_FOR_PRODUCTION" as any }
+          data: { status: OrderStatus.READY_FOR_PRODUCTION }
         });
       }
 
@@ -509,8 +517,11 @@ export class PlanningService {
     }
     
     websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, {});
+    websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, {});
     websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
     websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+    websocketService.publish("production-order.updated", { orderId: data.productionOrderId });
 
     return result;
   }

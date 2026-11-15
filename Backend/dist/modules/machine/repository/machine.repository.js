@@ -45,11 +45,22 @@ class MachineRepository {
                         department: { select: { id: true, name: true } },
                         machineType: { select: { id: true, name: true } },
                         terminal: { select: { id: true, terminalCode: true, status: true, lastHeartbeat: true } },
+                        room: { select: { id: true, name: true, floor: { select: { id: true, floorNumber: true } } } },
+                        bundles: {
+                            where: { status: { in: ["IN_PROGRESS", "CREATED", "WAITING"] } },
+                            take: 1,
+                            select: { id: true, bundleNumber: true, quantity: true, completedQuantity: true, status: true }
+                        },
                         assignments: {
                             where: { status: "ACTIVE" },
                             take: 1,
                             select: {
-                                id: true, operationId: true, shiftId: true, assignedAt: true,
+                                id: true,
+                                workerId: true,
+                                machineId: true,
+                                operationId: true,
+                                shiftId: true,
+                                assignedAt: true,
                                 worker: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },
                                 operation: { select: { id: true, operationName: true } },
                                 shift: { select: { id: true, shiftName: true } },
@@ -82,7 +93,11 @@ class MachineRepository {
                             where: { status: "ACTIVE" },
                             include: { worker: true, operation: true, shift: true }
                         },
-                        bundles: { where: { status: "IN_PROGRESS" }, take: 1 },
+                        bundles: {
+                            where: { status: { in: ["IN_PROGRESS", "CREATED", "WAITING"] } },
+                            orderBy: { updatedAt: "desc" },
+                            take: 1
+                        },
                         productionTasks: {
                             where: { status: { in: ["ASSIGNED", "RUNNING"] } },
                             include: { productionOrder: true, department: true, operation: true, worker: true },
@@ -111,7 +126,8 @@ class MachineRepository {
                     include: { worker: true, operation: true, shift: true }
                 },
                 bundles: {
-                    where: { status: "IN_PROGRESS" },
+                    where: { status: { in: ["IN_PROGRESS", "CREATED", "WAITING"] } },
+                    orderBy: { updatedAt: "desc" },
                     take: 1
                 },
                 productionTasks: {

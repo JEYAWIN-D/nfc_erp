@@ -57,7 +57,7 @@ export class WorkerRepository {
           },
           assignments: {
             where: { status: "ACTIVE" },
-            include: { machine: true, operation: true }
+            include: { machine: true, operation: true, shift: true }
           },
           productionTasks: {
             where: { status: { in: ["ASSIGNED", "RUNNING"] } },
@@ -65,7 +65,8 @@ export class WorkerRepository {
               productionOrder: true,
               department: true,
               operation: true,
-              machine: true
+              machine: true,
+              shift: true
             },
             take: 1
           }
@@ -94,7 +95,7 @@ export class WorkerRepository {
         },
         assignments: {
           where: { status: "ACTIVE" },
-          include: { machine: true, operation: true }
+          include: { machine: true, operation: true, shift: true }
         },
         productionTasks: {
           where: { status: { in: ["ASSIGNED", "RUNNING"] } },
@@ -102,7 +103,8 @@ export class WorkerRepository {
             productionOrder: true,
             department: true,
             operation: true,
-            machine: true
+            machine: true,
+            shift: true
           },
           take: 1
         }
