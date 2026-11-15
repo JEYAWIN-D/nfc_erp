@@ -1,0 +1,77 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.iotDemoController = exports.IotDemoController = void 0;
+const iot_demo_service_1 = require("../service/iot-demo.service");
+class IotDemoController {
+    async getContext(req, res) {
+        try {
+            const orderIdStr = req.query.orderId;
+            const orderId = orderIdStr ? Number(orderIdStr) : undefined;
+            const context = await iot_demo_service_1.iotDemoService.getOrderWorkflowContext(orderId);
+            return res.status(200).json({ success: true, data: context });
+        }
+        catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+    async toggleWorker(req, res) {
+        try {
+            const { workerId } = req.body;
+            if (!workerId) {
+                return res.status(400).json({ success: false, error: 'workerId is required' });
+            }
+            const result = await iot_demo_service_1.iotDemoService.toggleWorker(Number(workerId));
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Worker toggle failed' });
+        }
+    }
+    async toggleMachine(req, res) {
+        try {
+            const { machineId, targetStatus } = req.body;
+            if (!machineId) {
+                return res.status(400).json({ success: false, error: 'machineId is required' });
+            }
+            const result = await iot_demo_service_1.iotDemoService.toggleMachine(Number(machineId), targetStatus);
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Machine toggle failed' });
+        }
+    }
+    async advanceBundle(req, res) {
+        try {
+            const { bundleId, workerId } = req.body;
+            if (!bundleId) {
+                return res.status(400).json({ success: false, error: 'bundleId is required' });
+            }
+            const result = await iot_demo_service_1.iotDemoService.advanceBundle(Number(bundleId), workerId ? Number(workerId) : undefined);
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Failed to advance bundle' });
+        }
+    }
+    async resetDemo(req, res) {
+        try {
+            const { productionOrderId } = req.body;
+            const result = await iot_demo_service_1.iotDemoService.resetDemo(productionOrderId ? Number(productionOrderId) : undefined);
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Failed to reset demo' });
+        }
+    }
+    async getActivityLogs(_req, res) {
+        try {
+            const logs = await iot_demo_service_1.iotDemoService.getActivityLogs();
+            return res.status(200).json({ success: true, data: logs });
+        }
+        catch (err) {
+            return res.status(500).json({ success: false, error: err.message });
+        }
+    }
+}
+exports.IotDemoController = IotDemoController;
+exports.iotDemoController = new IotDemoController();

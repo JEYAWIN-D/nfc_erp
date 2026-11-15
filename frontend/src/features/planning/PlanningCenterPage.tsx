@@ -563,13 +563,13 @@ export default function PlanningCenterPage() {
       <div className="flex-1 flex flex-col overflow-hidden relative">
         {selectedOrder ? (
           <>
-            <div className="p-6 border-b border-white/10 flex-shrink-0 bg-zinc-900/50">
-              <div className="flex justify-between items-center">
+            <div className="p-4 sm:p-6 border-b border-white/10 flex-shrink-0 bg-zinc-900/50">
+              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold">{selectedOrder.orderNumber} - Smart Plan</h1>
-                  <p className="text-sm text-white/60 mt-1">{selectedOrder.customerName} | {selectedOrder.styleNumber} | Dept: {selectedOrder.department}</p>
+                  <h1 className="text-xl sm:text-2xl font-bold">{selectedOrder.orderNumber} - Smart Plan</h1>
+                  <p className="text-xs sm:text-sm text-white/60 mt-1">{selectedOrder.customerName} | {selectedOrder.styleNumber} | Dept: {selectedOrder.department}</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full lg:w-auto">
                   <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 px-3 py-2 rounded-lg text-xs">
                     <Clock className="w-4 h-4 text-emerald-400" />
                     <span className="text-white/60 font-semibold">Shift:</span>
@@ -578,9 +578,9 @@ export default function PlanningCenterPage() {
                       onChange={(e) => setSelectedShiftId(Number(e.target.value))}
                       className="bg-transparent text-white font-bold outline-none cursor-pointer"
                     >
-                      <option value={1} className="bg-zinc-900 text-white">🌅 Shift A (Morning 07:00 - 15:00)</option>
-                      <option value={2} className="bg-zinc-900 text-white">🌆 Shift B (Evening 15:00 - 23:00)</option>
-                      <option value={3} className="bg-zinc-900 text-white">🌃 Shift C (Night 23:00 - 07:00)</option>
+                      <option value={1} className="bg-zinc-900 text-white">🌅 Shift A</option>
+                      <option value={2} className="bg-zinc-900 text-white">🌆 Shift B</option>
+                      <option value={3} className="bg-zinc-900 text-white">🌃 Shift C</option>
                     </select>
                   </div>
 
@@ -589,7 +589,7 @@ export default function PlanningCenterPage() {
                       setAssignments({});
                       toast.info("Assignments reset.");
                     }}
-                    className="flex items-center gap-1.5 bg-zinc-800 text-white/70 hover:text-white hover:bg-zinc-700 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all border border-white/10"
+                    className="flex items-center gap-1.5 bg-zinc-800 text-white/70 hover:text-white hover:bg-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-white/10"
                     title="Reset all assignments for this order"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Reset
@@ -597,14 +597,14 @@ export default function PlanningCenterPage() {
 
                   <button 
                     onClick={handleAutoPlan}
-                    className="flex items-center gap-2 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-4 py-2.5 rounded-lg font-semibold transition-all border border-blue-500/30"
+                    className="flex items-center gap-2 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30"
                   >
                     <Wand2 className="w-4 h-4" /> Auto-Plan
                   </button>
                   <button 
                     onClick={handlePublish}
                     disabled={isPublishing}
-                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-5 py-2.5 rounded-lg font-bold shadow-lg shadow-emerald-900/20 transition-all"
+                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-lg shadow-emerald-900/20 transition-all ml-auto sm:ml-0"
                   >
                     {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
                     Publish to IoT

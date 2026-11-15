@@ -135,23 +135,23 @@ export default function PlanningBoardPage() {
   }
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-white p-6 overflow-hidden">
+    <div className="flex flex-col h-full bg-zinc-950 text-white p-4 sm:p-6 overflow-hidden">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 flex-shrink-0 mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-            <Package className="w-6 h-6 text-blue-400" />
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white flex items-center gap-2">
+            <Package className="w-5 h-5 sm:w-6 sm:h-6 text-blue-400" />
             Planning Board
           </h1>
-          <p className="text-sm text-white/50 mt-1">
+          <p className="text-xs sm:text-sm text-white/50 mt-1">
             Drag and drop production tasks while tracking assigned orders and resources
           </p>
         </div>
 
         {/* Filters */}
-        <div className="flex items-center gap-3 flex-wrap">
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full md:w-auto">
           {/* Order Dropdown */}
           <Select value={selectedOrderFilter} onValueChange={(val) => setSelectedOrderFilter(val ?? "all")}>
-            <SelectTrigger className="w-[220px] bg-zinc-900 border-white/10 h-10 text-xs">
+            <SelectTrigger className="w-full sm:w-[220px] bg-zinc-900 border-white/10 h-10 text-xs">
               <Package className="w-3.5 h-3.5 text-blue-400 mr-2 flex-shrink-0" />
               <SelectValue placeholder="All Production Orders" />
             </SelectTrigger>
@@ -166,13 +166,13 @@ export default function PlanningBoardPage() {
           </Select>
 
           {/* Search Input */}
-          <div className="relative w-60">
+          <div className="relative w-full sm:w-60">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
             <Input
               placeholder="Search Order, Task, Worker..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 bg-zinc-900 border-white/10 text-white placeholder:text-white/30 h-10 text-xs"
+              className="pl-9 bg-zinc-900 border-white/10 text-white placeholder:text-white/30 h-10 text-xs w-full"
             />
           </div>
 
@@ -182,7 +182,7 @@ export default function PlanningBoardPage() {
                 setSelectedOrderFilter("all");
                 setSearchQuery("");
               }}
-              className="flex items-center gap-1.5 px-3 py-2 text-xs text-white/50 hover:text-white transition-colors h-10 rounded-md hover:bg-white/5 cursor-pointer"
+              className="flex items-center gap-1.5 px-3 py-2 text-xs text-white/50 hover:text-white transition-colors h-10 rounded-md hover:bg-white/5 cursor-pointer ml-auto sm:ml-0"
             >
               <RotateCcw className="w-3.5 h-3.5" /> Reset
             </button>

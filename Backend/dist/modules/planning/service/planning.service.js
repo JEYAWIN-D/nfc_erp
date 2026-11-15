@@ -8,7 +8,6 @@ const prisma_1 = __importDefault(require("../../../config/prisma"));
 const resource_availability_service_1 = require("./resource-availability.service");
 const assignment_service_1 = require("../../assignment/service/assignment.service");
 const websocket_1 = require("../../websocket");
-const iot_command_service_1 = require("../../iot/service/iot-command.service");
 class PlanningService {
     async generateUniqueTaskIds(tx, count) {
         const maxTask = await tx.productionTask.findFirst({ orderBy: { id: 'desc' } });
@@ -128,8 +127,10 @@ class PlanningService {
                 'PLANNED': ['ASSIGNED', 'CREATED'],
                 'ASSIGNED': ['ACCEPTED', 'RUNNING', 'PLANNED'],
                 'ACCEPTED': ['RUNNING', 'ASSIGNED'],
-                'RUNNING': ['COMPLETED', 'ASSIGNED', 'ACCEPTED'],
-                'COMPLETED': ['CLOSED'],
+                'RUNNING': ['COMPLETED', 'ASSIGNED', 'QC', 'ACCEPTED'],
+                'COMPLETED': ['QC', 'TRANSFERRED', 'CLOSED'],
+                'QC': ['COMPLETED', 'TRANSFERRED', 'RUNNING'],
+                'TRANSFERRED': ['CLOSED'],
                 'CLOSED': []
             };
             if (task.status !== data.status) {
@@ -355,6 +356,8 @@ class PlanningService {
                 let idIndex = 0;
                 const taskData = [];
                 for (const opId of data.operations) {
+                    const opOrderObj = data.operationOrder?.find(o => o.operationId === opId);
+                    const seqOrder = opOrderObj ? opOrderObj.stepOrder : 0;
                     const assignmentsForOp = data.assignments.filter(a => a.operationId === opId);
                     const op = await tx.operation.findUnique({ where: { id: opId } });
                     const actualDeptId = op?.departmentId || deptId;
@@ -374,6 +377,7 @@ class PlanningService {
                                 shiftId: assignment.shiftId || defaultShiftId,
                                 targetQuantity: splitQuantity,
                                 estimatedTime: splitTime,
+                                sequenceOrder: seqOrder,
                                 status: "ASSIGNED",
                                 priority: order.priority
                             });
@@ -388,6 +392,7 @@ class PlanningService {
                             departmentId: actualDeptId,
                             targetQuantity: order.plannedQuantity,
                             estimatedTime,
+                            sequenceOrder: seqOrder,
                             status: "PLANNED",
                             priority: order.priority
                         });
@@ -397,20 +402,12 @@ class PlanningService {
                     await tx.productionTask.createMany({ data: taskData });
                 }
             }
-            // 2.6 Update displayOrder on Operation if operationOrder is provided
-            if (data.operationOrder && data.operationOrder.length > 0) {
-                for (const opOrder of data.operationOrder) {
-                    await tx.operation.update({
-                        where: { id: opOrder.operationId },
-                        data: { displayOrder: opOrder.stepOrder }
-                    });
-                }
-            }
-            // 3. Mark Production Order as IN_PROGRESS (Active on IoT floor)
+            // 2.6 (Removed: displayOrder update on Operation is no longer needed since sequenceOrder is per-task)
+            // 3. Mark Production Order as READY_FOR_PRODUCTION
             if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
                 await tx.productionOrder.update({
                     where: { id: order.id },
-                    data: { status: "IN_PROGRESS" }
+                    data: { status: "READY_FOR_PRODUCTION" }
                 });
             }
             // 4. Update tags inside transaction
@@ -448,42 +445,6 @@ class PlanningService {
             result.createdAssignments.forEach((assignment) => {
                 websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, assignment);
             });
-            // Dispatch two-way IoT Configuration Commands for each allocated seat & machine
-            for (const assignment of result.createdAssignments) {
-                try {
-                    const machine = await prisma_1.default.machine.findUnique({
-                        where: { id: assignment.machineId },
-                        include: { terminal: true, room: true }
-                    });
-                    const worker = await prisma_1.default.worker.findUnique({
-                        where: { id: assignment.workerId }
-                    });
-                    if (machine?.terminal) {
-                        const seatId = `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
-                        await iot_command_service_1.iotCommandService.sendCommand({
-                            commandType: "MACHINE_ALLOCATION_UPDATE",
-                            deviceId: machine.terminal.terminalCode,
-                            machineId: machine.id,
-                            seatId,
-                            orderId: data.productionOrderId,
-                            operationId: assignment.operationId,
-                            staffId: worker?.id,
-                            nfcId: worker?.nfcCardId || undefined,
-                            configurationVersion: 1,
-                            payload: {
-                                room_id: machine.room?.name || "Room A",
-                                row_id: `ROW-${machine.rowIndex || 1}`,
-                                seat_id: seatId,
-                                machine_code: machine.machineCode,
-                                worker_name: worker ? `${worker.firstName} ${worker.lastName}` : null
-                            }
-                        });
-                    }
-                }
-                catch (cmdErr) {
-                    console.warn("Failed to dispatch IoT command for assignment:", cmdErr);
-                }
-            }
             // Remove it from the final result sent to the client to save bandwidth
             delete result.createdAssignments;
         }

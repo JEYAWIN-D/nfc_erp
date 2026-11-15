@@ -44,8 +44,8 @@ export class DashboardService {
     };
 
     // Map Production Summary
-    const plannedProduction = data.productionOrders.reduce((sum, order) => sum + order.plannedQuantity, 0);
-    const completedTotal = data.productionOrders.reduce((sum, order) => sum + order.completedQuantity, 0);
+    const plannedProduction = data.productionOrders.reduce((sum: number, order: any) => sum + order.plannedQuantity, 0);
+    const completedTotal = data.productionOrders.reduce((sum: number, order: any) => sum + order.completedQuantity, 0);
     const pendingProduction = plannedProduction - completedTotal;
 
     const efficiency = plannedProduction > 0 
@@ -122,7 +122,7 @@ export class DashboardService {
     const machines = await this.repository.getMachinesWithLiveContext();
     const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
 
-    return machines.map(machine => {
+    return machines.map((machine: any) => {
       const activeAssignment = machine.assignments[0];
       const activeBundle = machine.bundles[0];
       const isOnline = machine.terminal?.lastHeartbeat && machine.terminal.lastHeartbeat >= fiveMinsAgo;

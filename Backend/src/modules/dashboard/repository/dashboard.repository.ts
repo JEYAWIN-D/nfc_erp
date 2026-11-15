@@ -1,5 +1,16 @@
 import prisma from "../../../config/prisma";
 
+// Simple in-memory TTL cache to avoid hammering the remote DB on every render
+const cache = new Map<string, { data: any; expiresAt: number }>();
+function getCache(key: string) {
+  const entry = cache.get(key);
+  if (entry && entry.expiresAt > Date.now()) return entry.data;
+  return null;
+}
+function setCache(key: string, data: any, ttlMs: number) {
+  cache.set(key, { data, expiresAt: Date.now() + ttlMs });
+}
+
 export class DashboardRepository {
   private getStartOfToday() {
     const today = new Date();
@@ -8,6 +19,9 @@ export class DashboardRepository {
   }
 
   async getOverviewData() {
+    const cached = getCache('overview');
+    if (cached) return cached;
+
     const startOfToday = this.getStartOfToday();
     const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
 
@@ -65,7 +79,7 @@ export class DashboardRepository {
       })
     ]);
 
-    return {
+    const result = {
       totalWorkers,
       presentWorkersCount: presentWorkersRecords.length,
       activeAssignments,
@@ -76,10 +90,15 @@ export class DashboardRepository {
       bundlesGrouped,
       qcAggregate
     };
+    setCache('overview', result, 10_000); // 10-second TTL
+    return result;
   }
 
   async getMachinesWithLiveContext() {
-    return prisma.machine.findMany({
+    const cached = getCache('live-floor');
+    if (cached) return cached;
+
+    const result = await prisma.machine.findMany({
       where: { status: 'ACTIVE' },
       include: {
         terminal: true,
@@ -107,6 +126,8 @@ export class DashboardRepository {
       },
       orderBy: { machineCode: 'asc' }
     });
+    setCache('live-floor', result, 8_000); // 8-second TTL
+    return result;
   }
 
   async getAttendanceSummary() {

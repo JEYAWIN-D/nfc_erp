@@ -13,7 +13,7 @@ export function WorkersFilter() {
   const store = useWorkerStore();
 
   return (
-    <div className="flex flex-col md:flex-row items-center gap-4 px-6 py-4 border-b border-white/[0.05] bg-zinc-950 flex-shrink-0">
+    <div className="flex flex-col md:flex-row items-start md:items-center gap-4 px-4 sm:px-6 py-4 border-b border-white/[0.05] bg-zinc-950 flex-shrink-0">
       
       {/* Search */}
       <div className="relative w-full md:w-80">
@@ -22,12 +22,12 @@ export function WorkersFilter() {
           placeholder="Search worker by name or code..."
           value={store.searchQuery}
           onChange={(e) => store.setSearchQuery(e.target.value)}
-          className="pl-9 bg-zinc-900/50 border-white/10 text-white placeholder:text-white/30 h-10"
+          className="pl-9 bg-zinc-900/50 border-white/10 text-white placeholder:text-white/30 h-10 w-full"
         />
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-3 w-full md:w-auto overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
         
         <Select value={store.departmentFilter} onValueChange={(v) => store.setDepartmentFilter(v || 'all')}>
           <SelectTrigger className="w-[170px] bg-zinc-900/50 border-white/10 h-10 text-sm">

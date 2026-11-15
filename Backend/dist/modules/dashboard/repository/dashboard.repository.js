@@ -5,6 +5,17 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DashboardRepository = void 0;
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+// Simple in-memory TTL cache to avoid hammering the remote DB on every render
+const cache = new Map();
+function getCache(key) {
+    const entry = cache.get(key);
+    if (entry && entry.expiresAt > Date.now())
+        return entry.data;
+    return null;
+}
+function setCache(key, data, ttlMs) {
+    cache.set(key, { data, expiresAt: Date.now() + ttlMs });
+}
 class DashboardRepository {
     getStartOfToday() {
         const today = new Date();
@@ -12,6 +23,9 @@ class DashboardRepository {
         return today;
     }
     async getOverviewData() {
+        const cached = getCache('overview');
+        if (cached)
+            return cached;
         const startOfToday = this.getStartOfToday();
         const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
         const [totalWorkers, presentWorkersRecords, activeAssignments, totalMachines, offlineTerminals, productionOrders, todaysTransactions, bundlesGrouped, qcAggregate] = await prisma_1.default.$transaction([
@@ -53,7 +67,7 @@ class DashboardRepository {
                 where: { checkedAt: { gte: startOfToday } }
             })
         ]);
-        return {
+        const result = {
             totalWorkers,
             presentWorkersCount: presentWorkersRecords.length,
             activeAssignments,
@@ -64,9 +78,14 @@ class DashboardRepository {
             bundlesGrouped,
             qcAggregate
         };
+        setCache('overview', result, 10_000); // 10-second TTL
+        return result;
     }
     async getMachinesWithLiveContext() {
-        return prisma_1.default.machine.findMany({
+        const cached = getCache('live-floor');
+        if (cached)
+            return cached;
+        const result = await prisma_1.default.machine.findMany({
             where: { status: 'ACTIVE' },
             include: {
                 terminal: true,
@@ -94,6 +113,8 @@ class DashboardRepository {
             },
             orderBy: { machineCode: 'asc' }
         });
+        setCache('live-floor', result, 8_000); // 8-second TTL
+        return result;
     }
     async getAttendanceSummary() {
         const startOfToday = this.getStartOfToday();
@@ -106,6 +127,54 @@ class DashboardRepository {
             },
             orderBy: { tapTime: 'desc' }
         });
+    }
+    async getExtendedData() {
+        const startOfToday = this.getStartOfToday();
+        const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
+        const [terminals, workers, productionOrders, departments, shifts, qcLogs, quarantineLogs] = await Promise.all([
+            prisma_1.default.terminal.findMany({
+                orderBy: { terminalCode: 'asc' }
+            }),
+            prisma_1.default.worker.findMany({
+                where: { status: 'ACTIVE' },
+                take: 10
+            }),
+            prisma_1.default.productionOrder.findMany({
+                where: { status: { in: ['PLANNED', 'IN_PROGRESS'] } },
+                take: 5
+            }),
+            prisma_1.default.department.findMany({
+                include: {
+                    machines: {
+                        where: { status: 'ACTIVE' },
+                        include: { terminal: true, assignments: { where: { status: 'ACTIVE' } } }
+                    }
+                }
+            }),
+            prisma_1.default.shift.findMany({
+                where: { status: 'ACTIVE' }
+            }),
+            prisma_1.default.qCCheckLog.findMany({
+                where: { checkedAt: { gte: startOfToday } },
+                select: { status: true, defectNotes: true }
+            }),
+            prisma_1.default.qCCheckLog.findMany({
+                where: { status: 'FAIL' },
+                include: { bundle: true, operation: true },
+                take: 5,
+                orderBy: { checkedAt: 'desc' }
+            })
+        ]);
+        return {
+            terminals,
+            workers,
+            productionOrders,
+            departments,
+            shifts,
+            qcLogs,
+            quarantineLogs,
+            fiveMinsAgo
+        };
     }
 }
 exports.DashboardRepository = DashboardRepository;

@@ -1,0 +1,11 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const express_1 = require("express");
+const live_factory_controller_1 = require("../controller/live-factory.controller");
+const router = (0, express_1.Router)();
+const controller = new live_factory_controller_1.LiveFactoryController();
+router.get('/snapshot', controller.getSnapshot);
+router.get('/ticker', controller.getTicker);
+router.post('/machines/:id/status', controller.setMachineStatus);
+router.post('/seed-reason-codes', controller.seedReasonCodes);
+exports.default = router;

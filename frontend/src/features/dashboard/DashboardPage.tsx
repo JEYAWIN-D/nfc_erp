@@ -161,7 +161,7 @@ export default function DashboardPage() {
           </div>
         }
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {/* Date Filter Selector */}
           <div className="flex items-center bg-muted p-0.5 rounded-lg border border-border/10">
             <button
@@ -253,13 +253,13 @@ export default function DashboardPage() {
 
       {/* KPI Cards Grid */}
       {loadingOverview ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5 mb-5 sm:mb-8">
           {[...Array(5)].map((_, i) => (
-            <div key={i} className="h-32 rounded-xl bg-card border border-border/40 animate-pulse" />
+            <div key={i} className="h-28 sm:h-32 rounded-xl bg-card border border-border/40 animate-pulse" />
           ))}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5 mb-8">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-5 mb-5 sm:mb-8">
           {/* Workers Card */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
@@ -462,7 +462,7 @@ export default function DashboardPage() {
 
       {/* Main Content Layout */}
       {dashboardView === "floor" ? (
-        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-8">
         
         {/* Left Column: Live Shop Floor */}
         <div className="xl:col-span-2 space-y-6">
@@ -581,8 +581,8 @@ export default function DashboardPage() {
                 </div>
               ) : viewType === "table" ? (
                 /* Dense, Compact Table View */
-                <div className="border border-border/40 rounded-xl overflow-hidden bg-background/30 shadow-inner">
-                  <table className="w-full text-left border-collapse text-xs">
+                <div className="border border-border/40 rounded-xl overflow-x-auto bg-background/30 shadow-inner scrollbar-thin">
+                  <table className="w-full text-left border-collapse text-xs min-w-[600px] sm:min-w-0">
                     <thead>
                       <tr className="border-b border-border/40 text-muted-foreground font-semibold bg-muted/30 uppercase tracking-wider text-[10px]">
                         <th className="p-3">Machine</th>
@@ -597,67 +597,67 @@ export default function DashboardPage() {
                     <tbody>
                       {filteredMachines.map((machine) => (
                         <tr 
-                          key={machine.machineCode} 
-                          className="border-b border-border/20 hover:bg-muted/20 transition-colors"
+                           key={machine.machineCode} 
+                           className="border-b border-border/20 hover:bg-muted/20 transition-colors"
                         >
-                          <td className="p-3">
-                            <span className="font-mono font-bold text-muted-foreground block text-[10px]">
-                              {machine.machineCode}
-                            </span>
-                            <span className="font-bold text-foreground text-xs">
-                              {machine.machineName}
-                            </span>
-                          </td>
-                          <td className="p-3">
-                            <Badge 
-                              className={cn(
-                                "text-[9px] font-bold px-1.5 py-0.5 rounded shadow-sm",
-                                machine.machineStatus === "RUNNING" && "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 hover:bg-emerald-500/10",
-                                machine.machineStatus === "IDLE" && "bg-amber-500/10 text-amber-500 border border-amber-500/20 hover:bg-amber-500/10",
-                                machine.machineStatus === "OFFLINE" && "bg-muted text-muted-foreground border border-border/30 hover:bg-muted"
-                              )}
-                            >
-                              {machine.machineStatus === "RUNNING" && (
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 inline-block animate-pulse" />
-                              )}
-                              {machine.machineStatus}
-                            </Badge>
-                          </td>
-                          <td className="p-3">
-                            {machine.workerName ? (
-                              <div className="flex items-center gap-2">
-                                <div className="w-5 h-5 rounded-full bg-muted border flex items-center justify-center flex-shrink-0 text-muted-foreground font-semibold text-[9px]">
-                                  {machine.workerName.charAt(0).toUpperCase()}
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="font-semibold text-foreground truncate block leading-tight">{machine.workerName}</span>
-                                  <span className="text-[10px] text-muted-foreground/80 leading-none">{machine.employeeCode}</span>
-                                </div>
-                              </div>
-                            ) : (
-                              <span className="text-muted-foreground/50 italic">Unassigned</span>
-                            )}
-                          </td>
-                          <td className="p-3">
-                            <span className="font-semibold text-foreground">{machine.operation || "-"}</span>
-                          </td>
-                          <td className="p-3 font-mono">
-                            <span className="font-semibold text-foreground">{machine.bundle || "-"}</span>
-                          </td>
-                          <td className="p-3 font-medium text-muted-foreground">
-                            {machine.shift || "-"}
-                          </td>
-                          <td className="p-3 text-right">
-                            <Badge 
-                              variant="outline" 
-                              className={cn(
-                                "text-[9px] px-1.5 py-0.5 border border-border/30",
-                                machine.terminalStatus === "ONLINE" ? "text-emerald-500 bg-emerald-500/5 border-emerald-500/20" : "text-rose-500 bg-rose-500/5 border-rose-500/20"
-                              )}
-                            >
-                              {machine.terminalStatus}
-                            </Badge>
-                          </td>
+                           <td className="p-3">
+                             <span className="font-mono font-bold text-muted-foreground block text-[10px]">
+                               {machine.machineCode}
+                             </span>
+                             <span className="font-bold text-foreground text-xs">
+                               {machine.machineName}
+                             </span>
+                           </td>
+                           <td className="p-3">
+                             <Badge 
+                               className={cn(
+                                 "text-[9px] font-bold px-1.5 py-0.5 rounded shadow-sm",
+                                 machine.machineStatus === "RUNNING" && "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 hover:bg-emerald-500/10",
+                                 machine.machineStatus === "IDLE" && "bg-amber-500/10 text-amber-500 border border-amber-500/20 hover:bg-amber-500/10",
+                                 machine.machineStatus === "OFFLINE" && "bg-muted text-muted-foreground border border-border/30 hover:bg-muted"
+                               )}
+                             >
+                               {machine.machineStatus === "RUNNING" && (
+                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 mr-1 inline-block animate-pulse" />
+                               )}
+                               {machine.machineStatus}
+                             </Badge>
+                           </td>
+                           <td className="p-3">
+                             {machine.workerName ? (
+                               <div className="flex items-center gap-2">
+                                 <div className="w-5 h-5 rounded-full bg-muted border flex items-center justify-center flex-shrink-0 text-muted-foreground font-semibold text-[9px]">
+                                   {machine.workerName.charAt(0).toUpperCase()}
+                                 </div>
+                                 <div className="min-w-0">
+                                   <span className="font-semibold text-foreground truncate block leading-tight">{machine.workerName}</span>
+                                   <span className="text-[10px] text-muted-foreground/80 leading-none">{machine.employeeCode}</span>
+                                 </div>
+                               </div>
+                             ) : (
+                               <span className="text-muted-foreground/50 italic">Unassigned</span>
+                             )}
+                           </td>
+                           <td className="p-3">
+                             <span className="font-semibold text-foreground">{machine.operation || "-"}</span>
+                           </td>
+                           <td className="p-3 font-mono">
+                             <span className="font-semibold text-foreground">{machine.bundle || "-"}</span>
+                           </td>
+                           <td className="p-3 font-medium text-muted-foreground">
+                             {machine.shift || "-"}
+                           </td>
+                           <td className="p-3 text-right">
+                             <Badge 
+                               variant="outline" 
+                               className={cn(
+                                 "text-[9px] px-1.5 py-0.5 border border-border/30",
+                                 machine.terminalStatus === "ONLINE" ? "text-emerald-500 bg-emerald-500/5 border-emerald-500/20" : "text-rose-500 bg-rose-500/5 border-rose-500/20"
+                               )}
+                             >
+                               {machine.terminalStatus}
+                             </Badge>
+                           </td>
                         </tr>
                       ))}
                     </tbody>
