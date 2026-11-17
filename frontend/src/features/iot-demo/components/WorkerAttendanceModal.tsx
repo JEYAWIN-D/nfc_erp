@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 
 interface WorkerAttendanceModalProps {
   worker: any;
+  allWorkers?: any[];
   latestAttendance?: {
     attendanceType: string;
     tapTime?: string | Date;
@@ -37,6 +38,7 @@ interface WorkerAttendanceModalProps {
 
 export function WorkerAttendanceModal({
   worker,
+  allWorkers = [],
   latestAttendance,
   operationName,
   machineCode,
@@ -79,6 +81,47 @@ export function WorkerAttendanceModal({
   };
 
   const tapTimeStr = formatTime(latestAttendance?.tapTime);
+
+  const getBundleWorkerLabel = (b: any) => {
+    // Resolve assigned worker (nested object or fallback to allWorkers list)
+    const assignedWorker =
+      b.currentWorker ||
+      (allWorkers ? allWorkers.find((w: any) => w.id === b.currentWorkerId) : null);
+
+    const workerFullName = assignedWorker
+      ? `${assignedWorker.firstName || ''} ${assignedWorker.lastName || ''}`.trim() || assignedWorker.employeeCode
+      : null;
+
+    const isCurrentModalWorker =
+      worker &&
+      (b.currentWorkerId === worker.id || assignedWorker?.id === worker.id);
+
+    if (b.status === 'IN_PROGRESS') {
+      if (workerFullName) {
+        return isCurrentModalWorker
+          ? `(In Use by You - ${workerFullName})`
+          : `(In Use by ${workerFullName})`;
+      }
+      return '(In Progress)';
+    }
+
+    if (b.status === 'CREATED' || b.status === 'WAITING' || b.status === 'PLANNED') {
+      if (workerFullName) {
+        return isCurrentModalWorker
+          ? `(Assigned to You: ${workerFullName} • Ready)`
+          : `(Assigned to: ${workerFullName} • Ready)`;
+      }
+      return '(Unassigned • Ready)';
+    }
+
+    if (workerFullName) {
+      return isCurrentModalWorker
+        ? `(${b.status} • You: ${workerFullName})`
+        : `(${b.status} • ${workerFullName})`;
+    }
+
+    return `(${b.status})`;
+  };
 
   const handleAction = () => {
     if (!isCheckedIn) {
@@ -247,21 +290,7 @@ export function WorkerAttendanceModal({
                 >
                   <option value="">-- Choose Bundle to Allocate --</option>
                   {availableBundles.map((b: any) => {
-                    const isOtherWorkerInUse =
-                      b.status === 'IN_PROGRESS' &&
-                      b.currentWorker &&
-                      b.currentWorkerId !== worker.id;
-
-                    const otherWorkerName = isOtherWorkerInUse
-                      ? `${b.currentWorker.firstName || ''} ${b.currentWorker.lastName || ''}`.trim() || b.currentWorker.employeeCode
-                      : null;
-
-                    const statusLabel = otherWorkerName
-                      ? `(In Use by ${otherWorkerName})`
-                      : b.status === 'CREATED'
-                      ? '(Ready for Production)'
-                      : `(${b.status})`;
-
+                    const statusLabel = getBundleWorkerLabel(b);
                     return (
                       <option key={b.id} value={b.id}>
                         {b.bundleNumber} — {b.quantity} Pcs Batch {statusLabel}

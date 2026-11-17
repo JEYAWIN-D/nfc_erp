@@ -24,7 +24,7 @@ export function BundleDemoCard({
   const totalQty = bundle.quantity || 10;
   const percent = Math.min(100, Math.round((completedQty / totalQty) * 100));
 
-  const currentWorker = bundle.currentWorker;
+  const currentWorker = bundle.currentWorker || presentWorkers.find((w: any) => w.id === bundle.currentWorkerId);
   const assignedWorkerName = currentWorker
     ? `${currentWorker.firstName || ''} ${currentWorker.lastName || ''}`.trim() || currentWorker.employeeCode
     : null;

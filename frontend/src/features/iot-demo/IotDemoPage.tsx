@@ -553,6 +553,7 @@ export default function IotDemoPage() {
       {/* ── Worker Attendance NFC Modal ── */}
       <WorkerAttendanceModal
         worker={activeModalWorker}
+        allWorkers={assignedWorkersList}
         isOpen={!!activeModalWorker}
         onClose={() => setActiveModalWorker(null)}
         latestAttendance={activeModalWorker ? getLatestWorkerAttendance(activeModalWorker.id) : null}
