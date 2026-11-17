@@ -263,8 +263,8 @@ class PlanningService {
                                 quantity: Math.max(1, Math.floor(b.quantity)),
                                 status: "CREATED",
                                 currentOperationId: firstOpId,
-                                currentMachineId: firstAssignment?.machineId || null,
-                                currentWorkerId: firstAssignment?.workerId || null
+                                currentMachineId: null,
+                                currentWorkerId: null
                             };
                         })
                     });

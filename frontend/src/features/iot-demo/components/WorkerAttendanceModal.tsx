@@ -92,35 +92,22 @@ export function WorkerAttendanceModal({
       ? `${assignedWorker.firstName || ''} ${assignedWorker.lastName || ''}`.trim() || assignedWorker.employeeCode
       : null;
 
-    const isCurrentModalWorker =
-      worker &&
-      (b.currentWorkerId === worker.id || assignedWorker?.id === worker.id);
-
     if (b.status === 'IN_PROGRESS') {
       if (workerFullName) {
-        return isCurrentModalWorker
-          ? `(In Use by You - ${workerFullName})`
-          : `(In Use by ${workerFullName})`;
+        return `(In Use by ${workerFullName})`;
       }
       return '(In Progress)';
     }
 
     if (b.status === 'CREATED' || b.status === 'WAITING' || b.status === 'PLANNED') {
-      if (workerFullName) {
-        return isCurrentModalWorker
-          ? `(Assigned to You: ${workerFullName} • Ready)`
-          : `(Assigned to: ${workerFullName} • Ready)`;
-      }
-      return '(Unassigned • Ready)';
+      return '(Ready for Production)';
     }
 
-    if (workerFullName) {
-      return isCurrentModalWorker
-        ? `(${b.status} • You: ${workerFullName})`
-        : `(${b.status} • ${workerFullName})`;
+    if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED') {
+      return '(Completed)';
     }
 
-    return `(${b.status})`;
+    return '(Ready for Production)';
   };
 
   const handleAction = () => {

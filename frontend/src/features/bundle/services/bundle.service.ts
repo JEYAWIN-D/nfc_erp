@@ -75,7 +75,7 @@ export const mapBundleAPIToUI = (apiData: BundleAPI): Bundle => {
     targetPieces: apiData.quantity,
     completedPieces: apiData.completedQuantity,
     defectivePieces: 0,
-    currentWorker: workerName || 'Assigned Operator',
+    currentWorker: workerName || undefined,
     currentMachine: machineLabel || ((apiData as any).productionTasks?.[0]?.machine?.machineCode ?? 'Floor Machine'),
     priority: mappedPriority,
     status: statusMap[apiData.status] || "in_progress",
