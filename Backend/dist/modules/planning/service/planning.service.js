@@ -79,16 +79,50 @@ class PlanningService {
             tasks: { pending: pendingTasks }
         };
     }
-    async getAllTasks() {
+    async getAllTasks(filters = {}) {
+        const where = {};
+        if (filters.productionOrderId)
+            where.productionOrderId = Number(filters.productionOrderId);
+        if (filters.status)
+            where.status = filters.status;
+        if (filters.operationId)
+            where.operationId = Number(filters.operationId);
+        if (filters.machineId)
+            where.machineId = Number(filters.machineId);
+        if (filters.workerId)
+            where.workerId = Number(filters.workerId);
+        if (filters.shiftId)
+            where.shiftId = Number(filters.shiftId);
+        if (filters.departmentId)
+            where.departmentId = Number(filters.departmentId);
+        if (filters.roomId) {
+            where.machine = { roomId: Number(filters.roomId) };
+        }
+        if (filters.floorId) {
+            where.machine = { room: { floorId: Number(filters.floorId) } };
+        }
         return prisma_1.default.productionTask.findMany({
+            where,
             include: {
                 productionOrder: true,
                 operation: true,
                 department: true,
-                machine: true,
-                worker: true,
+                shift: true,
+                machine: {
+                    include: {
+                        machineType: true,
+                        terminal: true,
+                        room: {
+                            include: { floor: true }
+                        }
+                    }
+                },
+                worker: {
+                    include: { department: true, grade: true }
+                },
+                bundle: true
             },
-            orderBy: { priority: "desc" },
+            orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
         });
     }
     async getTaskById(id) {
@@ -98,53 +132,471 @@ class PlanningService {
                 productionOrder: true,
                 operation: true,
                 department: true,
-                machine: true,
-                worker: true,
+                shift: true,
+                machine: {
+                    include: {
+                        machineType: true,
+                        terminal: true,
+                        room: {
+                            include: { floor: true }
+                        }
+                    }
+                },
+                worker: {
+                    include: { department: true, grade: true }
+                },
+                bundle: true
             },
         });
     }
     async createTask(data) {
-        return prisma_1.default.$transaction(async (tx) => {
+        const result = await prisma_1.default.$transaction(async (tx) => {
+            const order = await tx.productionOrder.findUnique({
+                where: { id: data.productionOrderId }
+            });
+            if (!order)
+                throw new Error("Production order not found");
             const [taskId] = await this.generateUniqueTaskIds(tx, 1);
-            return tx.productionTask.create({
+            const taskStatus = (data.machineId && data.workerId) ? "ASSIGNED" : "PLANNED";
+            const createdTask = await tx.productionTask.create({
                 data: {
                     ...data,
                     taskId,
+                    status: taskStatus,
                 },
                 include: {
                     productionOrder: true,
                     operation: true,
+                    machine: {
+                        include: {
+                            machineType: true,
+                            room: { include: { floor: true } }
+                        }
+                    },
+                    worker: true,
+                    shift: true,
                 },
             });
+            // If both machine and worker are assigned, activate physical assignment
+            if (data.machineId && data.workerId) {
+                const defaultShift = data.shiftId || (await tx.shift.findFirst({ where: { status: "ACTIVE" } }))?.id || 1;
+                await tx.assignment.updateMany({
+                    where: {
+                        OR: [
+                            { machineId: data.machineId, shiftId: defaultShift },
+                            { workerId: data.workerId, shiftId: defaultShift }
+                        ],
+                        status: "ACTIVE"
+                    },
+                    data: { status: "COMPLETED", releasedAt: new Date() }
+                });
+                await tx.assignment.create({
+                    data: {
+                        workerId: data.workerId,
+                        machineId: data.machineId,
+                        operationId: data.operationId,
+                        shiftId: defaultShift,
+                        status: "ACTIVE",
+                        assignedBy: data.supervisor || "Production Planner",
+                        remarks: data.remarks
+                    }
+                });
+            }
+            // If order is in PLANNED or DRAFT, update to READY_FOR_PRODUCTION
+            if (order.status === "PLANNED" || order.status === "DRAFT") {
+                await tx.productionOrder.update({
+                    where: { id: order.id },
+                    data: { status: client_1.OrderStatus.READY_FOR_PRODUCTION }
+                });
+            }
+            // Log activity
+            await tx.activityLog.create({
+                data: {
+                    category: 'PLANNING',
+                    eventType: 'ALLOCATION_CREATED',
+                    message: `Allocation ${taskId} (${data.targetQuantity} pcs) created for Order ${order.orderNumber}`,
+                    details: {
+                        taskId,
+                        productionOrderId: order.id,
+                        targetQuantity: data.targetQuantity,
+                        operationId: data.operationId,
+                        machineId: data.machineId,
+                        workerId: data.workerId
+                    },
+                    productionOrderId: order.id
+                }
+            });
+            return createdTask;
         });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: data.productionOrderId });
+        return result;
     }
     async updateTask(id, data) {
-        if (data.status) {
-            const task = await prisma_1.default.productionTask.findUnique({ where: { id } });
-            if (!task)
-                throw new Error("Task not found");
-            const allowedTransitions = {
-                'CREATED': ['PLANNED', 'ASSIGNED'],
-                'PLANNED': ['ASSIGNED', 'CREATED'],
-                'ASSIGNED': ['ACCEPTED', 'RUNNING', 'PLANNED'],
-                'ACCEPTED': ['RUNNING', 'ASSIGNED'],
-                'RUNNING': ['COMPLETED', 'ASSIGNED', 'QC', 'ACCEPTED'],
-                'COMPLETED': ['QC', 'TRANSFERRED', 'CLOSED'],
-                'QC': ['COMPLETED', 'TRANSFERRED', 'RUNNING'],
-                'TRANSFERRED': ['CLOSED'],
-                'CLOSED': []
-            };
-            if (task.status !== data.status) {
-                const allowed = allowedTransitions[task.status] || [];
-                if (!allowed.includes(data.status)) {
-                    throw new Error(`Invalid status transition from ${task.status} to ${data.status}`);
-                }
-            }
-        }
-        return prisma_1.default.productionTask.update({
+        const task = await prisma_1.default.productionTask.findUnique({
+            where: { id },
+            include: { productionOrder: true }
+        });
+        if (!task)
+            throw new Error("Task not found");
+        const previousMachineId = task.machineId;
+        const previousWorkerId = task.workerId;
+        const previousQuantity = task.targetQuantity;
+        const updated = await prisma_1.default.productionTask.update({
             where: { id },
             data,
+            include: {
+                productionOrder: true,
+                operation: true,
+                machine: {
+                    include: {
+                        machineType: true,
+                        room: { include: { floor: true } }
+                    }
+                },
+                worker: true,
+                shift: true,
+            }
         });
+        // If machine or worker changed, sync Assignment
+        const nextMachineId = data.machineId !== undefined ? data.machineId : task.machineId;
+        const nextWorkerId = data.workerId !== undefined ? data.workerId : task.workerId;
+        const nextShiftId = data.shiftId !== undefined ? data.shiftId : task.shiftId;
+        if (nextMachineId && nextWorkerId && (nextMachineId !== previousMachineId || nextWorkerId !== previousWorkerId)) {
+            await prisma_1.default.assignment.updateMany({
+                where: {
+                    OR: [
+                        { machineId: nextMachineId, shiftId: nextShiftId || 1 },
+                        { workerId: nextWorkerId, shiftId: nextShiftId || 1 }
+                    ],
+                    status: "ACTIVE"
+                },
+                data: { status: "COMPLETED", releasedAt: new Date() }
+            });
+            await prisma_1.default.assignment.create({
+                data: {
+                    workerId: nextWorkerId,
+                    machineId: nextMachineId,
+                    operationId: updated.operationId,
+                    shiftId: nextShiftId || 1,
+                    status: "ACTIVE",
+                    assignedBy: data.supervisor || "Production Planner",
+                    remarks: data.remarks || undefined
+                }
+            });
+        }
+        // Log update
+        await prisma_1.default.activityLog.create({
+            data: {
+                category: 'PLANNING',
+                eventType: 'ALLOCATION_UPDATED',
+                message: `Allocation ${task.taskId} updated for Order ${task.productionOrder.orderNumber}`,
+                details: {
+                    taskId: task.taskId,
+                    previous: { machineId: previousMachineId, workerId: previousWorkerId, targetQuantity: previousQuantity },
+                    updated: { machineId: nextMachineId, workerId: nextWorkerId, targetQuantity: updated.targetQuantity }
+                },
+                productionOrderId: task.productionOrderId
+            }
+        });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_UPDATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: task.productionOrderId });
+        return updated;
+    }
+    async deleteTask(id, reason) {
+        const task = await prisma_1.default.productionTask.findUnique({
+            where: { id },
+            include: { productionOrder: true }
+        });
+        if (!task)
+            throw new Error("Task not found");
+        // Release any active assignments for this worker/machine
+        if (task.workerId || task.machineId) {
+            await prisma_1.default.assignment.updateMany({
+                where: {
+                    OR: [
+                        ...(task.workerId ? [{ workerId: task.workerId }] : []),
+                        ...(task.machineId ? [{ machineId: task.machineId }] : []),
+                    ],
+                    status: 'ACTIVE'
+                },
+                data: {
+                    status: 'COMPLETED',
+                    releasedAt: new Date(),
+                    remarks: reason ? `Released on allocation deletion: ${reason}` : 'Allocation deleted'
+                }
+            });
+        }
+        // Set machine to INACTIVE if it has no other running tasks
+        if (task.machineId) {
+            const otherRunning = await prisma_1.default.productionTask.count({
+                where: {
+                    machineId: task.machineId,
+                    id: { not: id },
+                    status: { in: ['RUNNING', 'ASSIGNED'] }
+                }
+            });
+            if (otherRunning === 0) {
+                await prisma_1.default.machine.update({
+                    where: { id: task.machineId },
+                    data: { status: 'INACTIVE' }
+                });
+            }
+        }
+        // Log deletion
+        await prisma_1.default.activityLog.create({
+            data: {
+                category: 'PLANNING',
+                eventType: 'ALLOCATION_DELETED',
+                message: `Allocation ${task.taskId} (${task.targetQuantity} pcs) deleted for Order ${task.productionOrder.orderNumber}${reason ? ` (${reason})` : ''}`,
+                details: { taskId: task.taskId, reason, deletedTask: task },
+                productionOrderId: task.productionOrderId
+            }
+        });
+        await prisma_1.default.productionTask.delete({
+            where: { id }
+        });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_UPDATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: task.productionOrderId });
+        return { success: true, message: `Allocation ${task.taskId} deleted successfully.` };
+    }
+    async splitTask(id, splitQuantity, targetMachineId, targetWorkerId, targetShiftId, reason) {
+        const task = await prisma_1.default.productionTask.findUnique({
+            where: { id },
+            include: { productionOrder: true }
+        });
+        if (!task)
+            throw new Error("Task not found");
+        if (splitQuantity <= 0 || splitQuantity >= task.targetQuantity) {
+            throw new Error(`Split quantity must be greater than 0 and less than ${task.targetQuantity}`);
+        }
+        const remainingQty = task.targetQuantity - splitQuantity;
+        const result = await prisma_1.default.$transaction(async (tx) => {
+            // 1. Update original task quantity
+            const updatedOriginal = await tx.productionTask.update({
+                where: { id },
+                data: { targetQuantity: remainingQty }
+            });
+            // 2. Generate new taskId
+            const [newTaskId] = await this.generateUniqueTaskIds(tx, 1);
+            // 3. Create new task
+            const newTask = await tx.productionTask.create({
+                data: {
+                    taskId: newTaskId,
+                    productionOrderId: task.productionOrderId,
+                    operationId: task.operationId,
+                    departmentId: task.departmentId,
+                    machineId: targetMachineId !== undefined ? targetMachineId : task.machineId,
+                    workerId: targetWorkerId !== undefined ? targetWorkerId : task.workerId,
+                    shiftId: targetShiftId !== undefined ? targetShiftId : task.shiftId,
+                    priority: task.priority,
+                    estimatedTime: Math.ceil((task.estimatedTime * splitQuantity) / task.targetQuantity),
+                    targetQuantity: splitQuantity,
+                    status: (targetMachineId && targetWorkerId) ? "ASSIGNED" : "PLANNED",
+                    remarks: reason ? `Split from ${task.taskId}: ${reason}` : `Split from ${task.taskId}`
+                },
+                include: {
+                    productionOrder: true,
+                    operation: true,
+                    machine: { include: { machineType: true, room: { include: { floor: true } } } },
+                    worker: true,
+                    shift: true
+                }
+            });
+            // 4. Log audit
+            await tx.activityLog.create({
+                data: {
+                    category: 'PLANNING',
+                    eventType: 'ALLOCATION_SPLIT',
+                    message: `Allocation ${task.taskId} split: ${remainingQty} pcs retained, ${splitQuantity} pcs moved to ${newTaskId}${reason ? ` (${reason})` : ''}`,
+                    details: { originalTaskId: task.taskId, newTaskId, remainingQty, splitQuantity, reason },
+                    productionOrderId: task.productionOrderId
+                }
+            });
+            return { original: updatedOriginal, split: newTask };
+        });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: task.productionOrderId });
+        return result;
+    }
+    async transferTask(id, targetMachineId, targetWorkerId, targetShiftId, reason) {
+        if (!reason)
+            throw new Error("Reason for transfer is required");
+        const task = await prisma_1.default.productionTask.findUnique({
+            where: { id },
+            include: { productionOrder: true, machine: true, worker: true }
+        });
+        if (!task)
+            throw new Error("Task not found");
+        const oldMachineCode = task.machine?.machineCode || 'None';
+        const oldWorkerName = task.worker ? `${task.worker.firstName} ${task.worker.lastName}` : 'None';
+        const updated = await prisma_1.default.productionTask.update({
+            where: { id },
+            data: {
+                ...(targetMachineId !== undefined && { machineId: targetMachineId }),
+                ...(targetWorkerId !== undefined && { workerId: targetWorkerId }),
+                ...(targetShiftId !== undefined && { shiftId: targetShiftId }),
+                remarks: task.remarks ? `${task.remarks} | Transferred: ${reason}` : `Transferred: ${reason}`
+            },
+            include: {
+                productionOrder: true,
+                operation: true,
+                machine: { include: { machineType: true, room: { include: { floor: true } } } },
+                worker: true,
+                shift: true
+            }
+        });
+        // Sync active assignment if new resources specified
+        const nextMachine = targetMachineId !== undefined ? targetMachineId : task.machineId;
+        const nextWorker = targetWorkerId !== undefined ? targetWorkerId : task.workerId;
+        const nextShift = targetShiftId !== undefined ? targetShiftId : task.shiftId;
+        if (nextMachine && nextWorker) {
+            await prisma_1.default.assignment.updateMany({
+                where: {
+                    OR: [
+                        { machineId: nextMachine, shiftId: nextShift || 1 },
+                        { workerId: nextWorker, shiftId: nextShift || 1 }
+                    ],
+                    status: 'ACTIVE'
+                },
+                data: { status: 'COMPLETED', releasedAt: new Date() }
+            });
+            await prisma_1.default.assignment.create({
+                data: {
+                    workerId: nextWorker,
+                    machineId: nextMachine,
+                    operationId: task.operationId,
+                    shiftId: nextShift || 1,
+                    status: 'ACTIVE',
+                    assignedBy: 'System Planner',
+                    remarks: `Transferred allocation ${task.taskId}: ${reason}`
+                }
+            });
+        }
+        const newMachineCode = updated.machine?.machineCode || 'None';
+        const newWorkerName = updated.worker ? `${updated.worker.firstName} ${updated.worker.lastName}` : 'None';
+        await prisma_1.default.activityLog.create({
+            data: {
+                category: 'PLANNING',
+                eventType: 'ALLOCATION_TRANSFERRED',
+                message: `Allocation ${task.taskId} transferred from Machine ${oldMachineCode} / Staff ${oldWorkerName} to Machine ${newMachineCode} / Staff ${newWorkerName}. Reason: ${reason}`,
+                details: { taskId: task.taskId, reason, oldMachineCode, newMachineCode, oldWorkerName, newWorkerName },
+                productionOrderId: task.productionOrderId
+            }
+        });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_UPDATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: task.productionOrderId });
+        return updated;
+    }
+    async completeTask(id, completedQuantity, remarks) {
+        const task = await prisma_1.default.productionTask.findUnique({
+            where: { id },
+            include: { productionOrder: true }
+        });
+        if (!task)
+            throw new Error("Task not found");
+        const finalQty = completedQuantity !== undefined ? completedQuantity : task.targetQuantity;
+        const updated = await prisma_1.default.productionTask.update({
+            where: { id },
+            data: {
+                status: 'COMPLETED',
+                completedQuantity: finalQty,
+                actualEnd: new Date(),
+                remarks: remarks ? (task.remarks ? `${task.remarks} | ${remarks}` : remarks) : task.remarks
+            },
+            include: {
+                productionOrder: true,
+                operation: true,
+                machine: true,
+                worker: true
+            }
+        });
+        // Check if all tasks for this order are completed
+        const allTasks = await prisma_1.default.productionTask.findMany({
+            where: { productionOrderId: task.productionOrderId }
+        });
+        const allDone = allTasks.every(t => t.status === 'COMPLETED' || t.status === 'CLOSED');
+        if (allDone && allTasks.length > 0) {
+            await prisma_1.default.productionOrder.update({
+                where: { id: task.productionOrderId },
+                data: { status: client_1.OrderStatus.COMPLETED }
+            });
+        }
+        await prisma_1.default.activityLog.create({
+            data: {
+                category: 'PLANNING',
+                eventType: 'ALLOCATION_COMPLETED',
+                message: `Allocation ${task.taskId} marked as COMPLETED (${finalQty} pcs)${remarks ? ` - ${remarks}` : ''}`,
+                details: { taskId: task.taskId, completedQuantity: finalQty, remarks },
+                productionOrderId: task.productionOrderId
+            }
+        });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: task.productionOrderId });
+        return updated;
+    }
+    async reopenTask(id, reason) {
+        if (!reason)
+            throw new Error("Reason for reopening allocation is mandatory");
+        const task = await prisma_1.default.productionTask.findUnique({
+            where: { id },
+            include: { productionOrder: true }
+        });
+        if (!task)
+            throw new Error("Task not found");
+        const updated = await prisma_1.default.productionTask.update({
+            where: { id },
+            data: {
+                status: (task.machineId && task.workerId) ? 'ASSIGNED' : 'PLANNED',
+                actualEnd: null,
+                remarks: task.remarks ? `${task.remarks} | Reopened: ${reason}` : `Reopened: ${reason}`
+            },
+            include: {
+                productionOrder: true,
+                operation: true,
+                machine: true,
+                worker: true
+            }
+        });
+        // If order was COMPLETED, revert back to IN_PROGRESS
+        if (task.productionOrder.status === 'COMPLETED' || task.productionOrder.status === 'CLOSED') {
+            await prisma_1.default.productionOrder.update({
+                where: { id: task.productionOrderId },
+                data: { status: client_1.OrderStatus.IN_PROGRESS }
+            });
+        }
+        await prisma_1.default.activityLog.create({
+            data: {
+                category: 'PLANNING',
+                eventType: 'ALLOCATION_REOPENED',
+                message: `Allocation ${task.taskId} reopened. Reason: ${reason}`,
+                details: { taskId: task.taskId, reason },
+                productionOrderId: task.productionOrderId
+            }
+        });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: task.productionOrderId });
+        return updated;
+    }
+    async getAllocationHistory(productionOrderId) {
+        const logs = await prisma_1.default.activityLog.findMany({
+            where: {
+                ...(productionOrderId ? { productionOrderId } : {}),
+                category: { in: ['PLANNING', 'ALLOCATION', 'SYSTEM', 'ATTENDANCE', 'MACHINE'] }
+            },
+            orderBy: { timestamp: 'desc' },
+            take: 100
+        });
+        return logs;
     }
     async getResourceAvailability() {
         const workers = await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkers();

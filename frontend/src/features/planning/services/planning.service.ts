@@ -4,6 +4,11 @@ import type {
   ProductionTask,
   CreateTaskPayload,
   UpdateTaskPayload,
+  SplitTaskPayload,
+  TransferTaskPayload,
+  CompleteTaskPayload,
+  ReopenTaskPayload,
+  AllocationHistoryItem,
 } from "../types/planning.types";
 
 export const planningService = {
@@ -12,8 +17,8 @@ export const planningService = {
     return res.data;
   },
 
-  getAllTasks: async (): Promise<ProductionTask[]> => {
-    const res = await apiClient.get("/planning/tasks");
+  getAllTasks: async (filters?: { productionOrderId?: number; status?: string }): Promise<ProductionTask[]> => {
+    const res = await apiClient.get("/planning/tasks", { params: filters });
     return res.data;
   },
 
@@ -30,6 +35,36 @@ export const planningService = {
   updateTask: async (id: number, data: UpdateTaskPayload): Promise<ProductionTask> => {
     const res = await apiClient.patch(`/planning/tasks/${id}`, data);
     return res.data;
+  },
+
+  deleteTask: async (id: number, reason?: string): Promise<{ success: boolean; message: string }> => {
+    const res = await apiClient.delete(`/planning/tasks/${id}`, { data: { reason } });
+    return res.data;
+  },
+
+  splitTask: async (id: number, data: SplitTaskPayload): Promise<{ success: boolean; message: string; originalTask: ProductionTask; splitTask: ProductionTask }> => {
+    const res = await apiClient.post(`/planning/tasks/${id}/split`, data);
+    return res.data;
+  },
+
+  transferTask: async (id: number, data: TransferTaskPayload): Promise<{ success: boolean; message: string; task: ProductionTask }> => {
+    const res = await apiClient.post(`/planning/tasks/${id}/transfer`, data);
+    return res.data;
+  },
+
+  completeTask: async (id: number, data: CompleteTaskPayload): Promise<{ success: boolean; message: string; task: ProductionTask }> => {
+    const res = await apiClient.post(`/planning/tasks/${id}/complete`, data);
+    return res.data;
+  },
+
+  reopenTask: async (id: number, data: ReopenTaskPayload): Promise<{ success: boolean; message: string; task: ProductionTask }> => {
+    const res = await apiClient.post(`/planning/tasks/${id}/reopen`, data);
+    return res.data;
+  },
+
+  getAllocationHistory: async (orderId: number): Promise<AllocationHistoryItem[]> => {
+    const res = await apiClient.get(`/planning/history/order/${orderId}`);
+    return res.data?.data || res.data || [];
   },
 
   getResourceAvailability: async () => {

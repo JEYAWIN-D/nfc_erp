@@ -15,7 +15,7 @@ class PlanningController {
     }
     async getAllTasks(req, res) {
         try {
-            const tasks = await planning_service_1.planningService.getAllTasks();
+            const tasks = await planning_service_1.planningService.getAllTasks(req.query);
             res.json(tasks);
         }
         catch (error) {
@@ -51,6 +51,66 @@ class PlanningController {
         }
         catch (error) {
             res.status(400).json({ error: error.message });
+        }
+    }
+    async deleteTask(req, res) {
+        try {
+            const reason = (req.body?.reason || req.query?.reason);
+            const result = await planning_service_1.planningService.deleteTask(Number(req.params.id), reason);
+            res.json(result);
+        }
+        catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    }
+    async splitTask(req, res) {
+        try {
+            const { splitQuantity, targetMachineId, targetWorkerId, targetShiftId, reason } = planning_dto_1.SplitTaskSchema.parse(req.body);
+            const result = await planning_service_1.planningService.splitTask(Number(req.params.id), splitQuantity, targetMachineId, targetWorkerId, targetShiftId, reason);
+            res.json(result);
+        }
+        catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    }
+    async transferTask(req, res) {
+        try {
+            const { machineId, workerId, shiftId, reason } = planning_dto_1.TransferTaskSchema.parse(req.body);
+            const result = await planning_service_1.planningService.transferTask(Number(req.params.id), machineId, workerId, shiftId, reason);
+            res.json(result);
+        }
+        catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    }
+    async completeTask(req, res) {
+        try {
+            const { completedQuantity, remarks } = planning_dto_1.CompleteTaskSchema.parse(req.body);
+            const result = await planning_service_1.planningService.completeTask(Number(req.params.id), completedQuantity, remarks);
+            res.json(result);
+        }
+        catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    }
+    async reopenTask(req, res) {
+        try {
+            const { reason } = planning_dto_1.ReopenTaskSchema.parse(req.body);
+            const result = await planning_service_1.planningService.reopenTask(Number(req.params.id), reason);
+            res.json(result);
+        }
+        catch (error) {
+            res.status(400).json({ error: error.message });
+        }
+    }
+    async getAllocationHistory(req, res) {
+        try {
+            const orderId = req.params.orderId ? Number(req.params.orderId) : (req.query.orderId ? Number(req.query.orderId) : undefined);
+            const logs = await planning_service_1.planningService.getAllocationHistory(orderId);
+            res.json(logs);
+        }
+        catch (error) {
+            res.status(500).json({ error: error.message });
         }
     }
     async getResourceAvailability(req, res) {

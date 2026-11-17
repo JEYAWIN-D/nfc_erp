@@ -14,11 +14,19 @@ export class ProductionOrderRepository {
           select: { completedQuantity: true }
         },
         productionTasks: {
-          select: { 
-            workerId: true, 
-            machineId: true,
-            worker: { select: { firstName: true, lastName: true, employeeCode: true } },
-            machine: { select: { machineName: true, machineCode: true } }
+          include: { 
+            worker: { select: { id: true, firstName: true, lastName: true, employeeCode: true, departmentId: true } },
+            machine: { 
+              include: { 
+                machineType: true,
+                room: { 
+                  include: { floor: true } 
+                } 
+              } 
+            },
+            operation: { select: { id: true, operationName: true, operationCode: true, standardMinuteValue: true } },
+            shift: { select: { id: true, shiftName: true, shiftCode: true } },
+            department: { select: { id: true, name: true, code: true } }
           }
         },
         _count: {
@@ -32,9 +40,51 @@ export class ProductionOrderRepository {
         ? order.bundles.reduce((acc, b) => acc + (b.completedQuantity || 0), 0)
         : order.completedQuantity;
 
+      const tasks = order.productionTasks || [];
+      const totalAllocatedQuantity = tasks.reduce((sum, t) => sum + (t.targetQuantity || 0), 0);
+      const pendingAllocationQuantity = Math.max(0, order.plannedQuantity - totalAllocatedQuantity);
+      const completedQuantity = bundleCompleted;
+      const balanceQuantity = Math.max(0, order.plannedQuantity - completedQuantity);
+
+      const uniqueWorkers = new Set(tasks.map(t => t.workerId).filter(Boolean));
+      const uniqueMachines = new Set(tasks.map(t => t.machineId).filter(Boolean));
+      const uniqueLocations = new Set(
+        tasks
+          .map(t => {
+            const m = t.machine;
+            if (!m || !m.room) return null;
+            return `${m.room.floorId}-${m.roomId}-${m.rowIndex}-${m.positionIndex}`;
+          })
+          .filter(Boolean)
+      );
+
+      let allocationStatus = 'NOT_ALLOCATED';
+      if (order.status === 'COMPLETED' || order.status === 'CLOSED') {
+        allocationStatus = 'COMPLETED';
+      } else if (order.status === 'IN_PROGRESS' || order.status === 'RUNNING') {
+        allocationStatus = 'IN_PROGRESS';
+      } else if (completedQuantity >= order.plannedQuantity && order.plannedQuantity > 0) {
+        allocationStatus = 'COMPLETED';
+      } else if (completedQuantity > 0) {
+        allocationStatus = 'PARTIALLY_COMPLETED';
+      } else if (totalAllocatedQuantity >= order.plannedQuantity && order.plannedQuantity > 0) {
+        allocationStatus = 'FULLY_ALLOCATED';
+      } else if (totalAllocatedQuantity > 0) {
+        allocationStatus = 'PARTIALLY_ALLOCATED';
+      } else {
+        allocationStatus = 'NOT_ALLOCATED';
+      }
+
       return {
         ...order,
-        completedQuantity: bundleCompleted
+        completedQuantity,
+        totalAllocatedQuantity,
+        pendingAllocationQuantity,
+        balanceQuantity,
+        allocatedStaffCount: uniqueWorkers.size,
+        allocatedMachinesCount: uniqueMachines.size,
+        allocatedLocationsCount: uniqueLocations.size,
+        allocationStatus,
       };
     });
   }
@@ -45,11 +95,19 @@ export class ProductionOrderRepository {
       include: { 
         bundles: true,
         productionTasks: {
-          select: { 
-            workerId: true, 
-            machineId: true,
-            worker: { select: { firstName: true, lastName: true, employeeCode: true } },
-            machine: { select: { machineName: true, machineCode: true } }
+          include: { 
+            worker: { select: { id: true, firstName: true, lastName: true, employeeCode: true, departmentId: true } },
+            machine: { 
+              include: { 
+                machineType: true,
+                room: { 
+                  include: { floor: true } 
+                } 
+              } 
+            },
+            operation: { select: { id: true, operationName: true, operationCode: true, standardMinuteValue: true } },
+            shift: { select: { id: true, shiftName: true, shiftCode: true } },
+            department: { select: { id: true, name: true, code: true } }
           }
         },
         _count: {
@@ -64,9 +122,51 @@ export class ProductionOrderRepository {
       ? order.bundles.reduce((acc, b) => acc + (b.completedQuantity || 0), 0)
       : order.completedQuantity;
 
+    const tasks = order.productionTasks || [];
+    const totalAllocatedQuantity = tasks.reduce((sum, t) => sum + (t.targetQuantity || 0), 0);
+    const pendingAllocationQuantity = Math.max(0, order.plannedQuantity - totalAllocatedQuantity);
+    const completedQuantity = bundleCompleted;
+    const balanceQuantity = Math.max(0, order.plannedQuantity - completedQuantity);
+
+    const uniqueWorkers = new Set(tasks.map(t => t.workerId).filter(Boolean));
+    const uniqueMachines = new Set(tasks.map(t => t.machineId).filter(Boolean));
+    const uniqueLocations = new Set(
+      tasks
+        .map(t => {
+          const m = t.machine;
+          if (!m || !m.room) return null;
+          return `${m.room.floorId}-${m.roomId}-${m.rowIndex}-${m.positionIndex}`;
+        })
+        .filter(Boolean)
+    );
+
+    let allocationStatus = 'NOT_ALLOCATED';
+    if (order.status === 'COMPLETED' || order.status === 'CLOSED') {
+      allocationStatus = 'COMPLETED';
+    } else if (order.status === 'IN_PROGRESS' || order.status === 'RUNNING') {
+      allocationStatus = 'IN_PROGRESS';
+    } else if (completedQuantity >= order.plannedQuantity && order.plannedQuantity > 0) {
+      allocationStatus = 'COMPLETED';
+    } else if (completedQuantity > 0) {
+      allocationStatus = 'PARTIALLY_COMPLETED';
+    } else if (totalAllocatedQuantity >= order.plannedQuantity && order.plannedQuantity > 0) {
+      allocationStatus = 'FULLY_ALLOCATED';
+    } else if (totalAllocatedQuantity > 0) {
+      allocationStatus = 'PARTIALLY_ALLOCATED';
+    } else {
+      allocationStatus = 'NOT_ALLOCATED';
+    }
+
     return {
       ...order,
-      completedQuantity: bundleCompleted
+      completedQuantity,
+      totalAllocatedQuantity,
+      pendingAllocationQuantity,
+      balanceQuantity,
+      allocatedStaffCount: uniqueWorkers.size,
+      allocatedMachinesCount: uniqueMachines.size,
+      allocatedLocationsCount: uniqueLocations.size,
+      allocationStatus,
     };
   }
 
