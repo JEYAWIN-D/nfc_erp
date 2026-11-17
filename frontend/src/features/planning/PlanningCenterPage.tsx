@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck } from "lucide-react";
 import { useProductionOrders } from "../production-order/hooks/useProductionOrderData";
 import { useLivePlanningResources } from "./hooks/useLivePlanningResources";
 import { useOperations } from "../operation/hooks/useOperations";
@@ -15,6 +15,7 @@ import { OrderStatusBadge } from "../production-order/components/ProductionOrder
 import type { OrderStatus } from "../production-order/types/production-order.types";
 import { AllocationWizardModal } from "./components/AllocationWizardModal";
 import { BundleTagsModal } from "./components/BundleTagsModal";
+import { QCStaffAllocationSection } from "./components/QCStaffAllocationSection";
 
 function LiveOperationTracker({ operationId }: { operationId: number }) {
   const { data: openBundles = [] } = useOperationBundles(operationId);
@@ -142,6 +143,8 @@ export default function PlanningCenterPage() {
     } catch {}
     return {};
   });
+  
+  const [planningCategory, setPlanningCategory] = useState<'PRODUCTION' | 'QC'>('PRODUCTION');
   
   // Drawer state
   const [activeOperationId, setActiveOperationId] = useState<number | null>(null);
@@ -659,6 +662,47 @@ export default function PlanningCenterPage() {
               </div>
             </div>
 
+            {/* Workflow Allocation Category Selector: Production Staff vs QC Staff Allocation */}
+            <div className="px-4 sm:px-6 pt-3 bg-zinc-900/80 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPlanningCategory('PRODUCTION')}
+                  className={cn(
+                    "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+                    planningCategory === 'PRODUCTION'
+                      ? "border-emerald-500 text-emerald-400 bg-emerald-500/10 shadow-sm"
+                      : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  <Users className="w-4 h-4 text-emerald-400" />
+                  <span>1. Production Staff Allocation</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlanningCategory('QC')}
+                  className={cn(
+                    "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+                    planningCategory === 'QC'
+                      ? "border-purple-500 text-purple-400 bg-purple-500/10 shadow-sm"
+                      : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  <ShieldCheck className="w-4 h-4 text-purple-400" />
+                  <span>2. QC Staff Allocation</span>
+                </button>
+              </div>
+            </div>
+
+            {planningCategory === 'QC' ? (
+              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                <QCStaffAllocationSection
+                  productionOrderId={Number(selectedOrder.id)}
+                  orderNumber={selectedOrder.orderNumber}
+                  isOrderRunning={selectedOrder.status === 'running'}
+                />
+              </div>
+            ) : (
             <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
               
               {/* Step 1: Operation Routing & Allocation */}
@@ -900,6 +944,7 @@ export default function PlanningCenterPage() {
               </section>
 
             </div>
+            )}
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-6">

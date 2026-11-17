@@ -20,16 +20,20 @@ import { planningRoutes } from "../modules/planning/routes/planning.routes";
 import tagRoutes from "../modules/tag/routes/tag.routes";
 import stageLogRoutes from "../modules/stage-log/routes/stage-log.routes";
 import qcCheckRoutes from "../modules/qc-check/routes/qc-check.routes";
+import qcRoutes from "../modules/qc/routes/qc.routes";
 import iotRoutes from "../modules/iot/routes/iot.routes";
 import authRoutes from "../modules/auth/routes/auth.routes";
+import { QCController } from "../modules/qc/controller/qc.controller";
 import { requireAuth } from "../middleware/auth.middleware";
 import prisma from "../config/prisma";
 
 const router = Router();
+const publicQcCtrl = new QCController();
 
 // Public routes
 router.use("/auth", authRoutes);
 router.use("/iot", iotRoutes); // Terminals might need separate auth, keeping public for now
+router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT tap endpoint
 
 // Protected routes
 router.use(requireAuth);
@@ -54,6 +58,7 @@ router.use("/planning", planningRoutes);
 router.use("/tags", tagRoutes);
 router.use("/stage-logs", stageLogRoutes);
 router.use("/qc-checks", qcCheckRoutes);
+router.use("/qc", qcRoutes);
 
 // Lightweight skills list — no dedicated module needed yet
 const skillsRouter = Router();

@@ -69,6 +69,8 @@ model Bundle {
   productionOrder    ProductionOrder       @relation(fields: [productionOrderId], references: [id])
   productionTasks    ProductionTask[]
   qcCheckLogs        QCCheckLog[]
+  qcInspectionSessions QCInspectionSession[]
+  qcDefectRecords      QCDefectRecord[]
 
   @@index([productionOrderId, status])
   @@map("bundles")
@@ -126,6 +128,8 @@ model Machine {
   room                        Room?                        @relation(fields: [roomId], references: [id])
   terminal                    Terminal                     @relation(fields: [terminalId], references: [id])
   productionTasks             ProductionTask[]
+  qcInspectionSessions        QCInspectionSession[]
+  qcDefectRecords             QCDefectRecord[]
 
   @@unique([roomId, rowIndex, positionIndex])
   @@map("machines")
@@ -150,6 +154,9 @@ model Operation {
   department                  Department?                  @relation(fields: [departmentId], references: [id])
   requiredSkill               Skill?                       @relation(fields: [requiredSkillId], references: [id])
   productionTasks             ProductionTask[]
+  qcInspectionSessions        QCInspectionSession[]
+  qcDefectRecords             QCDefectRecord[]
+  qcInspectionRules           QCInspectionRule[]
   qcCheckLogs                 QCCheckLog[]
 
   @@map("operations")
@@ -172,8 +179,13 @@ model ProductionOrder {
   remarks           String?
   createdAt         DateTime         @default(now())
   updatedAt         DateTime         @updatedAt
-  bundles           Bundle[]
-  productionTasks   ProductionTask[]
+  bundles              Bundle[]
+  productionTasks      ProductionTask[]
+  qcStaffAllocations   QCStaffAllocation[]
+  qcAllocationHistory  QCStaffAllocationHistory[]
+  qcInspectionSessions QCInspectionSession[]
+  qcDefectRecords      QCDefectRecord[]
+  qcInspectionRules    QCInspectionRule[]
 
   @@map("production_orders")
 }
@@ -194,6 +206,7 @@ model Shift {
   attendances                 Attendance[]
   machineOperationAssignments MachineOperationAssignment[]
   productionTasks             ProductionTask[]
+  qcStaffAllocations          QCStaffAllocation[]
 
   @@map("shifts")
 }
@@ -226,6 +239,7 @@ model Terminal {
   terminalName    String?
   attendances     Attendance[]
   machine         Machine?
+  qcDeviceMapping QCDeviceMapping?
 
   @@map("terminals")
 }
@@ -279,8 +293,16 @@ model Worker {
   stageLogsOperated BundleStageLog[] @relation("StageLogOperator")
   bundles           Bundle[]
   productionTasks   ProductionTask[]
-  qcChecksPerformed QCCheckLog[]     @relation("QCCheckPerson")
-  qcChecksAudited   QCCheckLog[]     @relation("QCCheckedWorker")
+  qcChecksPerformed    QCCheckLog[]               @relation("QCCheckPerson")
+  qcChecksAudited      QCCheckLog[]               @relation("QCCheckedWorker")
+  qcStaffAllocations   QCStaffAllocation[]        @relation("QCStaffWorker")
+  qcPrevHistory        QCStaffAllocationHistory[] @relation("QCPrevWorker")
+  qcNewHistory         QCStaffAllocationHistory[] @relation("QCNewWorker")
+  qcInspectionSessions QCInspectionSession[]      @relation("QCSessionInspector")
+  qcAuditedSessions    QCInspectionSession[]      @relation("QCSessionProductionWorker")
+  qcDefectsDetected    QCDefectRecord[]           @relation("QCDefectInspector")
+  qcDefectsAssigned    QCDefectRecord[]           @relation("QCDefectProductionWorker")
+  qcDefectsResponsible QCDefectRecord[]           @relation("QCDefectResponsible")
   skills            WorkerSkill[]
   department        Department       @relation(fields: [departmentId], references: [id])
   grade             WorkerGrade      @relation(fields: [gradeId], references: [id])
@@ -420,23 +442,27 @@ model Floor {
   status      RecordStatus @default(ACTIVE)
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
-  rooms       Room[]
+  rooms                Room[]
+  qcStaffAllocations   QCStaffAllocation[]
+  qcInspectionSessions QCInspectionSession[]
 
   @@map("floors")
 }
 
 model Room {
-  id             Int          @id @default(autoincrement())
-  floorId        Int
-  name           String
-  roomType       String?
-  rowsCount      Int          @default(3)
-  status         RecordStatus @default(ACTIVE)
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  machinesPerRow Int          @default(35)
-  machines       Machine[]
-  floor          Floor        @relation(fields: [floorId], references: [id])
+  id                   Int                   @id @default(autoincrement())
+  floorId              Int
+  name                 String
+  roomType             String?
+  rowsCount            Int                   @default(3)
+  status               RecordStatus          @default(ACTIVE)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  machinesPerRow       Int                   @default(35)
+  machines             Machine[]
+  floor                Floor                 @relation(fields: [floorId], references: [id])
+  qcStaffAllocations   QCStaffAllocation[]
+  qcInspectionSessions QCInspectionSession[]
 
   @@map("rooms")
 }
@@ -526,5 +552,187 @@ model ActivityLog {
   @@index([timestamp])
   @@index([productionOrderId])
   @@map("activity_logs")
+}
+
+model QCStaffAllocation {
+  id               Int                         @id @default(autoincrement())
+  productionOrderId Int
+  productionOrder  ProductionOrder             @relation(fields: [productionOrderId], references: [id])
+  qcStaffId        Int
+  qcStaff          Worker                      @relation("QCStaffWorker", fields: [qcStaffId], references: [id])
+  shiftId          Int?
+  shift            Shift?                      @relation(fields: [shiftId], references: [id])
+  startDate        DateTime                    @default(now())
+  endDate          DateTime?
+  status           RecordStatus                @default(ACTIVE)
+  unitName         String?
+  floorId          Int?
+  floor            Floor?                      @relation(fields: [floorId], references: [id])
+  roomId           Int?
+  room             Room?                       @relation(fields: [roomId], references: [id])
+  machineArea      String?
+  positions        Json?                       // string[] e.g. ["A1", "A2", "A3"]
+  responsibilities Json?                       // string[] e.g. ["INLINE_QC", "STITCHING_QUALITY"]
+  remarks          String?
+  createdAt        DateTime                    @default(now())
+  updatedAt        DateTime                    @updatedAt
+  history          QCStaffAllocationHistory[]
+  sessions         QCInspectionSession[]
+
+  @@map("qc_staff_allocations")
+}
+
+model QCStaffAllocationHistory {
+  id                Int                 @id @default(autoincrement())
+  allocationId      Int?
+  allocation        QCStaffAllocation?  @relation(fields: [allocationId], references: [id], onDelete: SetNull)
+  productionOrderId Int
+  productionOrder   ProductionOrder     @relation(fields: [productionOrderId], references: [id])
+  previousWorkerId  Int?
+  previousWorker    Worker?             @relation("QCPrevWorker", fields: [previousWorkerId], references: [id])
+  newWorkerId       Int?
+  newWorker         Worker?             @relation("QCNewWorker", fields: [newWorkerId], references: [id])
+  previousLocation  Json?
+  newLocation       Json?
+  changeType        String              // CREATED, EDITED, SWAPPED, TRANSFERRED, REPLACED, SHIFT_CHANGED, DEACTIVATED, ACTIVATED
+  reason            String
+  approvedBy        String?
+  createdAt         DateTime            @default(now())
+
+  @@map("qc_staff_allocation_history")
+}
+
+model QCInspectionSession {
+  id                 String              @id @default(uuid())
+  sessionNumber      String              @unique
+  qcStaffId          Int
+  qcStaff            Worker              @relation("QCSessionInspector", fields: [qcStaffId], references: [id])
+  nfcCardId          String
+  readerId           String?
+  allocationId       Int?
+  allocation         QCStaffAllocation?  @relation(fields: [allocationId], references: [id])
+  productionOrderId  Int?
+  productionOrder    ProductionOrder?    @relation(fields: [productionOrderId], references: [id])
+  bundleId           Int?
+  bundle             Bundle?             @relation(fields: [bundleId], references: [id])
+  machineId          Int?
+  machine            Machine?            @relation(fields: [machineId], references: [id])
+  productionWorkerId Int?
+  productionWorker   Worker?             @relation("QCSessionProductionWorker", fields: [productionWorkerId], references: [id])
+  operationId        Int?
+  operation          Operation?          @relation(fields: [operationId], references: [id])
+  unitName           String?
+  floorId            Int?
+  floor              Floor?              @relation(fields: [floorId], references: [id])
+  roomId             Int?
+  room               Room?               @relation(fields: [roomId], references: [id])
+  machineArea        String?
+  position           String?
+  inspectionType     String?             @default("INLINE_QC")
+  firstTapTime       DateTime            @default(now())
+  secondTapTime      DateTime?
+  durationMinutes    Float?
+  status             String              @default("ACTIVE") // ACTIVE, COMPLETED, SUPERVISOR_CLOSED, CANCELLED
+  totalChecked       Int                 @default(0)
+  verifiedQty        Int                 @default(0)
+  defectiveQty       Int                 @default(0)
+  reworkQty          Int                 @default(0)
+  rejectedQty        Int                 @default(0)
+  overallResult      String?             // PASS, FAIL, PARTIAL, REWORK, HOLD, REJECTED
+  remarks            String?
+  closedBySupervisor Boolean             @default(false)
+  closureReason      String?
+  idempotencyKey     String?             @unique
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  defects            QCDefectRecord[]
+
+  @@map("qc_inspection_sessions")
+}
+
+model QCDefectCategory {
+  id              Int                 @id @default(autoincrement())
+  code            String              @unique
+  name            String              @unique
+  description     String?
+  severityDefault String              @default("MAJOR") // MINOR, MAJOR, CRITICAL
+  status          RecordStatus        @default(ACTIVE)
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  defects         QCDefectRecord[]
+
+  @@map("qc_defect_categories")
+}
+
+model QCDefectRecord {
+  id                  Int                  @id @default(autoincrement())
+  defectCode          String               @unique
+  sessionId           String?
+  session             QCInspectionSession? @relation(fields: [sessionId], references: [id])
+  productionOrderId   Int
+  productionOrder     ProductionOrder      @relation(fields: [productionOrderId], references: [id])
+  bundleId            Int
+  bundle              Bundle               @relation(fields: [bundleId], references: [id])
+  machineId           Int?
+  machine             Machine?             @relation(fields: [machineId], references: [id])
+  productionWorkerId  Int?
+  productionWorker    Worker?              @relation("QCDefectProductionWorker", fields: [productionWorkerId], references: [id])
+  qcInspectorId       Int
+  qcInspector         Worker               @relation("QCDefectInspector", fields: [qcInspectorId], references: [id])
+  operationId         Int?
+  operation           Operation?           @relation(fields: [operationId], references: [id])
+  categoryId          Int?
+  category            QCDefectCategory?    @relation(fields: [categoryId], references: [id])
+  categoryName        String
+  severity            String               // MINOR, MAJOR, CRITICAL
+  defectQty           Int                  @default(1)
+  garmentLocation     String?
+  description         String?
+  status              String               @default("OPEN") // OPEN, ASSIGNED, UNDER_CORRECTION, READY_FOR_REINSPECTION, REINSPECTED, RESOLVED, REJECTED, CLOSED
+  responsiblePersonId Int?
+  responsiblePerson   Worker?              @relation("QCDefectResponsible", fields: [responsiblePersonId], references: [id])
+  correctiveAction    String?
+  reworkNotes         String?
+  reinspectionResult  String?
+  closureDate         DateTime?
+  evidencePhoto       String?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+
+  @@map("qc_defect_records")
+}
+
+model QCInspectionRule {
+  id                Int                  @id @default(autoincrement())
+  ruleName          String
+  ruleType          String               // EVERY_N_BUNDLES, PERCENTAGE_PRODUCTION, QUANTITY_THRESHOLD, CRITICAL_OPERATION, REPEAT_DEFECT
+  thresholdValue    Float
+  operationId       Int?
+  operation         Operation?           @relation(fields: [operationId], references: [id])
+  productionOrderId Int?
+  productionOrder   ProductionOrder?     @relation(fields: [productionOrderId], references: [id])
+  isActive          Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  @@map("qc_inspection_rules")
+}
+
+model QCDeviceMapping {
+  id          Int                  @id @default(autoincrement())
+  deviceCode  String               @unique
+  deviceName  String
+  terminalId  Int?                 @unique
+  terminal    Terminal?            @relation(fields: [terminalId], references: [id])
+  unitName    String?
+  floorId     Int?
+  roomId      Int?
+  machineArea String?
+  position    String?
+  status      RecordStatus         @default(ACTIVE)
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  @@map("qc_device_mappings")
 }
 

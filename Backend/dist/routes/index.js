@@ -23,14 +23,18 @@ const planning_routes_1 = require("../modules/planning/routes/planning.routes");
 const tag_routes_1 = __importDefault(require("../modules/tag/routes/tag.routes"));
 const stage_log_routes_1 = __importDefault(require("../modules/stage-log/routes/stage-log.routes"));
 const qc_check_routes_1 = __importDefault(require("../modules/qc-check/routes/qc-check.routes"));
+const qc_routes_1 = __importDefault(require("../modules/qc/routes/qc.routes"));
 const iot_routes_1 = __importDefault(require("../modules/iot/routes/iot.routes"));
 const auth_routes_1 = __importDefault(require("../modules/auth/routes/auth.routes"));
+const qc_controller_1 = require("../modules/qc/controller/qc.controller");
 const auth_middleware_1 = require("../middleware/auth.middleware");
 const prisma_1 = __importDefault(require("../config/prisma"));
 const router = (0, express_1.Router)();
+const publicQcCtrl = new qc_controller_1.QCController();
 // Public routes
 router.use("/auth", auth_routes_1.default);
 router.use("/iot", iot_routes_1.default); // Terminals might need separate auth, keeping public for now
+router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT tap endpoint
 // Protected routes
 router.use(auth_middleware_1.requireAuth);
 router.use("/departments", department_routes_1.default);
@@ -52,6 +56,7 @@ router.use("/planning", planning_routes_1.planningRoutes);
 router.use("/tags", tag_routes_1.default);
 router.use("/stage-logs", stage_log_routes_1.default);
 router.use("/qc-checks", qc_check_routes_1.default);
+router.use("/qc", qc_routes_1.default);
 // Lightweight skills list — no dedicated module needed yet
 const skillsRouter = (0, express_1.Router)();
 skillsRouter.get("/", async (_req, res) => {
