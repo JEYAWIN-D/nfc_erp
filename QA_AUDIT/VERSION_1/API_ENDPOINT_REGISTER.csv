@@ -1,0 +1,122 @@
+Endpoint_ID,Module,HTTP_Method,Path,Auth_Required,RBAC_Role_Required,Request_Validation,Response_Status_Success,Source_File,Status
+EP-001,"assignment",POST,"/api/v1/assignments",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/assignment/routes/assignment.routes.ts",VERIFIED_ACTIVE
+EP-002,"assignment",GET,"/api/v1/assignments",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/assignment/routes/assignment.routes.ts",VERIFIED_ACTIVE
+EP-003,"assignment",GET,"/api/v1/assignments/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/assignment/routes/assignment.routes.ts",VERIFIED_ACTIVE
+EP-004,"assignment",PATCH,"/api/v1/assignments/:id/release",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/assignment/routes/assignment.routes.ts",VERIFIED_ACTIVE
+EP-005,"assignment",PUT,"/api/v1/assignments/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/assignment/routes/assignment.routes.ts",VERIFIED_ACTIVE
+EP-006,"attendance",POST,"/api/v1/attendance/tap",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/attendance/routes/attendance.routes.ts",VERIFIED_ACTIVE
+EP-007,"attendance",GET,"/api/v1/attendance",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/attendance/routes/attendance.routes.ts",VERIFIED_ACTIVE
+EP-008,"attendance",GET,"/api/v1/attendance/today",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/attendance/routes/attendance.routes.ts",VERIFIED_ACTIVE
+EP-009,"attendance",GET,"/api/v1/attendance/worker/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/attendance/routes/attendance.routes.ts",VERIFIED_ACTIVE
+EP-010,"auth",POST,"/api/v1/auth/register",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/auth/routes/auth.routes.ts",VERIFIED_ACTIVE
+EP-011,"auth",POST,"/api/v1/auth/login",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/auth/routes/auth.routes.ts",FAILED_AUDIT
+EP-012,"bundle",POST,"/api/v1/bundles",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/bundle/routes/bundle.routes.ts",VERIFIED_ACTIVE
+EP-013,"bundle",GET,"/api/v1/bundles",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/bundle/routes/bundle.routes.ts",VERIFIED_ACTIVE
+EP-014,"bundle",GET,"/api/v1/bundles/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/bundle/routes/bundle.routes.ts",VERIFIED_ACTIVE
+EP-015,"bundle",PUT,"/api/v1/bundles/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/bundle/routes/bundle.routes.ts",VERIFIED_ACTIVE
+EP-016,"bundle",PATCH,"/api/v1/bundles/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/bundle/routes/bundle.routes.ts",VERIFIED_ACTIVE
+EP-017,"dashboard",GET,"/api/v1/dashboard/overview",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-018,"dashboard",GET,"/api/v1/dashboard/workers",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-019,"dashboard",GET,"/api/v1/dashboard/machines",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-020,"dashboard",GET,"/api/v1/dashboard/production",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-021,"dashboard",GET,"/api/v1/dashboard/qc",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-022,"dashboard",GET,"/api/v1/dashboard/attendance",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-023,"dashboard",GET,"/api/v1/dashboard/live-floor",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-024,"dashboard",GET,"/api/v1/dashboard/extended-features",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/dashboard/routes/dashboard.routes.ts",VERIFIED_ACTIVE
+EP-025,"department",GET,"/api/v1/departments",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/department/routes/department.routes.ts",VERIFIED_ACTIVE
+EP-026,"department",POST,"/api/v1/departments",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/department/routes/department.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-027,"department",GET,"/api/v1/departments/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/department/routes/department.routes.ts",VERIFIED_ACTIVE
+EP-028,"department",PUT,"/api/v1/departments/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/department/routes/department.routes.ts",VERIFIED_ACTIVE
+EP-029,"department",DELETE,"/api/v1/departments/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/department/routes/department.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-030,"floor",GET,"/api/v1/floors",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/floor/routes/floor.routes.ts",VERIFIED_ACTIVE
+EP-031,"floor",POST,"/api/v1/floors",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/floor/routes/floor.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-032,"floor",GET,"/api/v1/floors/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/floor/routes/floor.routes.ts",VERIFIED_ACTIVE
+EP-033,"floor",PUT,"/api/v1/floors/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/floor/routes/floor.routes.ts",VERIFIED_ACTIVE
+EP-034,"floor",DELETE,"/api/v1/floors/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/floor/routes/floor.routes.ts",VERIFIED_ACTIVE
+EP-035,"iot",POST,"/api/v1/iot/scan",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-036,"iot",GET,"/api/v1/iot/demo-data/:machineId",NO,"PUBLIC","Query Params / ID","200","Backend/src/modules/iot/routes/iot.routes.ts",FAILED_AUDIT
+EP-037,"iot",POST,"/api/v1/iot/demo-scan/:machineId",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-038,"iot",GET,"/api/v1/iot/demo/context",NO,"PUBLIC","Query Params / ID","200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-039,"iot",POST,"/api/v1/iot/demo/worker/toggle",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-040,"iot",POST,"/api/v1/iot/demo/machine/toggle",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-041,"iot",POST,"/api/v1/iot/demo/bundle/advance",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-042,"iot",POST,"/api/v1/iot/demo/reset",NO,"PUBLIC","Zod Schema","201 / 200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-043,"iot",GET,"/api/v1/iot/demo/logs",NO,"PUBLIC","Query Params / ID","200","Backend/src/modules/iot/routes/iot.routes.ts",VERIFIED_ACTIVE
+EP-044,"machine",POST,"/api/v1/machines",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/machine/routes/machine.routes.ts",VERIFIED_ACTIVE
+EP-045,"machine",GET,"/api/v1/machines",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/machine/routes/machine.routes.ts",VERIFIED_ACTIVE
+EP-046,"machine",GET,"/api/v1/machines/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/machine/routes/machine.routes.ts",VERIFIED_ACTIVE
+EP-047,"machine",PUT,"/api/v1/machines/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/machine/routes/machine.routes.ts",VERIFIED_ACTIVE
+EP-048,"machine",PATCH,"/api/v1/machines/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/machine/routes/machine.routes.ts",VERIFIED_ACTIVE
+EP-049,"machine",POST,"/api/v1/machines/:id/assign-room",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/machine/routes/machine.routes.ts",VERIFIED_ACTIVE
+EP-050,"machine-type",GET,"/api/v1/machine-types",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/machine-type/routes/machine-type.routes.ts",VERIFIED_ACTIVE
+EP-051,"machine-type",POST,"/api/v1/machine-types",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/machine-type/routes/machine-type.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-052,"machine-type",GET,"/api/v1/machine-types/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/machine-type/routes/machine-type.routes.ts",VERIFIED_ACTIVE
+EP-053,"machine-type",PUT,"/api/v1/machine-types/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/machine-type/routes/machine-type.routes.ts",VERIFIED_ACTIVE
+EP-054,"machine-type",DELETE,"/api/v1/machine-types/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/machine-type/routes/machine-type.routes.ts",VERIFIED_ACTIVE
+EP-055,"operation",POST,"/api/v1/operations",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/operation/routes/operation.routes.ts",VERIFIED_ACTIVE
+EP-056,"operation",GET,"/api/v1/operations",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/operation/routes/operation.routes.ts",VERIFIED_ACTIVE
+EP-057,"operation",GET,"/api/v1/operations/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/operation/routes/operation.routes.ts",VERIFIED_ACTIVE
+EP-058,"operation",PUT,"/api/v1/operations/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/operation/routes/operation.routes.ts",VERIFIED_ACTIVE
+EP-059,"operation",PATCH,"/api/v1/operations/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/operation/routes/operation.routes.ts",VERIFIED_ACTIVE
+EP-060,"planning",GET,"/api/v1/planning/dashboard",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-061,"planning",GET,"/api/v1/planning/resources",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-062,"planning",GET,"/api/v1/planning/tasks",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-063,"planning",POST,"/api/v1/planning/tasks",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-064,"planning",GET,"/api/v1/planning/tasks/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-065,"planning",PATCH,"/api/v1/planning/tasks/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-066,"planning",POST,"/api/v1/planning/scheduler/auto/:id",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-067,"planning",POST,"/api/v1/planning/publish",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-068,"planning",GET,"/api/v1/planning/history",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-069,"planning",GET,"/api/v1/planning/operations/:id/bundles",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-070,"planning",GET,"/api/v1/planning/terminals",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/planning/routes/planning.routes.ts",VERIFIED_ACTIVE
+EP-071,"production-order",POST,"/api/v1/production-orders",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/production-order/routes/production-order.routes.ts",VERIFIED_ACTIVE
+EP-072,"production-order",GET,"/api/v1/production-orders",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/production-order/routes/production-order.routes.ts",VERIFIED_ACTIVE
+EP-073,"production-order",GET,"/api/v1/production-orders/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/production-order/routes/production-order.routes.ts",VERIFIED_ACTIVE
+EP-074,"production-order",PUT,"/api/v1/production-orders/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/production-order/routes/production-order.routes.ts",VERIFIED_ACTIVE
+EP-075,"production-order",PATCH,"/api/v1/production-orders/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/production-order/routes/production-order.routes.ts",VERIFIED_ACTIVE
+EP-076,"production-order",DELETE,"/api/v1/production-orders/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/production-order/routes/production-order.routes.ts",VERIFIED_ACTIVE
+EP-077,"qc-check",GET,"/api/v1/qc-checks",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/qc-check/routes/qc-check.routes.ts",VERIFIED_ACTIVE
+EP-078,"qc-check",GET,"/api/v1/qc-checks/bundle/:bundleId",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/qc-check/routes/qc-check.routes.ts",VERIFIED_ACTIVE
+EP-079,"qc-check",GET,"/api/v1/qc-checks/bundle/:bundleId/trail",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/qc-check/routes/qc-check.routes.ts",VERIFIED_ACTIVE
+EP-080,"qc-check",POST,"/api/v1/qc-checks/scan",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/qc-check/routes/qc-check.routes.ts",VERIFIED_ACTIVE
+EP-081,"qc-check",GET,"/api/v1/qc-checks/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/qc-check/routes/qc-check.routes.ts",VERIFIED_ACTIVE
+EP-082,"qc-check",POST,"/api/v1/qc-checks",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/qc-check/routes/qc-check.routes.ts",VERIFIED_ACTIVE
+EP-083,"reports",GET,"/api/v1/reports/attendance",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-084,"reports",GET,"/api/v1/reports/production",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-085,"reports",GET,"/api/v1/reports/workers",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-086,"reports",GET,"/api/v1/reports/machines",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-087,"reports",GET,"/api/v1/reports/qc",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-088,"reports",GET,"/api/v1/reports/bundles",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-089,"reports",GET,"/api/v1/reports/dashboard",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",VERIFIED_ACTIVE
+EP-090,"reports",GET,"/api/v1/reports/export",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/reports/routes/reports.routes.ts",FAILED_AUDIT
+EP-091,"room",GET,"/api/v1/rooms",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/room/routes/room.routes.ts",VERIFIED_ACTIVE
+EP-092,"room",POST,"/api/v1/rooms",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/room/routes/room.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-093,"room",GET,"/api/v1/rooms/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/room/routes/room.routes.ts",FAILED_AUDIT
+EP-094,"room",PUT,"/api/v1/rooms/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/room/routes/room.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-095,"room",DELETE,"/api/v1/rooms/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/room/routes/room.routes.ts",VERIFIED_STATUS_INCONSISTENCY
+EP-096,"shift",POST,"/api/v1/shifts",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/shift/routes/shift.routes.ts",VERIFIED_ACTIVE
+EP-097,"shift",GET,"/api/v1/shifts",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/shift/routes/shift.routes.ts",VERIFIED_ACTIVE
+EP-098,"shift",GET,"/api/v1/shifts/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/shift/routes/shift.routes.ts",VERIFIED_ACTIVE
+EP-099,"shift",PUT,"/api/v1/shifts/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/shift/routes/shift.routes.ts",VERIFIED_ACTIVE
+EP-100,"shift",PATCH,"/api/v1/shifts/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/shift/routes/shift.routes.ts",VERIFIED_ACTIVE
+EP-101,"stage-log",GET,"/api/v1/stage-logs",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/stage-log/routes/stage-log.routes.ts",VERIFIED_ACTIVE
+EP-102,"stage-log",GET,"/api/v1/stage-logs/bundle/:bundleId",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/stage-log/routes/stage-log.routes.ts",VERIFIED_ACTIVE
+EP-103,"stage-log",POST,"/api/v1/stage-logs/scan-in",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/stage-log/routes/stage-log.routes.ts",VERIFIED_ACTIVE
+EP-104,"stage-log",POST,"/api/v1/stage-logs/:id/scan-out",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/stage-log/routes/stage-log.routes.ts",VERIFIED_ACTIVE
+EP-105,"tag",GET,"/api/v1/tags",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/tag/routes/tag.routes.ts",VERIFIED_ACTIVE
+EP-106,"tag",GET,"/api/v1/tags/available",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/tag/routes/tag.routes.ts",VERIFIED_ACTIVE
+EP-107,"tag",GET,"/api/v1/tags/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/tag/routes/tag.routes.ts",VERIFIED_ACTIVE
+EP-108,"tag",POST,"/api/v1/tags",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/tag/routes/tag.routes.ts",VERIFIED_ACTIVE
+EP-109,"tag",POST,"/api/v1/tags/:id/assign",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/tag/routes/tag.routes.ts",VERIFIED_ACTIVE
+EP-110,"tag",POST,"/api/v1/tags/:id/release",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/tag/routes/tag.routes.ts",VERIFIED_ACTIVE
+EP-111,"terminal",POST,"/api/v1/terminals",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/terminal/routes/terminal.routes.ts",VERIFIED_ACTIVE
+EP-112,"terminal",GET,"/api/v1/terminals",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/terminal/routes/terminal.routes.ts",VERIFIED_ACTIVE
+EP-113,"terminal",GET,"/api/v1/terminals/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/terminal/routes/terminal.routes.ts",VERIFIED_ACTIVE
+EP-114,"terminal",PUT,"/api/v1/terminals/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/terminal/routes/terminal.routes.ts",VERIFIED_ACTIVE
+EP-115,"terminal",PATCH,"/api/v1/terminals/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/terminal/routes/terminal.routes.ts",VERIFIED_ACTIVE
+EP-116,"worker",POST,"/api/v1/workers",YES,"ADMIN / USER","Zod Schema","201 / 200","Backend/src/modules/worker/routes/worker.routes.ts",VERIFIED_ACTIVE
+EP-117,"worker",GET,"/api/v1/workers",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/worker/routes/worker.routes.ts",VERIFIED_ACTIVE
+EP-118,"worker",GET,"/api/v1/workers/:id",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/modules/worker/routes/worker.routes.ts",VERIFIED_ACTIVE
+EP-119,"worker",PUT,"/api/v1/workers/:id",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/worker/routes/worker.routes.ts",VERIFIED_ACTIVE
+EP-120,"worker",PATCH,"/api/v1/workers/:id/status",YES,"ADMIN / USER","Zod Schema","200","Backend/src/modules/worker/routes/worker.routes.ts",VERIFIED_ACTIVE
+EP-121,"skill",GET,"/api/v1/skills",YES,"ADMIN / USER","Query Params / ID","200","Backend/src/routes/index.ts",VERIFIED_ACTIVE
