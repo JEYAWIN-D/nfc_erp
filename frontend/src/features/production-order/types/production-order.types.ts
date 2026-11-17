@@ -3,22 +3,11 @@ import { z } from "zod";
 export type OrderStatus = "draft" | "planned" | "ready_for_production" | "running" | "in_progress" | "qc" | "paused" | "completed" | "delayed" | "closed";
 export type OrderPriority = "low" | "medium" | "high" | "urgent";
 
-export type AllocationStatus =
-  | "NOT_ALLOCATED"
-  | "PARTIALLY_ALLOCATED"
-  | "FULLY_ALLOCATED"
-  | "IN_PROGRESS"
-  | "PARTIALLY_COMPLETED"
-  | "COMPLETED"
-  | "ON_HOLD"
-  | "CANCELLED";
-
 export interface ProductionOrder {
   id: string;
   orderNumber: string;
   customerName: string;
   styleNumber: string;
-  styleName?: string;
   color: string;
   size: string;
   
@@ -26,15 +15,6 @@ export interface ProductionOrder {
   completedQuantity: number;
   defectiveQuantity: number;
   
-  totalAllocatedQuantity?: number;
-  pendingAllocationQuantity?: number;
-  balanceQuantity?: number;
-  allocatedStaffCount?: number;
-  allocatedMachinesCount?: number;
-  allocatedLocationsCount?: number;
-  allocationStatus?: AllocationStatus;
-  productionTasks?: any[];
-
   department: string;
   priority: OrderPriority;
   status: OrderStatus;
@@ -54,7 +34,6 @@ export interface ProductionOrder {
     workersCount: number;
     machinesCount: number;
     bundlesCount: number;
-    locationsCount?: number;
     workersList?: { id: number, name: string, code: string }[];
     machinesList?: { id: number, name: string, code: string }[];
   };

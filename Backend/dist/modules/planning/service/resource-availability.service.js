@@ -10,7 +10,12 @@ class ResourceAvailabilityService {
         return prisma_1.default.worker.findMany({
             where: {
                 status: "ACTIVE",
-                assignments: { none: { status: "ACTIVE" } },
+                assignments: {
+                    none: {
+                        status: "ACTIVE",
+                        ...(opts?.shiftId ? { shiftId: opts.shiftId } : {})
+                    }
+                },
                 ...(opts?.departmentId ? { departmentId: opts.departmentId } : {}),
                 ...(opts?.requiredSkillId
                     ? { skills: { some: { skillId: opts.requiredSkillId } } }
@@ -32,7 +37,10 @@ class ResourceAvailabilityService {
                     }
                 },
                 assignments: {
-                    where: { status: "ACTIVE" },
+                    where: {
+                        status: "ACTIVE",
+                        ...(opts?.shiftId ? { shiftId: opts.shiftId } : {})
+                    },
                     take: 1,
                     select: { id: true, operationId: true, shiftId: true }
                 }
@@ -60,9 +68,12 @@ class ResourceAvailabilityService {
                 department: { select: { id: true, name: true } },
                 room: { select: { id: true, name: true } },
                 assignments: {
-                    where: { status: "ACTIVE" },
+                    where: {
+                        status: "ACTIVE",
+                        ...(opts?.shiftId ? { shiftId: opts.shiftId } : {})
+                    },
                     take: 1,
-                    select: { id: true, workerId: true, operationId: true }
+                    select: { id: true, workerId: true, operationId: true, shiftId: true }
                 }
             },
             orderBy: [{ id: "asc" }],

@@ -18,14 +18,12 @@ export interface ProductionOrderAPIResponse {
   remarks: string | null;
   createdAt: string;
   updatedAt: string;
-  totalAllocatedQuantity?: number;
-  pendingAllocationQuantity?: number;
-  balanceQuantity?: number;
-  allocatedStaffCount?: number;
-  allocatedMachinesCount?: number;
-  allocatedLocationsCount?: number;
-  allocationStatus?: string;
-  productionTasks?: any[];
+  productionTasks?: { 
+    workerId: number | null, 
+    machineId: number | null,
+    worker?: { firstName: string, lastName: string, employeeCode: string },
+    machine?: { machineName: string, machineCode: string }
+  }[];
   _count?: {
     bundles: number;
   };
@@ -85,20 +83,11 @@ export const mapProductionOrderAPIToUI = (order: ProductionOrderAPIResponse): Pr
     orderNumber: order.orderNumber,
     customerName: order.buyerName,
     styleNumber: order.styleNumber,
-    styleName: order.styleName,
     color: order.color,
     size: order.size,
     targetQuantity: order.plannedQuantity,
-    completedQuantity: order.completedQuantity || 0,
+    completedQuantity: order.completedQuantity,
     defectiveQuantity: 0, // Not present in schema yet
-    totalAllocatedQuantity: order.totalAllocatedQuantity ?? 0,
-    pendingAllocationQuantity: order.pendingAllocationQuantity ?? Math.max(0, order.plannedQuantity - (order.totalAllocatedQuantity ?? 0)),
-    balanceQuantity: order.balanceQuantity ?? Math.max(0, order.plannedQuantity - (order.completedQuantity ?? 0)),
-    allocatedStaffCount: order.allocatedStaffCount ?? workersCount,
-    allocatedMachinesCount: order.allocatedMachinesCount ?? machinesCount,
-    allocatedLocationsCount: order.allocatedLocationsCount ?? 0,
-    allocationStatus: (order.allocationStatus || (workersCount > 0 ? 'PARTIALLY_ALLOCATED' : 'NOT_ALLOCATED')) as any,
-    productionTasks: order.productionTasks || [],
     department: order.styleName || "Sewing", // Mapping styleName as department fallback or mock
     priority: mapPriority(order.priority),
     status: order.status.toLowerCase() as OrderStatus,
@@ -107,10 +96,9 @@ export const mapProductionOrderAPIToUI = (order: ProductionOrderAPIResponse): Pr
     remarks: order.remarks || undefined,
     timeline: [],
     allocations: {
-      workersCount: order.allocatedStaffCount ?? workersCount,
-      machinesCount: order.allocatedMachinesCount ?? machinesCount,
+      workersCount,
+      machinesCount,
       bundlesCount: order._count?.bundles || 0,
-      locationsCount: order.allocatedLocationsCount ?? 0,
       workersList,
       machinesList
     }

@@ -22,7 +22,6 @@ export interface ProductionTask {
   priority: number;
   estimatedTime: number; // in minutes
   targetQuantity: number;
-  completedQuantity?: number;
   status: TaskStatus;
   supervisor?: string;
   remarks?: string;
@@ -35,7 +34,6 @@ export interface ProductionTask {
   machine?: any;
   worker?: any;
   shift?: any;
-  bundle?: any;
 }
 
 export interface PlanningDashboardMetrics {
@@ -63,52 +61,12 @@ export interface CreateTaskPayload {
 
 export interface UpdateTaskPayload {
   status?: TaskStatus;
-  targetQuantity?: number;
-  completedQuantity?: number;
   machineId?: number | null;
   workerId?: number | null;
   shiftId?: number | null;
   priority?: number;
   supervisor?: string | null;
   remarks?: string | null;
-}
-
-export interface SplitTaskPayload {
-  splitQuantity: number;
-  targetMachineId?: number;
-  targetWorkerId?: number;
-  targetShiftId?: number;
-  reason?: string;
-}
-
-export interface TransferTaskPayload {
-  targetMachineId?: number;
-  targetWorkerId?: number;
-  targetShiftId?: number;
-  reason: string;
-}
-
-export interface CompleteTaskPayload {
-  completedQuantity?: number;
-  remarks?: string;
-}
-
-export interface ReopenTaskPayload {
-  reason?: string;
-}
-
-export interface AllocationHistoryItem {
-  id: number;
-  entityType: string;
-  entityId: number;
-  action: string;
-  details?: any;
-  user?: {
-    id: number;
-    username: string;
-    email: string;
-  };
-  createdAt: string;
 }
 
 export interface PublishPlanPayload {
