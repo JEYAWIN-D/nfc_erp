@@ -19,9 +19,7 @@ export class QCRepository {
     return prisma.qCStaffAllocation.findMany({
       where,
       include: {
-        qcStaff: {
-          include: { department: true }
-        },
+        qcStaff: true,
         productionOrder: true,
         floor: true,
         room: true,
@@ -38,13 +36,13 @@ export class QCRepository {
     return prisma.qCStaffAllocation.findUnique({
       where: { id },
       include: {
-        qcStaff: { include: { department: true } },
+        qcStaff: true,
         productionOrder: true,
         floor: true,
         room: true,
         shift: true,
         history: {
-          include: { previousWorker: true, newWorker: true },
+          include: { previousStaff: true, newStaff: true },
           orderBy: { createdAt: 'desc' }
         }
       }
@@ -75,8 +73,8 @@ export class QCRepository {
     return prisma.qCStaffAllocationHistory.create({
       data,
       include: {
-        previousWorker: true,
-        newWorker: true
+        previousStaff: true,
+        newStaff: true
       }
     });
   }
@@ -85,8 +83,8 @@ export class QCRepository {
     return prisma.qCStaffAllocationHistory.findMany({
       where: { productionOrderId },
       include: {
-        previousWorker: true,
-        newWorker: true,
+        previousStaff: true,
+        newStaff: true,
         allocation: true
       },
       orderBy: { createdAt: 'desc' }

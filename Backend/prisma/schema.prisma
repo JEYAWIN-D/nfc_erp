@@ -181,6 +181,7 @@ model ProductionOrder {
   updatedAt         DateTime         @updatedAt
   bundles              Bundle[]
   productionTasks      ProductionTask[]
+  shiftHandovers       ShiftHandover[]
   qcStaffAllocations   QCStaffAllocation[]
   qcAllocationHistory  QCStaffAllocationHistory[]
   qcInspectionSessions QCInspectionSession[]
@@ -198,7 +199,14 @@ model Shift {
   endTime                     String
   breakStart                  String?
   breakEnd                    String?
+  gracePeriodMinutes          Int?                         @default(15)
   workingHours                Float
+  factoryName                 String?                      @default("Main Factory")
+  unitName                    String?                      @default("Unit 1")
+  hallName                    String?
+  floorId                     Int?
+  floor                       Floor?                       @relation(fields: [floorId], references: [id])
+  workingDays                 Json?                        // string[] e.g. ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
   status                      RecordStatus                 @default(ACTIVE)
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
@@ -206,7 +214,9 @@ model Shift {
   attendances                 Attendance[]
   machineOperationAssignments MachineOperationAssignment[]
   productionTasks             ProductionTask[]
+  qcStaff                     QCStaff[]
   qcStaffAllocations          QCStaffAllocation[]
+  shiftHandovers              ShiftHandover[]
 
   @@map("shifts")
 }
@@ -295,12 +305,7 @@ model Worker {
   productionTasks   ProductionTask[]
   qcChecksPerformed    QCCheckLog[]               @relation("QCCheckPerson")
   qcChecksAudited      QCCheckLog[]               @relation("QCCheckedWorker")
-  qcStaffAllocations   QCStaffAllocation[]        @relation("QCStaffWorker")
-  qcPrevHistory        QCStaffAllocationHistory[] @relation("QCPrevWorker")
-  qcNewHistory         QCStaffAllocationHistory[] @relation("QCNewWorker")
-  qcInspectionSessions QCInspectionSession[]      @relation("QCSessionInspector")
   qcAuditedSessions    QCInspectionSession[]      @relation("QCSessionProductionWorker")
-  qcDefectsDetected    QCDefectRecord[]           @relation("QCDefectInspector")
   qcDefectsAssigned    QCDefectRecord[]           @relation("QCDefectProductionWorker")
   qcDefectsResponsible QCDefectRecord[]           @relation("QCDefectResponsible")
   skills            WorkerSkill[]
@@ -443,6 +448,8 @@ model Floor {
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
   rooms                Room[]
+  shifts               Shift[]
+  qcStaff              QCStaff[]
   qcStaffAllocations   QCStaffAllocation[]
   qcInspectionSessions QCInspectionSession[]
 
@@ -554,12 +561,43 @@ model ActivityLog {
   @@map("activity_logs")
 }
 
+model QCStaff {
+  id                   Int                        @id @default(autoincrement())
+  staffId              String                     @unique // e.g. "QC-001"
+  name                 String
+  phone                String?
+  email                String?
+  designation          String                     @default("QC Inspector")
+  factoryName          String                     @default("Main Factory")
+  unitName             String                     @default("Unit 1")
+  hallName             String?
+  floorId              Int?
+  floor                Floor?                     @relation(fields: [floorId], references: [id])
+  assignedShiftId      Int?
+  assignedShift        Shift?                     @relation(fields: [assignedShiftId], references: [id])
+  nfcCardId            String?                    @unique
+  employmentStatus     String                     @default("PERMANENT") // PERMANENT, CONTRACT, PROBATION
+  joiningDate          DateTime                   @default(now())
+  status               RecordStatus               @default(ACTIVE)
+  remarks              String?
+  createdAt            DateTime                   @default(now())
+  updatedAt            DateTime                   @updatedAt
+
+  allocations          QCStaffAllocation[]
+  allocationHistoryPrev QCStaffAllocationHistory[] @relation("QCPrevStaff")
+  allocationHistoryNew  QCStaffAllocationHistory[] @relation("QCNewStaff")
+  inspectionSessions   QCInspectionSession[]      @relation("QCSessionStaff")
+  defectsDetected      QCDefectRecord[]           @relation("QCDefectStaff")
+
+  @@map("qc_staff")
+}
+
 model QCStaffAllocation {
   id               Int                         @id @default(autoincrement())
   productionOrderId Int
   productionOrder  ProductionOrder             @relation(fields: [productionOrderId], references: [id])
   qcStaffId        Int
-  qcStaff          Worker                      @relation("QCStaffWorker", fields: [qcStaffId], references: [id])
+  qcStaff          QCStaff                     @relation(fields: [qcStaffId], references: [id])
   shiftId          Int?
   shift            Shift?                      @relation(fields: [shiftId], references: [id])
   startDate        DateTime                    @default(now())
@@ -588,10 +626,10 @@ model QCStaffAllocationHistory {
   allocation        QCStaffAllocation?  @relation(fields: [allocationId], references: [id], onDelete: SetNull)
   productionOrderId Int
   productionOrder   ProductionOrder     @relation(fields: [productionOrderId], references: [id])
-  previousWorkerId  Int?
-  previousWorker    Worker?             @relation("QCPrevWorker", fields: [previousWorkerId], references: [id])
-  newWorkerId       Int?
-  newWorker         Worker?             @relation("QCNewWorker", fields: [newWorkerId], references: [id])
+  previousStaffId   Int?
+  previousStaff     QCStaff?            @relation("QCPrevStaff", fields: [previousStaffId], references: [id])
+  newStaffId        Int?
+  newStaff          QCStaff?            @relation("QCNewStaff", fields: [newStaffId], references: [id])
   previousLocation  Json?
   newLocation       Json?
   changeType        String              // CREATED, EDITED, SWAPPED, TRANSFERRED, REPLACED, SHIFT_CHANGED, DEACTIVATED, ACTIVATED
@@ -606,7 +644,7 @@ model QCInspectionSession {
   id                 String              @id @default(uuid())
   sessionNumber      String              @unique
   qcStaffId          Int
-  qcStaff            Worker              @relation("QCSessionInspector", fields: [qcStaffId], references: [id])
+  qcStaff            QCStaff             @relation("QCSessionStaff", fields: [qcStaffId], references: [id])
   nfcCardId          String
   readerId           String?
   allocationId       Int?
@@ -678,7 +716,7 @@ model QCDefectRecord {
   productionWorkerId  Int?
   productionWorker    Worker?              @relation("QCDefectProductionWorker", fields: [productionWorkerId], references: [id])
   qcInspectorId       Int
-  qcInspector         Worker               @relation("QCDefectInspector", fields: [qcInspectorId], references: [id])
+  qcInspector         QCStaff              @relation("QCDefectStaff", fields: [qcInspectorId], references: [id])
   operationId         Int?
   operation           Operation?           @relation(fields: [operationId], references: [id])
   categoryId          Int?
@@ -700,6 +738,34 @@ model QCDefectRecord {
   updatedAt           DateTime             @updatedAt
 
   @@map("qc_defect_records")
+}
+
+model ShiftHandover {
+  id                 Int              @id @default(autoincrement())
+  handoverCode       String           @unique
+  shiftId            Int
+  shift              Shift            @relation(fields: [shiftId], references: [id])
+  fromShiftId        Int?
+  toShiftId          Int?
+  productionOrderId  Int?
+  productionOrder    ProductionOrder? @relation(fields: [productionOrderId], references: [id])
+  handoverDate       DateTime         @default(now())
+  completedUnits     Int              @default(0)
+  completedBundles   Int              @default(0)
+  pendingBundles     Int              @default(0)
+  qcVerifiedBundles  Int              @default(0)
+  defectiveBundles   Int              @default(0)
+  activeMachines     Int              @default(0)
+  totalStaffPresent  Int              @default(0)
+  outgoingSupervisor String
+  incomingSupervisor String?
+  handoverNotes      String?
+  machineStatusNotes String?
+  status             String           @default("COMPLETED") // PENDING, ACKNOWLEDGED, COMPLETED
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@map("shift_handovers")
 }
 
 model QCInspectionRule {

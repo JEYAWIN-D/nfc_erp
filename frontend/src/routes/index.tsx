@@ -47,6 +47,7 @@ import BundleTransactionPage from "@/features/bundle-transaction/BundleTransacti
 
 // QC
 import QCPage from "@/features/qc/QCPage";
+import QCStaffPage from "@/features/qc-staff/QCStaffPage";
 
 // Tag & QC Workflow
 import TagWorkflowPage from "@/features/tag-workflow/TagWorkflowPage";
@@ -107,6 +108,7 @@ export function AppRouter() {
           <Route path="/bundles" element={<BundlePage />} />
           <Route path="/bundle-transactions" element={<BundleTransactionPage />} />
           <Route path="/qc" element={<QCPage />} />
+          <Route path="/qc-staff" element={<QCStaffPage />} />
           <Route path="/tag-workflow" element={<TagWorkflowPage />} />
           <Route path="/reports" element={<ReportsPage />} />
           <Route path="/settings" element={<SettingsPage />} />

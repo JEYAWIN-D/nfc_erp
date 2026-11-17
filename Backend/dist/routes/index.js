@@ -24,6 +24,7 @@ const tag_routes_1 = __importDefault(require("../modules/tag/routes/tag.routes")
 const stage_log_routes_1 = __importDefault(require("../modules/stage-log/routes/stage-log.routes"));
 const qc_check_routes_1 = __importDefault(require("../modules/qc-check/routes/qc-check.routes"));
 const qc_routes_1 = __importDefault(require("../modules/qc/routes/qc.routes"));
+const qc_staff_routes_1 = __importDefault(require("../modules/qc-staff/routes/qc-staff.routes"));
 const iot_routes_1 = __importDefault(require("../modules/iot/routes/iot.routes"));
 const auth_routes_1 = __importDefault(require("../modules/auth/routes/auth.routes"));
 const qc_controller_1 = require("../modules/qc/controller/qc.controller");
@@ -57,6 +58,7 @@ router.use("/tags", tag_routes_1.default);
 router.use("/stage-logs", stage_log_routes_1.default);
 router.use("/qc-checks", qc_check_routes_1.default);
 router.use("/qc", qc_routes_1.default);
+router.use("/qc-staff", qc_staff_routes_1.default);
 // Lightweight skills list — no dedicated module needed yet
 const skillsRouter = (0, express_1.Router)();
 skillsRouter.get("/", async (_req, res) => {

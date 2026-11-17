@@ -3,7 +3,7 @@ import { X, ShieldCheck, MapPin, Users, Clock, Calendar, CheckSquare, Layers } f
 import { toast } from 'sonner';
 import { useFactoryData } from '../../factory/hooks/useFactoryData';
 import { useShifts } from '../../shift/hooks/useShifts';
-import { useWorkers } from '../../worker/hooks/useWorkers';
+import { useQCStaffList } from '../../qc-staff/hooks/useQCStaff';
 import type { QCStaffAllocation } from '../../qc/types/qc.types';
 
 interface QCStaffAllocationModalProps {
@@ -36,7 +36,7 @@ export function QCStaffAllocationModal({
   onSave,
   isLoading,
 }: QCStaffAllocationModalProps) {
-  const { data: workers = [] } = useWorkers();
+  const { data: qcStaffList = [] } = useQCStaffList({ status: 'ACTIVE' });
   const { data: shifts = [] } = useShifts();
   const { config, allMachines = [] } = useFactoryData();
   const floors = config?.buildings?.[0]?.floors || [];
@@ -182,10 +182,10 @@ export function QCStaffAllocationModal({
               disabled={!!initialAllocation}
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-medium focus:outline-none focus:border-purple-500"
             >
-              <option value="">-- Choose QC Inspector --</option>
-              {workers.map((w: any) => (
-                <option key={w.id} value={w.id}>
-                  {w.firstName} {w.lastName} ({w.employeeCode}) — RFID: {w.nfcCardId || 'No Card'} [{w.department?.name || 'Worker'}]
+              <option value="">-- Choose QC Inspector (50+ Available) --</option>
+              {qcStaffList.map((s: any) => (
+                <option key={s.id} value={s.id}>
+                  {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'} • [{s.unitName}]
                 </option>
               ))}
             </select>

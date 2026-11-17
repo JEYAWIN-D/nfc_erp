@@ -12,6 +12,12 @@ exports.createShiftSchema = zod_1.z.object({
     endTime: zod_1.z.string().regex(timeRegex, "End time must be in HH:mm format"),
     breakStart: zod_1.z.string().regex(timeRegex, "Break start must be in HH:mm format").optional(),
     breakEnd: zod_1.z.string().regex(timeRegex, "Break end must be in HH:mm format").optional(),
+    gracePeriodMinutes: zod_1.z.number().int().min(0).optional(),
+    factoryName: zod_1.z.string().optional(),
+    unitName: zod_1.z.string().optional(),
+    hallName: zod_1.z.string().optional().nullable(),
+    floorId: zod_1.z.number().int().optional().nullable(),
+    workingDays: zod_1.z.array(zod_1.z.string()).optional().nullable(),
     status: zod_1.z.nativeEnum(client_1.RecordStatus).optional(),
 }).refine(data => {
     if ((data.breakStart && !data.breakEnd) || (!data.breakStart && data.breakEnd)) {
@@ -28,6 +34,12 @@ exports.updateShiftSchema = zod_1.z.object({
     endTime: zod_1.z.string().regex(timeRegex).optional(),
     breakStart: zod_1.z.string().regex(timeRegex).optional().nullable(),
     breakEnd: zod_1.z.string().regex(timeRegex).optional().nullable(),
+    gracePeriodMinutes: zod_1.z.number().int().min(0).optional(),
+    factoryName: zod_1.z.string().optional(),
+    unitName: zod_1.z.string().optional(),
+    hallName: zod_1.z.string().optional().nullable(),
+    floorId: zod_1.z.number().int().optional().nullable(),
+    workingDays: zod_1.z.array(zod_1.z.string()).optional().nullable(),
 }).refine(data => {
     if (data.breakStart === null || data.breakEnd === null)
         return true; // allows unsetting

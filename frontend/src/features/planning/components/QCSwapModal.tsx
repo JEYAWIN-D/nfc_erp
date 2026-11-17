@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, ArrowRightLeft, Users, AlertCircle, FileText } from 'lucide-react';
 import { toast } from 'sonner';
-import { useWorkers } from '../../worker/hooks/useWorkers';
+import { useQCStaffList } from '../../qc-staff/hooks/useQCStaff';
 import type { QCStaffAllocation } from '../../qc/types/qc.types';
 
 interface QCSwapModalProps {
@@ -19,16 +19,16 @@ export function QCSwapModal({
   onSwap,
   isLoading,
 }: QCSwapModalProps) {
-  const { data: workers = [] } = useWorkers();
+  const { data: qcStaffList = [] } = useQCStaffList({ status: 'ACTIVE' });
   const [newWorkerId, setNewWorkerId] = useState<number | undefined>(undefined);
   const [reason, setReason] = useState<string>('');
   const [approvedBy, setApprovedBy] = useState<string>('QC Supervisor');
 
   if (!isOpen || !allocation) return null;
 
-  const currentInspectorName = allocation.qcStaff
-    ? `${allocation.qcStaff.firstName} ${allocation.qcStaff.lastName}`
-    : 'Current Inspector';
+  const currentInspectorName = (allocation.qcStaff as any)?.name ||
+    `${(allocation.qcStaff as any)?.firstName || ''} ${(allocation.qcStaff as any)?.lastName || ''}`.trim() ||
+    'Current Inspector';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -104,12 +104,12 @@ export function QCSwapModal({
               onChange={(e) => setNewWorkerId(Number(e.target.value))}
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white font-medium focus:outline-none focus:border-amber-500"
             >
-              <option value="">-- Choose New Inspector --</option>
-              {workers
-                .filter((w: any) => w.id !== allocation.qcStaffId)
-                .map((w: any) => (
-                  <option key={w.id} value={w.id}>
-                    {w.firstName} {w.lastName} ({w.employeeCode}) — RFID: {w.nfcCardId || 'No Card'}
+              <option value="">-- Choose New QC Inspector (50 Available) --</option>
+              {qcStaffList
+                .filter((s: any) => s.id !== allocation.qcStaffId)
+                .map((s: any) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'}
                   </option>
                 ))}
             </select>

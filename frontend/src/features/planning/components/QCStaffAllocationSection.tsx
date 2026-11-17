@@ -130,8 +130,9 @@ export function QCStaffAllocationSection({
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {activeAllocations.map((alloc) => {
-            const staff = alloc.qcStaff;
-            const staffName = staff ? `${staff.firstName} ${staff.lastName}` : 'Inspector';
+            const staff = alloc.qcStaff as any;
+            const staffName = staff?.name || `${staff?.firstName || ''} ${staff?.lastName || ''}`.trim() || 'Inspector';
+            const staffCode = staff?.staffId || staff?.employeeCode || 'QC';
             const positions = Array.isArray(alloc.positions) ? alloc.positions : [];
             const responsibilities = Array.isArray(alloc.responsibilities) ? alloc.responsibilities : [];
 
@@ -144,7 +145,7 @@ export function QCStaffAllocationSection({
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 flex items-center justify-center font-bold text-sm shrink-0">
-                      {staff?.firstName?.[0] || 'Q'}
+                      {staff?.name?.[0] || staff?.firstName?.[0] || 'Q'}
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
@@ -152,7 +153,7 @@ export function QCStaffAllocationSection({
                           {staffName}
                         </h4>
                         <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/5 border border-white/10 text-white/70">
-                          {staff?.employeeCode}
+                          {staffCode}
                         </span>
                       </div>
                       <div className="flex items-center gap-2 text-[11px] text-white/50 mt-0.5">

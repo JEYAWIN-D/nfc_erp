@@ -21,6 +21,7 @@ import tagRoutes from "../modules/tag/routes/tag.routes";
 import stageLogRoutes from "../modules/stage-log/routes/stage-log.routes";
 import qcCheckRoutes from "../modules/qc-check/routes/qc-check.routes";
 import qcRoutes from "../modules/qc/routes/qc.routes";
+import qcStaffRoutes from "../modules/qc-staff/routes/qc-staff.routes";
 import iotRoutes from "../modules/iot/routes/iot.routes";
 import authRoutes from "../modules/auth/routes/auth.routes";
 import { QCController } from "../modules/qc/controller/qc.controller";
@@ -59,6 +60,7 @@ router.use("/tags", tagRoutes);
 router.use("/stage-logs", stageLogRoutes);
 router.use("/qc-checks", qcCheckRoutes);
 router.use("/qc", qcRoutes);
+router.use("/qc-staff", qcStaffRoutes);
 
 // Lightweight skills list — no dedicated module needed yet
 const skillsRouter = Router();
