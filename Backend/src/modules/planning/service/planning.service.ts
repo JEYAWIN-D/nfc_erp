@@ -7,19 +7,23 @@ import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
 
 export class PlanningService {
   private async generateUniqueTaskIds(tx: any, count: number): Promise<string[]> {
-    const maxTask = await tx.productionTask.findFirst({ orderBy: { id: 'desc' } });
+    const prefix = `TSK-${new Date().getFullYear()}${(new Date().getMonth()+1).toString().padStart(2, '0')}-`;
+    const existing = await tx.productionTask.findMany({
+      where: { taskId: { startsWith: prefix } },
+      select: { taskId: true }
+    });
+    const existingSet = new Set(existing.map((t: any) => t.taskId));
+    const maxTask = await tx.productionTask.findFirst({ orderBy: { id: 'desc' }, select: { id: true } });
     let nextId = (maxTask?.id || 0) + 1;
-    const taskIds = [];
+    const taskIds: string[] = [];
     for (let i = 0; i < count; i++) {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const taskIdStr = `TSK-${new Date().getFullYear()}${(new Date().getMonth()+1).toString().padStart(2, '0')}-${nextId.toString().padStart(4, '0')}`;
-        const exists = await tx.productionTask.findUnique({ where: { taskId: taskIdStr } });
-        if (!exists) {
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const taskIdStr = `${prefix}${nextId.toString().padStart(4, '0')}`;
+        nextId++;
+        if (!existingSet.has(taskIdStr)) {
+          existingSet.add(taskIdStr);
           taskIds.push(taskIdStr);
-          nextId++;
           break;
-        } else {
-          nextId++;
         }
       }
     }
@@ -28,22 +32,25 @@ export class PlanningService {
   }
 
   private async generateUniqueBundleNumbers(tx: any, orderNumber: string, count: number): Promise<string[]> {
-    let currentCount = await tx.bundle.count({ where: { productionOrder: { orderNumber } } });
-    const bundleNumbers = [];
+    const existing = await tx.bundle.findMany({
+      where: { productionOrder: { orderNumber } },
+      select: { bundleNumber: true }
+    });
+    const existingSet = new Set(existing.map((b: any) => b.bundleNumber));
+    let currentCount = existing.length;
+    const bundleNumbers: string[] = [];
     for (let i = 0; i < count; i++) {
-      let found = false;
-      for (let attempt = 0; attempt < 10; attempt++) {
+      for (let attempt = 0; attempt < 50; attempt++) {
         currentCount++;
         const bundleNumber = `${orderNumber}-B${currentCount.toString().padStart(3, '0')}`;
-        const exists = await tx.bundle.findUnique({ where: { bundleNumber } });
-        if (!exists) {
+        if (!existingSet.has(bundleNumber)) {
+          existingSet.add(bundleNumber);
           bundleNumbers.push(bundleNumber);
-          found = true;
           break;
         }
       }
-      if (!found) throw new Error("Could not generate a unique bundle number, please retry");
     }
+    if (bundleNumbers.length !== count) throw new Error("Could not generate a unique bundle number, please retry");
     return bundleNumbers;
   }
   async getDashboardMetrics() {
@@ -429,13 +436,15 @@ export class PlanningService {
         const generatedTaskIds = await this.generateUniqueTaskIds(tx, totalTasksNeeded);
         let idIndex = 0;
         
+        const ops = await tx.operation.findMany({ where: { id: { in: data.operations } } });
+        const opMap = new Map(ops.map((o: any) => [o.id, o]));
         const taskData = [];
         
         for (const opId of data.operations) {
           const opOrderObj = data.operationOrder?.find(o => o.operationId === opId);
           const seqOrder = opOrderObj ? opOrderObj.stepOrder : 0;
           const assignmentsForOp = data.assignments.filter(a => a.operationId === opId);
-          const op = await tx.operation.findUnique({ where: { id: opId } });
+          const op = opMap.get(opId);
           const actualDeptId = op?.departmentId || deptId;
           const estimatedTime = op ? Math.ceil(order.plannedQuantity * op.standardMinuteValue) : 60;
 
@@ -520,7 +529,7 @@ export class PlanningService {
         assignmentsCreated: createdAssignments.length,
         createdAssignments: createdAssignments
       };
-    }, { timeout: 30000, isolationLevel: 'Serializable' })
+    }, { timeout: 90000, maxWait: 15000 })
     .catch((error: any) => {
       if (error.code === 'P2034') {
         throw new Error("Transaction conflict occurred. Please retry.");
