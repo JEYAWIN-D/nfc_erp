@@ -27,7 +27,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PlanningOrderCard } from "./components/PlanningOrderCard";
-import { OrderAllocationDetailModal } from "./components/OrderAllocationDetailModal";
+import { OrderAllocationFullPage } from "./components/OrderAllocationFullPage";
 import { AllocationPrintModal } from "./components/AllocationPrintModal";
 import type { ProductionOrder } from "../production-order/types/production-order.types";
 import { cn } from "@/lib/utils";
@@ -43,9 +43,8 @@ export default function PlanningCenterPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [priorityFilter, setPriorityFilter] = useState("ALL");
 
-  // Selected Order for Detail Modal
+  // Selected Order for Full-Page Allocation View
   const [selectedOrder, setSelectedOrder] = useState<ProductionOrder | null>(null);
-  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   // Selected Order for Direct Print
   const [printOrder, setPrintOrder] = useState<ProductionOrder | null>(null);
@@ -58,7 +57,6 @@ export default function PlanningCenterPage() {
       const match = orders.find(o => o.id === urlOrderId || o.orderNumber === urlOrderId);
       if (match) {
         setSelectedOrder(match);
-        setIsDetailModalOpen(true);
       }
     }
   }, [searchParams, orders]);
@@ -167,7 +165,7 @@ export default function PlanningCenterPage() {
 
   const handleManageAllocations = (order: ProductionOrder) => {
     setSelectedOrder(order);
-    setIsDetailModalOpen(true);
+    setSearchParams({ orderId: order.orderNumber });
   };
 
   const handleDirectPrint = (order: ProductionOrder) => {
@@ -188,6 +186,19 @@ export default function PlanningCenterPage() {
   const totalMachines = resources?.machines?.length || 0;
   const busyMachines = resources?.machines?.filter((m: any) => m.assignments && m.assignments.length > 0).length || 0;
   const availMachines = Math.max(0, totalMachines - busyMachines);
+
+  if (selectedOrder) {
+    return (
+      <OrderAllocationFullPage
+        order={selectedOrder}
+        onBack={() => {
+          setSelectedOrder(null);
+          setSearchParams({});
+        }}
+        onOrderUpdated={handleOrderUpdated}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col h-full bg-zinc-950 text-white overflow-y-auto p-4 sm:p-6 lg:p-8 space-y-6">
@@ -377,16 +388,6 @@ export default function PlanningCenterPage() {
             />
           ))}
         </div>
-      )}
-
-      {/* Order Allocation Detail Modal */}
-      {selectedOrder && (
-        <OrderAllocationDetailModal
-          isOpen={isDetailModalOpen}
-          onClose={() => { setIsDetailModalOpen(false); setSelectedOrder(null); }}
-          order={selectedOrder}
-          onOrderUpdated={handleOrderUpdated}
-        />
       )}
 
       {/* Direct Allocation Print Modal */}
