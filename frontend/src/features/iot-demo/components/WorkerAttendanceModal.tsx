@@ -51,6 +51,15 @@ export function WorkerAttendanceModal({
 }: WorkerAttendanceModalProps) {
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
 
+  React.useEffect(() => {
+    if (isOpen && availableBundles.length > 0 && !selectedBundleId) {
+      const firstReady = availableBundles.find((b: any) => b.status === 'CREATED') || availableBundles[0];
+      if (firstReady) {
+        setSelectedBundleId(firstReady.id);
+      }
+    }
+  }, [isOpen, availableBundles, selectedBundleId]);
+
   if (!isOpen || !worker) return null;
 
   const name = `${worker.firstName || ''} ${worker.lastName || ''}`.trim() || worker.employeeCode;
@@ -238,16 +247,24 @@ export function WorkerAttendanceModal({
                 >
                   <option value="">-- Choose Bundle to Allocate --</option>
                   {availableBundles.map((b: any) => {
-                    const otherWorkerName = b.currentWorker
+                    const isOtherWorkerInUse =
+                      b.status === 'IN_PROGRESS' &&
+                      b.currentWorker &&
+                      b.currentWorkerId !== worker.id;
+
+                    const otherWorkerName = isOtherWorkerInUse
                       ? `${b.currentWorker.firstName || ''} ${b.currentWorker.lastName || ''}`.trim() || b.currentWorker.employeeCode
                       : null;
-                    const inUseLabel = otherWorkerName
-                      ? ` (In Use by ${otherWorkerName})`
-                      : ` (${b.status === 'CREATED' ? 'Ready' : b.status})`;
+
+                    const statusLabel = otherWorkerName
+                      ? `(In Use by ${otherWorkerName})`
+                      : b.status === 'CREATED'
+                      ? '(Ready for Production)'
+                      : `(${b.status})`;
 
                     return (
                       <option key={b.id} value={b.id}>
-                        {b.bundleNumber} — {b.quantity} Pcs Batch{inUseLabel}
+                        {b.bundleNumber} — {b.quantity} Pcs Batch {statusLabel}
                       </option>
                     );
                   })}
@@ -286,7 +303,7 @@ export function WorkerAttendanceModal({
                 onClick={() => {
                   if (!isCheckedIn) {
                     // 1. Check IN worker first
-                    onToggleAttendance(worker.id);
+                    onToggleAttendance(worker.id, selectedBundleId);
                   } else if (selectedBundleId && onClaimBundle) {
                     // 2. Allocate bundle to present worker
                     onClaimBundle(selectedBundleId, worker.id);

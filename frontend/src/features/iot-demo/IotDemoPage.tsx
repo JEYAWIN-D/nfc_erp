@@ -559,7 +559,15 @@ export default function IotDemoPage() {
         operationName={activeTasks.find((t: any) => t.workerId === activeModalWorker?.id)?.operation?.operationName}
         machineCode={activeTasks.find((t: any) => t.workerId === activeModalWorker?.id)?.machine?.machineCode}
         activeBundles={bundles.filter((b: any) => b.currentWorkerId === activeModalWorker?.id && b.status === 'IN_PROGRESS')}
-        availableBundles={bundles.filter((b: any) => b.status !== 'COMPLETED' && b.status !== 'QC_COMPLETED' && b.currentWorkerId !== activeModalWorker?.id)}
+        availableBundles={bundles.filter((b: any) => {
+          if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || b.status === 'CLOSED') {
+            return false;
+          }
+          if (b.currentWorkerId === activeModalWorker?.id && b.status === 'IN_PROGRESS') {
+            return false;
+          }
+          return true;
+        })}
         avgMinutesPerBundle={activeModalWorker ? (workerTimingStats[activeModalWorker.id]?.avgMinutesPerBundle || 14.5) : 14.5}
         onToggleAttendance={(workerId, selectedBundleId) => {
           handleToggleWorker(workerId);
