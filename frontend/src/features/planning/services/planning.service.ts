@@ -12,8 +12,8 @@ export const planningService = {
     return res.data;
   },
 
-  getAllTasks: async (): Promise<ProductionTask[]> => {
-    const res = await apiClient.get("/planning/tasks");
+  getAllTasks: async (filters?: { shiftId?: number; productionOrderId?: number }): Promise<ProductionTask[]> => {
+    const res = await apiClient.get("/planning/tasks", { params: filters });
     return res.data;
   },
 
@@ -32,8 +32,8 @@ export const planningService = {
     return res.data;
   },
 
-  getResourceAvailability: async () => {
-    const res = await apiClient.get("/planning/resources");
+  getResourceAvailability: async (shiftId?: number) => {
+    const res = await apiClient.get("/planning/resources", { params: shiftId ? { shiftId } : undefined });
     return res.data;
   },
 

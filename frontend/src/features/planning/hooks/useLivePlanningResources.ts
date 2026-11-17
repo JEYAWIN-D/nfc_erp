@@ -12,12 +12,14 @@ const LIVE_EVENTS = [
   'assignment.created', 'assignment.released', 'assignment.updated',
 ];
 
-export function useLivePlanningResources() {
+export function useLivePlanningResources(shiftId?: number) {
   const queryClient = useQueryClient();
 
+  const queryKey = shiftId ? ['planning', 'resources', shiftId] : PLANNING_RESOURCES_KEY;
+
   const query = useQuery({
-    queryKey: PLANNING_RESOURCES_KEY,
-    queryFn: () => planningService.getResourceAvailability(),
+    queryKey,
+    queryFn: () => planningService.getResourceAvailability(shiftId),
     staleTime: 0, // planning data must never be trusted beyond the last live event
   });
 

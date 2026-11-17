@@ -38,6 +38,18 @@ export class ShiftService {
       throw new Error("Shift Name already exists");
     }
 
+    const prisma = require("../../../config/prisma").default;
+    const duplicateTiming = await prisma.shift.findFirst({
+      where: {
+        startTime: data.startTime,
+        endTime: data.endTime,
+        status: RecordStatus.ACTIVE
+      }
+    });
+    if (duplicateTiming) {
+      throw new Error(`An active shift (${duplicateTiming.shiftName}) already exists with identical working hours (${data.startTime} - ${data.endTime})`);
+    }
+
     const workingHours = this.calculateWorkingHours(data.startTime, data.endTime, data.breakStart, data.breakEnd);
 
     return await this.repository.create({ ...data, workingHours });

@@ -28,7 +28,7 @@ class AssignmentRepository {
             ...(shiftId && { shiftId }),
             ...(status && { status }),
         };
-        const [total, data] = await Promise.all([
+        const [total, rawData] = await Promise.all([
             prisma_1.default.assignment.count({ where }),
             prisma_1.default.assignment.findMany({
                 where,
@@ -45,6 +45,37 @@ class AssignmentRepository {
                 },
             })
         ]);
+        // Attach active production task (and order/bundle/department/operation) for live synchronization
+        const workerIds = rawData.map(a => a.workerId).filter(Boolean);
+        const machineIds = rawData.map(a => a.machineId).filter(Boolean);
+        const tasks = (workerIds.length > 0 || machineIds.length > 0)
+            ? await prisma_1.default.productionTask.findMany({
+                where: {
+                    OR: [
+                        ...(workerIds.length > 0 ? [{ workerId: { in: workerIds } }] : []),
+                        ...(machineIds.length > 0 ? [{ machineId: { in: machineIds } }] : []),
+                    ],
+                    status: { in: ['ASSIGNED', 'RUNNING', 'COMPLETED', 'PLANNED'] }
+                },
+                include: {
+                    productionOrder: true,
+                    bundle: true,
+                    department: true,
+                    operation: true,
+                },
+                orderBy: { id: 'desc' }
+            })
+            : [];
+        const data = rawData.map(a => {
+            const task = tasks.find(t => t.workerId === a.workerId && t.machineId === a.machineId && t.operationId === a.operationId)
+                || tasks.find(t => t.workerId === a.workerId && t.machineId === a.machineId)
+                || tasks.find(t => t.machineId === a.machineId)
+                || tasks.find(t => t.workerId === a.workerId);
+            return {
+                ...a,
+                productionTask: task || null
+            };
+        });
         return {
             total,
             page,
@@ -53,7 +84,7 @@ class AssignmentRepository {
         };
     }
     async findById(id) {
-        return prisma_1.default.assignment.findUnique({
+        const a = await prisma_1.default.assignment.findUnique({
             where: { id },
             include: {
                 worker: true,
@@ -62,6 +93,25 @@ class AssignmentRepository {
                 shift: true,
             },
         });
+        if (!a)
+            return null;
+        const task = await prisma_1.default.productionTask.findFirst({
+            where: {
+                workerId: a.workerId,
+                machineId: a.machineId,
+                status: { in: ['ASSIGNED', 'RUNNING', 'COMPLETED', 'PLANNED'] }
+            },
+            include: {
+                productionOrder: true,
+                bundle: true,
+                department: true
+            },
+            orderBy: { id: 'desc' }
+        });
+        return {
+            ...a,
+            productionTask: task || null
+        };
     }
     async findActiveWorkerAssignment(workerId, shiftId) {
         const where = {

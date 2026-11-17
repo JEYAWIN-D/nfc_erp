@@ -31,12 +31,12 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
         workerId: String(tap.workerId),
         employeeCode: tap.worker?.employeeCode || 'UNK',
         workerName: tap.worker ? `${tap.worker.firstName} ${tap.worker.lastName}` : 'Unknown',
-        department: tap.worker?.department || 'Sewing', // Mocked or map properly
-        shift: tap.shift?.shiftName || 'Morning',
-        machineId: tap.machine?.machineCode,
-        machineName: tap.machine?.name,
+        department: tap.worker?.department?.name || tap.worker?.department || 'Sewing',
+        shift: tap.shift?.shiftName || 'Morning Shift',
+        machineId: tap.machine?.machineCode || (tap.machineId ? `MCH-${tap.machineId}` : undefined),
+        machineName: tap.machine?.machineName || tap.machine?.name || 'Sewing Machine',
         date: dateStr,
-        status: 'absent', // Will determine based on taps
+        status: 'absent',
         isLate: false,
         nfcCardId: tap.worker?.nfcCardId || 'NFC-000000',
       });
@@ -44,10 +44,7 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
 
     const record = recordsMap.get(key)!;
 
-    const isCheckIn = tap.attendanceType === 'CHECK_IN' || tap.attendanceType === 'IN';
-    const isCheckOut = tap.attendanceType === 'CHECK_OUT' || tap.attendanceType === 'OUT';
-
-    if (isCheckIn) {
+    if (tap.attendanceType === 'IN' || tap.attendanceType === 'CHECK_IN') {
       record.checkIn = tap.tapTime;
       record.status = 'present';
       
@@ -56,7 +53,7 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
         record.isLate = true;
         record.lateMinutes = Math.floor((checkInDate.getTime() - new Date(checkInDate).setHours(8, 0, 0, 0)) / 60000);
       }
-    } else if (isCheckOut) {
+    } else if (tap.attendanceType === 'OUT' || tap.attendanceType === 'CHECK_OUT') {
       record.checkOut = tap.tapTime;
     }
 
@@ -73,21 +70,14 @@ export const mapAttendanceAPIToUI = (taps: AttendanceAPIResponse[]): AttendanceR
 };
 
 export const mapAttendanceAPIToNFCEvent = (tap: AttendanceAPIResponse): NFCEvent => {
-  const rawType = (tap.attendanceType || '').toUpperCase();
-  const normalizedType = rawType === 'IN' || rawType === 'CHECK_IN'
-    ? 'check_in'
-    : rawType === 'OUT' || rawType === 'CHECK_OUT'
-    ? 'check_out'
-    : (rawType.toLowerCase() as any);
-
   return {
     id: `evt_${tap.id}`,
     workerId: String(tap.workerId),
     workerName: tap.worker ? `${tap.worker.firstName} ${tap.worker.lastName}` : 'Unknown',
     department: tap.worker?.department || 'Sewing',
     timestamp: tap.tapTime,
-    terminalId: tap.terminal?.terminalCode || tap.terminal?.terminalName || tap.terminal?.ipAddress || 'TERM-01',
-    type: normalizedType,
+    terminalId: tap.terminal?.ipAddress || 'TERM-01', // Fallback
+    type: tap.attendanceType.toLowerCase() as any,
     machineId: tap.machine?.machineCode,
   };
 };

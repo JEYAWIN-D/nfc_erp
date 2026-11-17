@@ -33,6 +33,7 @@ export interface ProductionTask {
   department?: any;
   machine?: any;
   worker?: any;
+  shift?: any;
 }
 
 export interface PlanningDashboardMetrics {

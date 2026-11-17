@@ -1,19 +1,21 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw } from "lucide-react";
+import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck } from "lucide-react";
 import { useProductionOrders } from "../production-order/hooks/useProductionOrderData";
 import { useLivePlanningResources } from "./hooks/useLivePlanningResources";
 import { useOperations } from "../operation/hooks/useOperations";
 import { useOperationBundles } from "./hooks/useOperationBundles";
 import { usePlanningMutations } from "./hooks/usePlanningMutations";
 import { usePlanningDashboard, usePlanningHistory } from "./hooks/usePlanning";
+import { useShifts } from "../shift/hooks/useShifts";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { OrderStatusBadge } from "../production-order/components/ProductionOrderUIHelpers";
 import type { OrderStatus } from "../production-order/types/production-order.types";
 import { AllocationWizardModal } from "./components/AllocationWizardModal";
 import { BundleTagsModal } from "./components/BundleTagsModal";
+import { QCStaffAllocationSection } from "./components/QCStaffAllocationSection";
 
 function LiveOperationTracker({ operationId }: { operationId: number }) {
   const { data: openBundles = [] } = useOperationBundles(operationId);
@@ -47,8 +49,19 @@ function LiveOperationTracker({ operationId }: { operationId: number }) {
 
 export default function PlanningCenterPage() {
   const [searchParams] = useSearchParams();
+  const { data: shifts = [] } = useShifts();
+  const activeShifts = useMemo(() => shifts.filter(s => s.status === 'active'), [shifts]);
+
+  const [selectedShiftId, setSelectedShiftId] = useState<number>(1);
+
+  useEffect(() => {
+    if (activeShifts.length > 0 && !activeShifts.some(s => Number(s.id) === selectedShiftId)) {
+      setSelectedShiftId(Number(activeShifts[0].id));
+    }
+  }, [activeShifts, selectedShiftId]);
+
   const { orders, isLoading: loadingOrders } = useProductionOrders();
-  const { data: resources, isLoading: loadingResources } = useLivePlanningResources();
+  const { data: resources, isLoading: loadingResources } = useLivePlanningResources(selectedShiftId);
   const { data: operations = [], isLoading: loadingOps } = useOperations({ status: 'ACTIVE' });
   const { publishPlan } = usePlanningMutations();
   const { data: metrics, isLoading: loadingMetrics } = usePlanningDashboard();
@@ -131,7 +144,7 @@ export default function PlanningCenterPage() {
     return {};
   });
   
-  const [selectedShiftId, setSelectedShiftId] = useState<number>(1);
+  const [planningCategory, setPlanningCategory] = useState<'PRODUCTION' | 'QC'>('PRODUCTION');
   
   // Drawer state
   const [activeOperationId, setActiveOperationId] = useState<number | null>(null);
@@ -248,6 +261,7 @@ export default function PlanningCenterPage() {
     const availableMachines = resources.machines.filter((m: any) => (m.assignments?.length || 0) === 0);
     let machineIndex = 0;
     const usedWorkerIds = new Set<number>();
+    const usedMachineIds = new Set<number>();
 
     const activeOps = operations
       .filter(op => selectedOperations.includes(Number(op.id)))
@@ -276,8 +290,13 @@ export default function PlanningCenterPage() {
         }
         
         let mId = null;
-        if(machineIndex < availableMachines.length) {
-          mId = availableMachines[machineIndex++].id;
+        while (machineIndex < availableMachines.length) {
+          const candidate = availableMachines[machineIndex++];
+          if (candidate && !usedMachineIds.has(candidate.id)) {
+            usedMachineIds.add(candidate.id);
+            mId = candidate.id;
+            break;
+          }
         }
 
         if (wId !== null && mId !== null) {
@@ -341,6 +360,85 @@ export default function PlanningCenterPage() {
         } else {
           toast.warning(`${removedCount} invalid assignment(s) were cleaned before publishing.`);
         }
+      }
+    }
+
+    // 1. Deduplicate intra-operation assignments (e.g. from draft artifacts or re-assigned seats)
+    // If a machine or worker is assigned multiple times to the SAME operation, keep the one with spatial coordinates.
+    const dedupedByOp: any[] = [];
+    const seenOpMachine = new Map<string, any>();
+    const seenOpWorker = new Map<string, any>();
+
+    for (const a of cleanAssignments) {
+      const mKey = `${a.operationId}-m-${a.machineId}`;
+      const wKey = `${a.operationId}-w-${a.workerId}`;
+      const existingM = seenOpMachine.get(mKey);
+      const existingW = seenOpWorker.get(wKey);
+
+      // If already seen within this operation, prefer the assignment that has spatial seat details
+      if (existingM) {
+        if (a.roomId !== undefined && existingM.roomId === undefined) {
+          const idx = dedupedByOp.indexOf(existingM);
+          if (idx !== -1) dedupedByOp[idx] = a;
+          seenOpMachine.set(mKey, a);
+        }
+        continue;
+      }
+
+      if (existingW) {
+        if (a.roomId !== undefined && existingW.roomId === undefined) {
+          const idx = dedupedByOp.indexOf(existingW);
+          if (idx !== -1) dedupedByOp[idx] = a;
+          seenOpWorker.set(wKey, a);
+        }
+        continue;
+      }
+
+      seenOpMachine.set(mKey, a);
+      seenOpWorker.set(wKey, a);
+      dedupedByOp.push(a);
+    }
+
+    if (dedupedByOp.length < cleanAssignments.length) {
+      const removedDups = cleanAssignments.length - dedupedByOp.length;
+      toast.info(`Cleaned ${removedDups} duplicate allocation(s) within the same operation.`);
+      cleanAssignments = dedupedByOp;
+    }
+
+    // 2. Validate no cross-operation shift conflict (a machine or worker cannot be in TWO DIFFERENT operations in the same shift)
+    const machineShiftMap = new Map<number, { opName: string, opId: number }>();
+    const workerShiftMap = new Map<number, { opName: string, opId: number }>();
+
+    for (const a of cleanAssignments) {
+      const mId = Number(a.machineId);
+      const wId = Number(a.workerId);
+      const opObj = operations.find(o => Number(o.id) === Number(a.operationId));
+      const op = (opObj as any)?.name || (opObj as any)?.operationName || `Operation #${a.operationId}`;
+
+      if (mId) {
+        if (machineShiftMap.has(mId)) {
+          const prev = machineShiftMap.get(mId)!;
+          if (prev.opId !== Number(a.operationId)) {
+            const mObj = resources?.machines?.find((m: any) => Number(m.id) === mId);
+            const mCode = mObj?.machineCode || `Machine ID ${mId}`;
+            toast.error(`Shift Duplication Conflict: Machine "${mCode}" is assigned to both "${prev.opName}" and "${op}" in this shift. A machine can only have one active operation per shift.`);
+            return;
+          }
+        }
+        machineShiftMap.set(mId, { opName: op, opId: Number(a.operationId) });
+      }
+
+      if (wId) {
+        if (workerShiftMap.has(wId)) {
+          const prev = workerShiftMap.get(wId)!;
+          if (prev.opId !== Number(a.operationId)) {
+            const wObj = resources?.workers?.find((w: any) => Number(w.id) === wId);
+            const wName = wObj ? `${wObj.firstName} ${wObj.lastName}` : `Worker ID ${wId}`;
+            toast.error(`Shift Duplication Conflict: Worker "${wName}" is assigned to both "${prev.opName}" and "${op}" in this shift. A worker can only have one active assignment per shift.`);
+            return;
+          }
+        }
+        workerShiftMap.set(wId, { opName: op, opId: Number(a.operationId) });
       }
     }
 
@@ -578,9 +676,14 @@ export default function PlanningCenterPage() {
                       onChange={(e) => setSelectedShiftId(Number(e.target.value))}
                       className="bg-transparent text-white font-bold outline-none cursor-pointer"
                     >
-                      <option value={1} className="bg-zinc-900 text-white">🌅 Shift A</option>
-                      <option value={2} className="bg-zinc-900 text-white">🌆 Shift B</option>
-                      <option value={3} className="bg-zinc-900 text-white">🌃 Shift C</option>
+                      {activeShifts.map((s) => (
+                        <option key={s.id} value={Number(s.id)} className="bg-zinc-900 text-white">
+                          {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName} ({s.startTime} - {s.endTime})
+                        </option>
+                      ))}
+                      {activeShifts.length === 0 && (
+                        <option value={1} className="bg-zinc-900 text-white">Shift A (Default)</option>
+                      )}
                     </select>
                   </div>
 
@@ -613,6 +716,47 @@ export default function PlanningCenterPage() {
               </div>
             </div>
 
+            {/* Workflow Allocation Category Selector: Production Staff vs QC Staff Allocation */}
+            <div className="px-4 sm:px-6 pt-3 bg-zinc-900/80 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-1.5 sm:gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPlanningCategory('PRODUCTION')}
+                  className={cn(
+                    "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+                    planningCategory === 'PRODUCTION'
+                      ? "border-emerald-500 text-emerald-400 bg-emerald-500/10 shadow-sm"
+                      : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  <Users className="w-4 h-4 text-emerald-400" />
+                  <span>1. Production Staff Allocation</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlanningCategory('QC')}
+                  className={cn(
+                    "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+                    planningCategory === 'QC'
+                      ? "border-purple-500 text-purple-400 bg-purple-500/10 shadow-sm"
+                      : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
+                  )}
+                >
+                  <ShieldCheck className="w-4 h-4 text-purple-400" />
+                  <span>2. QC Staff Allocation</span>
+                </button>
+              </div>
+            </div>
+
+            {planningCategory === 'QC' ? (
+              <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
+                <QCStaffAllocationSection
+                  productionOrderId={Number(selectedOrder.id)}
+                  orderNumber={selectedOrder.orderNumber}
+                  isOrderRunning={selectedOrder.status === 'running'}
+                />
+              </div>
+            ) : (
             <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
               
               {/* Step 1: Operation Routing & Allocation */}
@@ -854,6 +998,7 @@ export default function PlanningCenterPage() {
               </section>
 
             </div>
+            )}
           </>
         ) : (
           <div className="flex-1 flex flex-col items-center justify-center text-center p-6">

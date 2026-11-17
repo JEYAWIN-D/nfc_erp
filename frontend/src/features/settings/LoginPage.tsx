@@ -27,11 +27,7 @@ export default function LoginPage() {
       login(user, token);
       navigate("/planning/center");
     } catch (err: any) {
-      if (!err.response) {
-        setError("Unable to connect to the server. Please check your network connection.");
-        return;
-      }
-      setError(err.response?.data?.error || "Invalid email or password");
+      setError(err.response?.data?.message || err.response?.data?.error || "Login failed. Please check your credentials.");
     } finally {
       setIsLoading(false);
     }
@@ -61,29 +57,36 @@ export default function LoginPage() {
 
       <form onSubmit={handleLogin} className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium">Email</label>
+          <label htmlFor="login-email" className="text-sm font-medium">Email</label>
           <input
+            id="login-email"
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="h-10 rounded-lg border bg-muted/50 px-3 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
             placeholder="admin@factory.com"
+            autoComplete="email"
+            required
           />
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-sm font-medium">Password</label>
+          <label htmlFor="login-password" className="text-sm font-medium">Password</label>
           <div className="relative">
             <input
+              id="login-password"
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="w-full h-10 rounded-lg border bg-muted/50 px-3 pr-10 text-sm outline-none focus:border-primary focus:ring-1 focus:ring-primary/30 transition-all"
               placeholder="••••••••"
+              autoComplete="current-password"
+              required
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
+              aria-label={showPassword ? "Hide password" : "Show password"}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}

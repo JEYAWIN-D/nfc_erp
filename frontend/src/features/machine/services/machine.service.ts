@@ -88,42 +88,59 @@ export const mapMachineAPIToUI = (data: MachineAPIResponse, latestAttendance?: a
     }
   }
 
+  const activeBundle = (data as any).bundles && (data as any).bundles.length > 0 ? (data as any).bundles[0] : null;
+  const taskObj = (data as any).productionTasks && (data as any).productionTasks.length > 0 ? (data as any).productionTasks[0] : null;
+  const assignmentObj = data.assignments && data.assignments.length > 0 ? data.assignments[0] : null;
+  const activeWorker = assignmentObj?.worker || taskObj?.worker;
+
+  const currentAssignment = (assignmentObj || taskObj) ? {
+    workerId: activeWorker?.employeeCode || String(assignmentObj?.workerId || taskObj?.workerId || ''),
+    workerName: activeWorker ? `${activeWorker.firstName} ${activeWorker.lastName}` : "Assigned Operator",
+    operation: taskObj?.operation?.operationName || taskObj?.operation?.name || assignmentObj?.operation?.operationName || (assignmentObj?.operation as any)?.name || "Assigned Operation",
+    project: taskObj?.productionOrder?.styleName || 'Production Order',
+    productionOrder: taskObj?.productionOrder?.orderNumber || 'Active Order',
+    department: taskObj?.department?.name || data.department?.name || 'General',
+    assignedAt: assignmentObj?.assignedAt || taskObj?.createdAt || data.createdAt,
+    shift: (assignmentObj?.shift as any)?.shiftName || assignmentObj?.shift?.name || "Morning",
+    checkInTime,
+    checkOutTime,
+    attendanceState,
+  } : undefined;
+
+  const todayTarget = taskObj?.targetQuantity || (activeBundle ? activeBundle.quantity : 0);
+  const todayCompleted = taskObj?.completedQuantity || (activeBundle ? activeBundle.completedQuantity : 0);
+  const efficiency = todayTarget > 0 ? Math.round((todayCompleted / todayTarget) * 100) : 0;
+
   return {
     id: data.machineCode,
     machineId: data.machineCode,
     name: data.machineName,
     department: data.department?.name || 'Unknown',
     type: (data.machineType?.name || 'Single Needle') as MachineType,
-    building: 'Main',
-    floor: '1',
-    room: (data as any).room?.name || 'Unassigned',
-    productionLine: 'Line 1',
-    status: attendanceState === 'present' ? 'running' : (attendanceState === 'checked_out' ? 'offline' : (data.assignments && data.assignments.length > 0 ? 'idle' : 'offline')),
+    building: 'Main Facility',
+    floor: String((data as any).room?.floor?.floorNumber || '1'),
+    room: (data as any).room?.roomName || (data as any).room?.name || (data.roomId ? `Room ${data.roomId}` : 'Unassigned'),
+    productionLine: data.rowIndex != null ? `Row ${data.rowIndex + 1}` : 'Line 1',
+    status: attendanceState === 'present' ? 'running' : (attendanceState === 'checked_out' ? 'offline' : (currentAssignment ? 'idle' : 'offline')),
     health: 'healthy' as MachineHealth,
     healthScore: 95,
     terminalId: data.terminal?.terminalCode || String(data.terminalId),
-    terminalName: data.terminal?.name,
+    terminalName: data.terminal?.terminalCode || (data.terminal as any)?.name,
     runningHours: 0,
     temperature: 30,
     powerConsumption: 100,
-    currentAssignment: data.assignments && data.assignments.length > 0 ? {
-      workerId: data.assignments[0].worker?.employeeCode || String(data.assignments[0].workerId),
-      workerName: data.assignments[0].worker ? `${data.assignments[0].worker.firstName} ${data.assignments[0].worker.lastName}` : "Unknown Worker",
-      operation: (data as any).productionTasks?.[0]?.operation?.name || data.assignments[0].operation?.operationName || "Unknown Operation",
-      project: (data as any).productionTasks?.[0]?.productionOrder?.styleName || 'N/A',
-      productionOrder: (data as any).productionTasks?.[0]?.productionOrder?.orderNumber || 'N/A',
-      department: (data as any).productionTasks?.[0]?.department?.name || data.department?.name || 'General',
-      assignedAt: data.assignments[0].assignedAt,
-      shift: data.assignments[0].shift?.name || "Morning",
-      checkInTime,
-      checkOutTime,
-      attendanceState,
-    } : undefined,
-    currentBundle: undefined,
-    todayTarget: 0,
-    todayCompleted: 0,
-    efficiency: 0,
-    currentOperation: data.assignments && data.assignments.length > 0 ? (data.assignments[0].operation?.operationName || "Unknown Operation") : undefined,
+    currentAssignment,
+    currentBundle: activeBundle ? {
+      id: String(activeBundle.id),
+      bundleNumber: activeBundle.bundleNumber,
+      pieces: activeBundle.quantity || 0,
+      completedPieces: activeBundle.completedQuantity || 0,
+      status: activeBundle.status,
+    } as any : undefined,
+    todayTarget,
+    todayCompleted,
+    efficiency,
+    currentOperation: currentAssignment?.operation,
     lastHeartbeat: new Date().toISOString(),
     purchaseDate: data.createdAt,
     maintenanceHistory: [],
@@ -134,8 +151,29 @@ export const mapMachineAPIToUI = (data: MachineAPIResponse, latestAttendance?: a
 
 export const machineService = {
   async getMachines() {
-    const { data } = await apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>('/machines?limit=2000');
-    return data.data.data.map(m => mapMachineAPIToUI(m));
+    const [machinesRes, attendanceRes] = await Promise.all([
+      apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>('/machines?limit=2000'),
+      apiClient.get('/attendance/today').catch(() => ({ data: { data: [] } })),
+    ]);
+    const rawAttendances = attendanceRes.data?.data || attendanceRes.data || [];
+    const latestAttByWorker = new Map<number, any>();
+    if (Array.isArray(rawAttendances)) {
+      rawAttendances.forEach((att: any) => {
+        if (att.workerId) {
+          const existing = latestAttByWorker.get(att.workerId);
+          if (!existing || new Date(att.tapTime) > new Date(existing.tapTime)) {
+            latestAttByWorker.set(att.workerId, att);
+          }
+        }
+      });
+    }
+
+    const machinesList = machinesRes.data.data?.data || machinesRes.data.data || [];
+    return machinesList.map((m: any) => {
+      const activeWorkerId = m.assignments?.[0]?.workerId || m.productionTasks?.[0]?.workerId;
+      const latestAtt = activeWorkerId ? latestAttByWorker.get(activeWorkerId) : null;
+      return mapMachineAPIToUI(m, latestAtt);
+    });
   },
 
   async getMachine(id: string) {

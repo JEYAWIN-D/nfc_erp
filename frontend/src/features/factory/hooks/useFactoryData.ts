@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { FACTORY_CONFIG } from '../data/factory.mock';
 import type {
   FactoryConfig, FactoryStats, Machine, MachineStatus,
-  MachineContext,
+  MachineContext, Bundle,
   FactoryBuilding, FactoryFloorLevel, FactoryRoom, ProductionLine
 } from '../types/factory.types';
 import api from '@/services/axios';
@@ -118,9 +118,20 @@ export function useFactoryData(): {
               bundleId: activeTask?.bundleId?.toString() || '',
               startedAt: activeAssignment?.assignedAt || activeTask?.createdAt || new Date().toISOString(),
               targetPieces: activeTask?.targetQuantity || 100,
-              completedPieces: 0
+              completedPieces: activeTask?.completedQuantity || 0
             };
           }
+
+          // Resolve active bundle from machine or task
+          const activeRawBundle = (m.bundles && m.bundles.length > 0) ? m.bundles[0] : null;
+          const bundleObj: Bundle | null = activeRawBundle ? {
+            id: String(activeRawBundle.id),
+            bundleNumber: activeRawBundle.bundleNumber,
+            styleCode: activeTask?.productionOrder?.styleName || activeTask?.productionOrder?.styleNumber || 'Garment Style',
+            totalPieces: activeRawBundle.quantity || 100,
+            completedPieces: activeRawBundle.completedQuantity || 0,
+            progress: activeRawBundle.quantity ? Math.round(((activeRawBundle.completedQuantity || 0) / activeRawBundle.quantity) * 100) : 0,
+          } : null;
 
           // Machine seat status mapping:
           // 'running'     (Green)  = Assigned Worker is Checked IN (present)
@@ -147,7 +158,7 @@ export function useFactoryData(): {
             department: uiMachine.department || 'General',
             worker,
             assignment,
-            bundle: null,
+            bundle: bundleObj,
             healthScore: uiMachine.healthScore || 100,
             uptimePercent: 99,
             efficiency: uiMachine.efficiency || 0,
@@ -172,25 +183,34 @@ export function useFactoryData(): {
         });
 
         const factoryFloors: FactoryFloorLevel[] = rawFloors.map((floor: any) => {
-          const rooms: FactoryRoom[] = floor.rooms.map((room: any) => {
+          const rooms: FactoryRoom[] = (floor.rooms || []).map((room: any) => {
             const roomMachines = rawMachines.filter((m: any) => m.roomId === room.id);
             
             const rowMap = new Map<number, any[]>();
             roomMachines.forEach((m: any) => {
-              const rowIndex = m.rowIndex || 0;
+              const rowIndex = m.rowIndex != null ? m.rowIndex : 0;
               if (!rowMap.has(rowIndex)) rowMap.set(rowIndex, []);
               rowMap.get(rowIndex)!.push(m);
             });
 
+            // Ensure all expected rows are represented
+            const maxRows = Math.max(room.rowsCount || 4, rowMap.size);
+            for (let r = 0; r < maxRows; r++) {
+              if (!rowMap.has(r)) rowMap.set(r, []);
+            }
+
             const lines: ProductionLine[] = Array.from(rowMap.entries())
               .sort((a, b) => a[0] - b[0])
               .map(([rowIndex, rowMachinesList]) => {
-                const machineIds = rowMachinesList.map(m => String(m.machineCode));
-                const mappedRowMachines = mappedMachines.filter((m: Machine) => machineIds.includes(m.id));
+                const machineIdSet = new Set(rowMachinesList.map((m: any) => String(m.id)));
+                const machineCodeSet = new Set(rowMachinesList.map((m: any) => String(m.machineCode)));
+                const mappedRowMachines = mappedMachines.filter((m: Machine) =>
+                  machineIdSet.has(m.id) || machineCodeSet.has(m.machineNumber) || machineCodeSet.has(m.id)
+                );
                 
                 mappedRowMachines.sort((a: Machine, b: Machine) => {
-                  const m1 = rawMachines.find((rm: any) => String(rm.machineCode) === a.id);
-                  const m2 = rawMachines.find((rm: any) => String(rm.machineCode) === b.id);
+                  const m1 = rawMachines.find((rm: any) => String(rm.id) === a.id || String(rm.machineCode) === a.id);
+                  const m2 = rawMachines.find((rm: any) => String(rm.id) === b.id || String(rm.machineCode) === b.id);
                   return (m1?.positionIndex || 0) - (m2?.positionIndex || 0);
                 });
 
@@ -204,11 +224,11 @@ export function useFactoryData(): {
 
             return {
               id: `room-${room.id}`,
-              name: room.roomName,
-              roomType: 'stitching',
+              name: room.name || room.roomName || `Room ${room.id}`,
+              roomType: room.roomType || 'Production',
               lines: lines,
-              machinesPerRow: room.machinesPerRow,
-              rowsCount: room.rowsCount,
+              machinesPerRow: room.machinesPerRow || 35,
+              rowsCount: room.rowsCount || 4,
             };
           });
 
@@ -254,23 +274,37 @@ export function useFactoryData(): {
     };
 
     socketService.on('attendance.updated', handleSyncUpdate);
+    socketService.on('attendance.in', handleSyncUpdate);
+    socketService.on('attendance.out', handleSyncUpdate);
     socketService.on('machine.updated', handleSyncUpdate);
+    socketService.on('machine.running', handleSyncUpdate);
+    socketService.on('machine.idle', handleSyncUpdate);
     socketService.on('bundle.updated', handleSyncUpdate);
     socketService.on('assignment.created', handleSyncUpdate);
     socketService.on('assignment.updated', handleSyncUpdate);
+    socketService.on('assignment.released', handleSyncUpdate);
     socketService.on('dashboard.refresh', handleSyncUpdate);
     socketService.on('dashboard.livefloor.updated', handleSyncUpdate);
+    socketService.on('order.updated', handleSyncUpdate);
+    socketService.on('production-order.updated', handleSyncUpdate);
 
     return () => { 
       mounted = false; 
       clearInterval(intervalId);
       socketService.off('attendance.updated', handleSyncUpdate);
+      socketService.off('attendance.in', handleSyncUpdate);
+      socketService.off('attendance.out', handleSyncUpdate);
       socketService.off('machine.updated', handleSyncUpdate);
+      socketService.off('machine.running', handleSyncUpdate);
+      socketService.off('machine.idle', handleSyncUpdate);
       socketService.off('bundle.updated', handleSyncUpdate);
       socketService.off('assignment.created', handleSyncUpdate);
       socketService.off('assignment.updated', handleSyncUpdate);
+      socketService.off('assignment.released', handleSyncUpdate);
       socketService.off('dashboard.refresh', handleSyncUpdate);
       socketService.off('dashboard.livefloor.updated', handleSyncUpdate);
+      socketService.off('order.updated', handleSyncUpdate);
+      socketService.off('production-order.updated', handleSyncUpdate);
     };
   }, [refreshTrigger]);
 

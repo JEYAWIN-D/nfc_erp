@@ -11,14 +11,18 @@ import {
   Cpu,
   FileText,
   RotateCcw,
+  Layers,
+  LayoutGrid,
 } from "lucide-react";
 import { useLivePlanningTasks } from "./hooks/useLivePlanningTasks";
 import { usePlanningMutations } from "./hooks/usePlanningMutations";
+import { useShifts } from "../shift/hooks/useShifts";
 import type { ProductionTask, TaskStatus } from "./types/planning.types";
 import { cn } from "@/lib/utils";
 import { useState, useEffect, useMemo } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { PlanningHistoryTab } from "./components/PlanningHistoryTab";
+import { ProjectWisePlanningView } from "./components/ProjectWisePlanningView";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -37,11 +41,18 @@ export default function PlanningBoardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { data: serverTasks, isLoading: loading } = useLivePlanningTasks();
+  const { data: shifts = [] } = useShifts();
   const { updateTask } = usePlanningMutations();
   
   const [tasks, setTasks] = useState<ProductionTask[]>([]);
   const [selectedOrderFilter, setSelectedOrderFilter] = useState<string>("all");
+  const [selectedShiftFilter, setSelectedShiftFilter] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [activeTab, setActiveTab] = useState<string>(() => {
+    const viewParam = searchParams.get("view");
+    if (viewParam === "project" || viewParam === "projects") return "projects";
+    return "board";
+  });
 
   useEffect(() => {
     if (serverTasks) {
@@ -54,11 +65,15 @@ export default function PlanningBoardPage() {
     if (urlOrderId) {
       setSelectedOrderFilter(urlOrderId);
     }
+    const viewParam = searchParams.get("view");
+    if (viewParam === "project" || viewParam === "projects") {
+      setActiveTab("projects");
+    }
   }, [searchParams]);
 
-  // Extract unique orders from tasks
+  // Extract unique orders from tasks with styleName
   const orderOptions = useMemo(() => {
-    const map = new Map<number, { id: number; orderNumber: string; buyerName: string; styleNumber: string }>();
+    const map = new Map<number, { id: number; orderNumber: string; buyerName: string; styleNumber: string; styleName: string }>();
     tasks.forEach((t) => {
       if (t.productionOrder) {
         map.set(t.productionOrder.id, {
@@ -66,6 +81,7 @@ export default function PlanningBoardPage() {
           orderNumber: t.productionOrder.orderNumber,
           buyerName: t.productionOrder.buyerName || "",
           styleNumber: t.productionOrder.styleNumber || "",
+          styleName: t.productionOrder.styleName || "",
         });
       } else if (t.productionOrderId) {
         map.set(t.productionOrderId, {
@@ -73,6 +89,7 @@ export default function PlanningBoardPage() {
           orderNumber: `PO-${t.productionOrderId}`,
           buyerName: "Customer",
           styleNumber: "",
+          styleName: "Project",
         });
       }
     });
@@ -84,6 +101,9 @@ export default function PlanningBoardPage() {
       if (selectedOrderFilter !== "all" && String(t.productionOrderId) !== selectedOrderFilter) {
         return false;
       }
+      if (selectedShiftFilter !== "all" && String(t.shiftId) !== selectedShiftFilter) {
+        return false;
+      }
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const orderNo = (t.productionOrder?.orderNumber || `PO-${t.productionOrderId}`).toLowerCase();
@@ -93,6 +113,8 @@ export default function PlanningBoardPage() {
         const opName = (t.operation?.operationName || "").toLowerCase();
         const workerName = (t.worker ? `${t.worker.firstName} ${t.worker.lastName}` : "").toLowerCase();
         const machineCode = (t.machine?.machineCode || "").toLowerCase();
+        const shiftName = (t.shift?.shiftName || "").toLowerCase();
+        const shiftCode = (t.shift?.shiftCode || "").toLowerCase();
 
         return (
           orderNo.includes(q) ||
@@ -101,12 +123,14 @@ export default function PlanningBoardPage() {
           taskCode.includes(q) ||
           opName.includes(q) ||
           workerName.includes(q) ||
-          machineCode.includes(q)
+          machineCode.includes(q) ||
+          shiftName.includes(q) ||
+          shiftCode.includes(q)
         );
       }
       return true;
     });
-  }, [tasks, selectedOrderFilter, searchQuery]);
+  }, [tasks, selectedOrderFilter, selectedShiftFilter, searchQuery]);
 
   const onDragEnd = async (result: DropResult) => {
     if (!result.destination) return;
@@ -149,37 +173,54 @@ export default function PlanningBoardPage() {
 
         {/* Filters */}
         <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full md:w-auto">
-          {/* Order Dropdown */}
+          {/* Project / Order Dropdown */}
           <Select value={selectedOrderFilter} onValueChange={(val) => setSelectedOrderFilter(val ?? "all")}>
-            <SelectTrigger className="w-full sm:w-[220px] bg-zinc-900 border-white/10 h-10 text-xs">
+            <SelectTrigger className="w-full sm:w-[240px] bg-zinc-900 border-white/10 h-10 text-xs">
               <Package className="w-3.5 h-3.5 text-blue-400 mr-2 flex-shrink-0" />
-              <SelectValue placeholder="All Production Orders" />
+              <SelectValue placeholder="All Projects / Orders" />
             </SelectTrigger>
-            <SelectContent className="bg-zinc-900 border-white/10 text-white text-xs">
-              <SelectItem value="all">All Production Orders ({tasks.length} tasks)</SelectItem>
+            <SelectContent className="bg-zinc-900 border-white/10 text-white text-xs max-h-72">
+              <SelectItem value="all">All Projects ({tasks.length} tasks)</SelectItem>
               {orderOptions.map((opt) => (
                 <SelectItem key={opt.id} value={String(opt.id)}>
-                  {opt.orderNumber} {opt.buyerName ? `(${opt.buyerName})` : ''}
+                  {opt.orderNumber} - {opt.styleName || opt.styleNumber || 'Project'} {opt.buyerName ? `(${opt.buyerName})` : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Shift Dropdown */}
+          <Select value={selectedShiftFilter} onValueChange={(val) => setSelectedShiftFilter(val ?? "all")}>
+            <SelectTrigger className="w-full sm:w-[170px] bg-zinc-900 border-white/10 h-10 text-xs">
+              <Clock className="w-3.5 h-3.5 text-emerald-400 mr-2 flex-shrink-0" />
+              <SelectValue placeholder="All Shifts" />
+            </SelectTrigger>
+            <SelectContent className="bg-zinc-900 border-white/10 text-white text-xs">
+              <SelectItem value="all">All Shifts</SelectItem>
+              {shifts.map((s) => (
+                <SelectItem key={s.id} value={String(s.id)}>
+                  {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
 
           {/* Search Input */}
-          <div className="relative w-full sm:w-60">
+          <div className="relative w-full sm:w-56">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
             <Input
-              placeholder="Search Order, Task, Worker..."
+              placeholder="Search Order, Shift, Task..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="pl-9 bg-zinc-900 border-white/10 text-white placeholder:text-white/30 h-10 text-xs w-full"
             />
           </div>
 
-          {(selectedOrderFilter !== "all" || searchQuery) && (
+          {(selectedOrderFilter !== "all" || selectedShiftFilter !== "all" || searchQuery) && (
             <button
               onClick={() => {
                 setSelectedOrderFilter("all");
+                setSelectedShiftFilter("all");
                 setSearchQuery("");
               }}
               className="flex items-center gap-1.5 px-3 py-2 text-xs text-white/50 hover:text-white transition-colors h-10 rounded-md hover:bg-white/5 cursor-pointer ml-auto sm:ml-0"
@@ -190,10 +231,17 @@ export default function PlanningBoardPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="board" className="flex-1 flex flex-col min-h-0">
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col min-h-0">
         <TabsList className="bg-zinc-900 border-white/10 mb-4 w-fit">
-          <TabsTrigger value="board">Kanban Board</TabsTrigger>
-          <TabsTrigger value="history">History Log</TabsTrigger>
+          <TabsTrigger value="board" className="flex items-center gap-1.5">
+            <LayoutGrid className="w-3.5 h-3.5" /> Kanban Board
+          </TabsTrigger>
+          <TabsTrigger value="projects" className="flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-blue-400" /> Project-Wise View
+          </TabsTrigger>
+          <TabsTrigger value="history" className="flex items-center gap-1.5">
+            <RotateCcw className="w-3.5 h-3.5" /> History Log
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="board" className="flex-1 overflow-hidden m-0">
@@ -267,6 +315,21 @@ export default function PlanningBoardPage() {
                                           </p>
                                         )}
                                       </div>
+
+                                      {/* Shift Info Badge */}
+                                      {(task.shift || task.shiftId) && (
+                                        <div className="mb-2 px-2 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded flex items-center justify-between text-[11px]">
+                                          <span className="text-emerald-400 font-semibold flex items-center gap-1">
+                                            <Clock className="w-3 h-3 text-emerald-400" />
+                                            {task.shift?.shiftName || `Shift ${task.shiftId}`}
+                                          </span>
+                                          {task.shift?.startTime && task.shift?.endTime && (
+                                            <span className="text-white/40 text-[10px] font-mono">
+                                              {task.shift.startTime} - {task.shift.endTime}
+                                            </span>
+                                          )}
+                                        </div>
+                                      )}
                                       
                                       {/* Operation Name */}
                                       <div className="text-sm font-semibold text-white mb-1">
@@ -329,6 +392,13 @@ export default function PlanningBoardPage() {
               </div>
             </DragDropContext>
           </div>
+        </TabsContent>
+        <TabsContent value="projects" className="flex-1 overflow-y-auto m-0 pr-1 custom-scrollbar">
+          <ProjectWisePlanningView
+            tasks={filteredTasks}
+            selectedOrderFilter={selectedOrderFilter}
+            selectedShiftFilter={selectedShiftFilter}
+          />
         </TabsContent>
         <TabsContent value="history" className="flex-1 overflow-auto m-0">
           <PlanningHistoryTab />

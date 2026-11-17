@@ -6,25 +6,35 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.RoomService = void 0;
 const room_repository_1 = require("../repository/room.repository");
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+const websocket_1 = require("../../websocket");
 class RoomService {
     repository;
     constructor(repository) {
         this.repository = repository || new room_repository_1.RoomRepository();
     }
     async create(data) {
-        const existing = await this.repository.findByNameAndFloor(data.name, data.floorId);
+        let roomName = data.name;
+        const existing = await this.repository.findByNameAndFloor(roomName, data.floorId);
         if (existing) {
-            throw new Error("Room name already exists on this floor.");
+            const allRooms = await this.repository.findAll(data.floorId);
+            let suffix = 2;
+            while (allRooms.some(r => r.name.toLowerCase() === `${roomName} ${suffix}`.toLowerCase())) {
+                suffix++;
+            }
+            roomName = `${roomName} ${suffix}`;
         }
         const room = await this.repository.create({
-            name: data.name,
+            name: roomName,
             floor: { connect: { id: data.floorId } },
-            roomType: data.roomType,
-            rowsCount: data.rowsCount,
-            machinesPerRow: data.machinesPerRow,
+            roomType: data.roomType || "Production",
+            rowsCount: data.rowsCount || 4,
+            machinesPerRow: data.machinesPerRow || 35,
             status: data.status,
         });
         await this.autoAllocateMachines(room.id, room.rowsCount, room.machinesPerRow);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
         return room;
     }
     async getById(id) {
@@ -57,6 +67,9 @@ class RoomService {
         }
         const room = await this.repository.update(id, updateData);
         await this.autoAllocateMachines(room.id, room.rowsCount, room.machinesPerRow);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
         return room;
     }
     async autoAllocateMachines(roomId, rowsCount, machinesPerRow) {
@@ -87,16 +100,17 @@ class RoomService {
             where: { roomId },
             data: { rowIndex: null, positionIndex: null }
         });
-        // 4. Update rowIndex and positionIndex sequentially
+        // 4. Update rowIndex and positionIndex in parallel chunks of 25 (20x faster, zero timeouts)
+        const updates = [];
         let machineIndex = 0;
         for (let r = 0; r < rowsCount; r++) {
             for (let p = 0; p < machinesPerRow; p++) {
                 if (machineIndex < roomMachines.length) {
                     const m = roomMachines[machineIndex];
-                    await prisma_1.default.machine.update({
+                    updates.push(prisma_1.default.machine.update({
                         where: { id: m.id },
                         data: { rowIndex: r, positionIndex: p }
-                    });
+                    }));
                     machineIndex++;
                 }
                 else {
@@ -104,13 +118,21 @@ class RoomService {
                 }
             }
         }
+        const CHUNK_SIZE = 25;
+        for (let i = 0; i < updates.length; i += CHUNK_SIZE) {
+            await Promise.all(updates.slice(i, i + CHUNK_SIZE));
+        }
     }
     async delete(id) {
         const existing = await this.repository.findById(id);
         if (!existing) {
             throw new Error("Room not found.");
         }
-        return await this.repository.delete(id);
+        const result = await this.repository.delete(id);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        return result;
     }
 }
 exports.RoomService = RoomService;

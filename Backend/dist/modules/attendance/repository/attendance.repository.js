@@ -39,7 +39,7 @@ class AttendanceRepository {
                     [sortBy]: sortOrder,
                 },
                 include: {
-                    worker: true,
+                    worker: { include: { department: true } },
                     terminal: true,
                     machine: true,
                     shift: true,
@@ -66,7 +66,7 @@ class AttendanceRepository {
                 }
             },
             include: {
-                worker: true,
+                worker: { include: { department: true } },
                 terminal: true,
                 machine: true,
                 shift: true,

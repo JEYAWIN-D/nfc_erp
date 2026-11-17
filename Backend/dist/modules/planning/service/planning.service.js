@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.planningService = exports.PlanningService = void 0;
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+const client_1 = require("@prisma/client");
 const resource_availability_service_1 = require("./resource-availability.service");
 const assignment_service_1 = require("../../assignment/service/assignment.service");
 const websocket_1 = require("../../websocket");
@@ -78,16 +79,21 @@ class PlanningService {
             tasks: { pending: pendingTasks }
         };
     }
-    async getAllTasks() {
+    async getAllTasks(filter) {
         return prisma_1.default.productionTask.findMany({
+            where: {
+                ...(filter?.shiftId ? { shiftId: filter.shiftId } : {}),
+                ...(filter?.productionOrderId ? { productionOrderId: filter.productionOrderId } : {}),
+            },
             include: {
                 productionOrder: true,
                 operation: true,
                 department: true,
                 machine: true,
                 worker: true,
+                shift: true,
             },
-            orderBy: { priority: "desc" },
+            orderBy: [{ shiftId: "asc" }, { priority: "desc" }, { sequenceOrder: "asc" }],
         });
     }
     async getTaskById(id) {
@@ -99,6 +105,7 @@ class PlanningService {
                 department: true,
                 machine: true,
                 worker: true,
+                shift: true,
             },
         });
     }
@@ -145,9 +152,9 @@ class PlanningService {
             data,
         });
     }
-    async getResourceAvailability() {
-        const workers = await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkers();
-        const machines = await resource_availability_service_1.resourceAvailabilityService.getAvailableMachines();
+    async getResourceAvailability(shiftId) {
+        const workers = await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkers({ shiftId });
+        const machines = await resource_availability_service_1.resourceAvailabilityService.getAvailableMachines({ shiftId });
         return { workers, machines };
     }
     async runAutoScheduler(taskId) {
@@ -239,6 +246,10 @@ class PlanningService {
                 }
                 const bundleNumbers = await this.generateUniqueBundleNumbers(tx, order.orderNumber, data.bundles.length);
                 let bundleIdx = 0;
+                const firstOpId = data.operations?.[0] || null;
+                const firstAssignment = (data.assignments && firstOpId)
+                    ? data.assignments.find(a => a.operationId === firstOpId) || data.assignments[0]
+                    : data.assignments?.[0];
                 const CHUNK_SIZE = 100;
                 for (let i = 0; i < data.bundles.length; i += CHUNK_SIZE) {
                     const chunkBundles = data.bundles.slice(i, i + CHUNK_SIZE);
@@ -250,7 +261,10 @@ class PlanningService {
                                 bundleNumber,
                                 productionOrderId: order.id,
                                 quantity: Math.max(1, Math.floor(b.quantity)),
-                                status: "CREATED"
+                                status: "CREATED",
+                                currentOperationId: firstOpId,
+                                currentMachineId: null,
+                                currentWorkerId: null
                             };
                         })
                     });
@@ -347,6 +361,17 @@ class PlanningService {
             if (data.operations && data.operations.length > 0) {
                 const defaultDept = await tx.department.findFirst();
                 const deptId = defaultDept?.id || 1;
+                // Prevent duplicate tasks: clean up previous unstarted tasks for this order in the planned shift(s)
+                const targetShiftIds = [...new Set(data.assignments.map(a => a.shiftId || defaultShiftId))];
+                if (targetShiftIds.length > 0) {
+                    await tx.productionTask.deleteMany({
+                        where: {
+                            productionOrderId: order.id,
+                            shiftId: { in: targetShiftIds },
+                            status: { in: ['CREATED', 'PLANNED', 'ASSIGNED'] }
+                        }
+                    });
+                }
                 let totalTasksNeeded = 0;
                 data.operations.forEach(opId => {
                     const assignmentsForOp = data.assignments.filter(a => a.operationId === opId);
@@ -385,11 +410,13 @@ class PlanningService {
                     }
                     else {
                         const taskId = generatedTaskIds[idIndex++];
+                        const fallbackShiftId = (data.assignments && data.assignments[0]?.shiftId) || defaultShiftId || null;
                         taskData.push({
                             taskId,
                             productionOrderId: order.id,
                             operationId: opId,
                             departmentId: actualDeptId,
+                            shiftId: fallbackShiftId,
                             targetQuantity: order.plannedQuantity,
                             estimatedTime,
                             sequenceOrder: seqOrder,
@@ -407,7 +434,7 @@ class PlanningService {
             if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
                 await tx.productionOrder.update({
                     where: { id: order.id },
-                    data: { status: "READY_FOR_PRODUCTION" }
+                    data: { status: client_1.OrderStatus.READY_FOR_PRODUCTION }
                 });
             }
             // 4. Update tags inside transaction
@@ -449,8 +476,11 @@ class PlanningService {
             delete result.createdAssignments;
         }
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        websocket_1.websocketService.publish("production-order.updated", { orderId: data.productionOrderId });
         return result;
     }
     async getHistory() {

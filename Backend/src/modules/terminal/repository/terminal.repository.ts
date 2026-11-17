@@ -36,7 +36,14 @@ export class TerminalRepository {
         take: Number(limit),
         orderBy: {
           [sortBy]: sortOrder,
-        }
+        },
+        include: {
+          machine: {
+            include: {
+              department: true,
+            },
+          },
+        },
       })
     ]);
 
@@ -52,7 +59,9 @@ export class TerminalRepository {
     return prisma.terminal.findUnique({
       where: { id },
       include: {
-        machine: true,
+        machine: {
+          include: { department: true },
+        },
       }
     });
   }
@@ -61,7 +70,9 @@ export class TerminalRepository {
     return prisma.terminal.findUnique({
       where: { terminalCode },
       include: {
-        machine: true,
+        machine: {
+          include: { department: true },
+        },
       }
     });
   }

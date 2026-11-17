@@ -15,7 +15,9 @@ class PlanningController {
     }
     async getAllTasks(req, res) {
         try {
-            const tasks = await planning_service_1.planningService.getAllTasks();
+            const shiftId = req.query.shiftId ? Number(req.query.shiftId) : undefined;
+            const productionOrderId = req.query.productionOrderId ? Number(req.query.productionOrderId) : undefined;
+            const tasks = await planning_service_1.planningService.getAllTasks({ shiftId, productionOrderId });
             res.json(tasks);
         }
         catch (error) {
@@ -55,7 +57,8 @@ class PlanningController {
     }
     async getResourceAvailability(req, res) {
         try {
-            const resources = await planning_service_1.planningService.getResourceAvailability();
+            const shiftId = req.query.shiftId ? Number(req.query.shiftId) : undefined;
+            const resources = await planning_service_1.planningService.getResourceAvailability(shiftId);
             res.json(resources);
         }
         catch (error) {

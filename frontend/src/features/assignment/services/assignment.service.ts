@@ -24,30 +24,30 @@ export const mapAssignmentAPIToUI = (data: AssignmentAPIResponse): AssignmentDat
   return {
     id: String(data.id),
     assignmentId: `ASN-${data.id}`,
-    department: 'Sewing', // Mocked, missing from API
-    operation: data.operation?.operationName || 'Unknown Operation',
-    shift: data.shift?.shiftName || 'Unknown Shift',
+    department: (data as any).productionTask?.department?.name || data.machine?.department?.name || data.worker?.department?.name || 'Sewing',
+    operation: data.operation?.operationName || (data as any).productionTask?.operation?.operationName || 'Unknown Operation',
+    shift: data.shift?.shiftName || 'Morning Shift',
     status: data.status.toLowerCase() as AssignmentStatus,
-    priority: 'medium' as AssignmentPriority, // Mocked
+    priority: ((data as any).productionTask?.priority === 1 ? 'high' : ((data as any).productionTask?.priority === 2 ? 'urgent' : 'medium')) as AssignmentPriority,
     worker: {
       id: String(data.workerId),
-      name: data.worker ? `${data.worker.firstName} ${data.worker.lastName}` : 'Unknown',
+      name: data.worker ? `${data.worker.firstName} ${data.worker.lastName}` : 'Unknown Worker',
       employeeCode: data.worker?.employeeCode || 'UNK',
-      grade: data.worker?.grade || 'N/A',
-      skill: data.worker?.skillLevel || 'N/A'
+      grade: data.worker?.grade?.code || data.worker?.grade || 'Grade A',
+      skill: data.worker?.skillLevel || 'Skilled'
     },
     machine: {
       id: String(data.machineId),
       machineId: data.machine?.machineCode || 'UNK',
-      name: data.machine?.name || 'Unknown',
+      name: data.machine?.machineName || data.machine?.name || 'Sewing Machine',
       status: (data.machine?.status?.toLowerCase() || 'offline') as any
     },
-    production: { // Mocked, missing from API
-      orderId: 'PO-10001',
-      bundleId: 'BND-10001',
-      style: 'Basic T-Shirt',
-      targetQuantity: 500,
-      completedQuantity: 0
+    production: {
+      orderId: (data as any).productionTask?.productionOrder?.orderNumber || 'General Production',
+      bundleId: (data as any).productionTask?.bundle?.bundleNumber || ((data as any).productionTask?.bundleId ? `BND-${(data as any).productionTask.bundleId}` : 'Batch Order'),
+      style: (data as any).productionTask?.productionOrder?.styleName || (data as any).productionTask?.productionOrder?.styleNumber || 'Standard Style',
+      targetQuantity: (data as any).productionTask?.targetQuantity || 100,
+      completedQuantity: (data as any).productionTask?.completedQuantity || 0
     },
     assignedTime: data.assignedAt,
     expectedCompletion: new Date(new Date(data.assignedAt).getTime() + 8 * 60 * 60 * 1000).toISOString(), // Mocked +8 hrs

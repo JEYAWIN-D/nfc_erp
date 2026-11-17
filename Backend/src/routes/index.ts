@@ -20,41 +20,56 @@ import { planningRoutes } from "../modules/planning/routes/planning.routes";
 import tagRoutes from "../modules/tag/routes/tag.routes";
 import stageLogRoutes from "../modules/stage-log/routes/stage-log.routes";
 import qcCheckRoutes from "../modules/qc-check/routes/qc-check.routes";
+import qcRoutes from "../modules/qc/routes/qc.routes";
 import iotRoutes from "../modules/iot/routes/iot.routes";
-import liveFactoryRoutes from "../modules/live-factory/routes/live-factory.routes";
 import authRoutes from "../modules/auth/routes/auth.routes";
+import { QCController } from "../modules/qc/controller/qc.controller";
 import { requireAuth } from "../middleware/auth.middleware";
+import prisma from "../config/prisma";
 
 const router = Router();
+const publicQcCtrl = new QCController();
 
-// 1. Public Authentication Endpoints
+// Public routes
 router.use("/auth", authRoutes);
+router.use("/iot", iotRoutes); // Terminals might need separate auth, keeping public for now
+router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT tap endpoint
 
-// 2. Hardware Edge Endpoints (NFC tap & reader ingress)
-router.use("/iot", iotRoutes);
+// Protected routes
+router.use(requireAuth);
 
-// 3. Mixed Endpoints (terminal & attendance have internal public/protected separation)
+router.use("/departments", departmentRoutes);
+router.use("/workers", workerRoutes);
+router.use("/machines", machineRoutes);
+router.use("/machine-types", machineTypeRoutes);
+router.use("/operations", operationRoutes);
+router.use("/shifts", shiftRoutes);
+router.use("/assignments", assignmentRoutes);
 router.use("/terminals", terminalRoutes);
 router.use("/attendance", attendanceRoutes);
+router.use("/production-orders", productionOrderRoutes);
+router.use("/bundles", bundleRoutes);
+router.use("/floors", floorRoutes);
+router.use("/rooms", roomRoutes);
 
-// 4. Protected Management & Operations Endpoints (Require Valid Bearer Token)
-router.use("/departments", requireAuth, departmentRoutes);
-router.use("/workers", requireAuth, workerRoutes);
-router.use("/machines", requireAuth, machineRoutes);
-router.use("/machine-types", requireAuth, machineTypeRoutes);
-router.use("/operations", requireAuth, operationRoutes);
-router.use("/shifts", requireAuth, shiftRoutes);
-router.use("/assignments", requireAuth, assignmentRoutes);
-router.use("/production-orders", requireAuth, productionOrderRoutes);
-router.use("/bundles", requireAuth, bundleRoutes);
-router.use("/floors", requireAuth, floorRoutes);
-router.use("/rooms", requireAuth, roomRoutes);
-router.use("/dashboard", requireAuth, dashboardRoutes);
-router.use("/reports", requireAuth, reportsRoutes);
-router.use("/planning", requireAuth, planningRoutes);
-router.use("/tags", requireAuth, tagRoutes);
-router.use("/stage-logs", requireAuth, stageLogRoutes);
-router.use("/qc-checks", requireAuth, qcCheckRoutes);
-router.use("/live-factory", requireAuth, liveFactoryRoutes);
+router.use("/dashboard", dashboardRoutes);
+router.use("/reports", reportsRoutes);
+router.use("/planning", planningRoutes);
+router.use("/tags", tagRoutes);
+router.use("/stage-logs", stageLogRoutes);
+router.use("/qc-checks", qcCheckRoutes);
+router.use("/qc", qcRoutes);
+
+// Lightweight skills list — no dedicated module needed yet
+const skillsRouter = Router();
+skillsRouter.get("/", async (_req, res) => {
+  try {
+    const skills = await prisma.skill.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } });
+    res.json({ data: skills });
+  } catch (e: any) {
+    res.status(500).json({ error: e.message });
+  }
+});
+router.use("/skills", skillsRouter);
 
 export default router;

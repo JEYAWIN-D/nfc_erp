@@ -19,6 +19,7 @@ import { toast } from 'sonner';
 
 interface WorkerAttendanceModalProps {
   worker: any;
+  allWorkers?: any[];
   latestAttendance?: {
     attendanceType: string;
     tapTime?: string | Date;
@@ -37,6 +38,7 @@ interface WorkerAttendanceModalProps {
 
 export function WorkerAttendanceModal({
   worker,
+  allWorkers = [],
   latestAttendance,
   operationName,
   machineCode,
@@ -50,6 +52,15 @@ export function WorkerAttendanceModal({
   isLoading,
 }: WorkerAttendanceModalProps) {
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
+
+  React.useEffect(() => {
+    if (isOpen && availableBundles.length > 0 && !selectedBundleId) {
+      const firstReady = availableBundles.find((b: any) => b.status === 'CREATED') || availableBundles[0];
+      if (firstReady) {
+        setSelectedBundleId(firstReady.id);
+      }
+    }
+  }, [isOpen, availableBundles, selectedBundleId]);
 
   if (!isOpen || !worker) return null;
 
@@ -70,6 +81,31 @@ export function WorkerAttendanceModal({
   };
 
   const tapTimeStr = formatTime(latestAttendance?.tapTime);
+
+  const getBundleWorkerLabel = (b: any) => {
+    // Resolve assigned worker (nested object or fallback to allWorkers list)
+    const assignedWorker =
+      b.currentWorker ||
+      (allWorkers ? allWorkers.find((w: any) => w.id === b.currentWorkerId) : null);
+
+    const workerFullName = assignedWorker
+      ? `${assignedWorker.firstName || ''} ${assignedWorker.lastName || ''}`.trim() || assignedWorker.employeeCode
+      : null;
+
+    if (b.status === 'IN_PROGRESS') {
+      if (workerFullName) {
+        return `(In Use by ${workerFullName})`;
+      }
+      return '(In Progress)';
+    }
+
+    if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED') {
+      return '(Completed)';
+    }
+
+    // Bundles in ready state (unassigned) do not need the redundant "(Ready for Production)" label
+    return '';
+  };
 
   const handleAction = () => {
     if (!isCheckedIn) {
@@ -238,16 +274,10 @@ export function WorkerAttendanceModal({
                 >
                   <option value="">-- Choose Bundle to Allocate --</option>
                   {availableBundles.map((b: any) => {
-                    const otherWorkerName = b.currentWorker
-                      ? `${b.currentWorker.firstName || ''} ${b.currentWorker.lastName || ''}`.trim() || b.currentWorker.employeeCode
-                      : null;
-                    const inUseLabel = otherWorkerName
-                      ? ` (In Use by ${otherWorkerName})`
-                      : ` (${b.status === 'CREATED' ? 'Ready' : b.status})`;
-
+                    const statusLabel = getBundleWorkerLabel(b);
                     return (
                       <option key={b.id} value={b.id}>
-                        {b.bundleNumber} — {b.quantity} Pcs Batch{inUseLabel}
+                        {b.bundleNumber} — {b.quantity} Pcs Batch{statusLabel ? ` ${statusLabel}` : ''}
                       </option>
                     );
                   })}
@@ -286,7 +316,7 @@ export function WorkerAttendanceModal({
                 onClick={() => {
                   if (!isCheckedIn) {
                     // 1. Check IN worker first
-                    onToggleAttendance(worker.id);
+                    onToggleAttendance(worker.id, selectedBundleId);
                   } else if (selectedBundleId && onClaimBundle) {
                     // 2. Allocate bundle to present worker
                     onClaimBundle(selectedBundleId, worker.id);

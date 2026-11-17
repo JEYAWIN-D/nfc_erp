@@ -1,26 +1,29 @@
 import prisma from "../../../config/prisma";
-import { TaskStatus } from "@prisma/client";
+import { TaskStatus, OrderStatus } from "@prisma/client";
 import { CreateTaskDTO, UpdateTaskDTO, PublishPlanDTO } from "../dto/planning.dto";
 import { resourceAvailabilityService } from "./resource-availability.service";
 import { validateAssignmentInput, validateAssignmentInputBulk } from "../../assignment/service/assignment.service";
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
-import { iotCommandService } from "../../iot/service/iot-command.service";
 
 export class PlanningService {
   private async generateUniqueTaskIds(tx: any, count: number): Promise<string[]> {
-    const maxTask = await tx.productionTask.findFirst({ orderBy: { id: 'desc' } });
+    const prefix = `TSK-${new Date().getFullYear()}${(new Date().getMonth()+1).toString().padStart(2, '0')}-`;
+    const existing = await tx.productionTask.findMany({
+      where: { taskId: { startsWith: prefix } },
+      select: { taskId: true }
+    });
+    const existingSet = new Set(existing.map((t: any) => t.taskId));
+    const maxTask = await tx.productionTask.findFirst({ orderBy: { id: 'desc' }, select: { id: true } });
     let nextId = (maxTask?.id || 0) + 1;
-    const taskIds = [];
+    const taskIds: string[] = [];
     for (let i = 0; i < count; i++) {
-      for (let attempt = 0; attempt < 5; attempt++) {
-        const taskIdStr = `TSK-${new Date().getFullYear()}${(new Date().getMonth()+1).toString().padStart(2, '0')}-${nextId.toString().padStart(4, '0')}`;
-        const exists = await tx.productionTask.findUnique({ where: { taskId: taskIdStr } });
-        if (!exists) {
+      for (let attempt = 0; attempt < 50; attempt++) {
+        const taskIdStr = `${prefix}${nextId.toString().padStart(4, '0')}`;
+        nextId++;
+        if (!existingSet.has(taskIdStr)) {
+          existingSet.add(taskIdStr);
           taskIds.push(taskIdStr);
-          nextId++;
           break;
-        } else {
-          nextId++;
         }
       }
     }
@@ -29,22 +32,25 @@ export class PlanningService {
   }
 
   private async generateUniqueBundleNumbers(tx: any, orderNumber: string, count: number): Promise<string[]> {
-    let currentCount = await tx.bundle.count({ where: { productionOrder: { orderNumber } } });
-    const bundleNumbers = [];
+    const existing = await tx.bundle.findMany({
+      where: { productionOrder: { orderNumber } },
+      select: { bundleNumber: true }
+    });
+    const existingSet = new Set(existing.map((b: any) => b.bundleNumber));
+    let currentCount = existing.length;
+    const bundleNumbers: string[] = [];
     for (let i = 0; i < count; i++) {
-      let found = false;
-      for (let attempt = 0; attempt < 10; attempt++) {
+      for (let attempt = 0; attempt < 50; attempt++) {
         currentCount++;
         const bundleNumber = `${orderNumber}-B${currentCount.toString().padStart(3, '0')}`;
-        const exists = await tx.bundle.findUnique({ where: { bundleNumber } });
-        if (!exists) {
+        if (!existingSet.has(bundleNumber)) {
+          existingSet.add(bundleNumber);
           bundleNumbers.push(bundleNumber);
-          found = true;
           break;
         }
       }
-      if (!found) throw new Error("Could not generate a unique bundle number, please retry");
     }
+    if (bundleNumbers.length !== count) throw new Error("Could not generate a unique bundle number, please retry");
     return bundleNumbers;
   }
   async getDashboardMetrics() {
@@ -80,16 +86,21 @@ export class PlanningService {
     };
   }
 
-  async getAllTasks() {
+  async getAllTasks(filter?: { shiftId?: number; productionOrderId?: number }) {
     return prisma.productionTask.findMany({
+      where: {
+        ...(filter?.shiftId ? { shiftId: filter.shiftId } : {}),
+        ...(filter?.productionOrderId ? { productionOrderId: filter.productionOrderId } : {}),
+      },
       include: {
         productionOrder: true,
         operation: true,
         department: true,
         machine: true,
         worker: true,
+        shift: true,
       },
-      orderBy: { priority: "desc" },
+      orderBy: [{ shiftId: "asc" }, { priority: "desc" }, { sequenceOrder: "asc" }],
     });
   }
 
@@ -102,6 +113,7 @@ export class PlanningService {
         department: true,
         machine: true,
         worker: true,
+        shift: true,
       },
     });
   }
@@ -133,8 +145,10 @@ export class PlanningService {
         'PLANNED': ['ASSIGNED', 'CREATED'],
         'ASSIGNED': ['ACCEPTED', 'RUNNING', 'PLANNED'],
         'ACCEPTED': ['RUNNING', 'ASSIGNED'],
-        'RUNNING': ['COMPLETED', 'ASSIGNED', 'ACCEPTED'],
-        'COMPLETED': ['CLOSED'],
+        'RUNNING': ['COMPLETED', 'ASSIGNED', 'QC', 'ACCEPTED'],
+        'COMPLETED': ['QC', 'TRANSFERRED', 'CLOSED'],
+        'QC': ['COMPLETED', 'TRANSFERRED', 'RUNNING'],
+        'TRANSFERRED': ['CLOSED'],
         'CLOSED': []
       };
 
@@ -152,9 +166,9 @@ export class PlanningService {
     });
   }
 
-  async getResourceAvailability() {
-    const workers = await resourceAvailabilityService.getAvailableWorkers();
-    const machines = await resourceAvailabilityService.getAvailableMachines();
+  async getResourceAvailability(shiftId?: number) {
+    const workers = await resourceAvailabilityService.getAvailableWorkers({ shiftId });
+    const machines = await resourceAvailabilityService.getAvailableMachines({ shiftId });
     return { workers, machines };
   }
 
@@ -261,6 +275,11 @@ export class PlanningService {
         const bundleNumbers = await this.generateUniqueBundleNumbers(tx, order.orderNumber, data.bundles.length);
         let bundleIdx = 0;
         
+        const firstOpId = data.operations?.[0] || null;
+        const firstAssignment = (data.assignments && firstOpId)
+          ? data.assignments.find(a => a.operationId === firstOpId) || data.assignments[0]
+          : data.assignments?.[0];
+
         const CHUNK_SIZE = 100;
         for (let i = 0; i < data.bundles.length; i += CHUNK_SIZE) {
           const chunkBundles = data.bundles.slice(i, i + CHUNK_SIZE);
@@ -273,7 +292,10 @@ export class PlanningService {
                 bundleNumber,
                 productionOrderId: order.id,
                 quantity: Math.max(1, Math.floor(b.quantity)),
-                status: "CREATED"
+                status: "CREATED",
+                currentOperationId: firstOpId,
+                currentMachineId: null,
+                currentWorkerId: null
               };
             })
           });
@@ -392,6 +414,18 @@ export class PlanningService {
       if (data.operations && data.operations.length > 0) {
         const defaultDept = await tx.department.findFirst();
         const deptId = defaultDept?.id || 1;
+
+        // Prevent duplicate tasks: clean up previous unstarted tasks for this order in the planned shift(s)
+        const targetShiftIds = [...new Set(data.assignments.map(a => a.shiftId || defaultShiftId!))];
+        if (targetShiftIds.length > 0) {
+          await tx.productionTask.deleteMany({
+            where: {
+              productionOrderId: order.id,
+              shiftId: { in: targetShiftIds },
+              status: { in: ['CREATED', 'PLANNED', 'ASSIGNED'] }
+            }
+          });
+        }
         
         let totalTasksNeeded = 0;
         data.operations.forEach(opId => {
@@ -402,12 +436,16 @@ export class PlanningService {
         const generatedTaskIds = await this.generateUniqueTaskIds(tx, totalTasksNeeded);
         let idIndex = 0;
         
+        const ops = await tx.operation.findMany({ where: { id: { in: data.operations } } });
+        const opMap = new Map(ops.map((o: any) => [o.id, o]));
         const taskData = [];
         
         for (const opId of data.operations) {
+          const opOrderObj = data.operationOrder?.find(o => o.operationId === opId);
+          const seqOrder = opOrderObj ? opOrderObj.stepOrder : 0;
           const assignmentsForOp = data.assignments.filter(a => a.operationId === opId);
-          const op = await tx.operation.findUnique({ where: { id: opId } });
-          const actualDeptId = (op as any)?.departmentId || deptId;
+          const op = opMap.get(opId);
+          const actualDeptId = op?.departmentId || deptId;
           const estimatedTime = op ? Math.ceil(order.plannedQuantity * op.standardMinuteValue) : 60;
 
           if (assignmentsForOp.length > 0) {
@@ -426,19 +464,23 @@ export class PlanningService {
                 shiftId: assignment.shiftId || defaultShiftId!,
                 targetQuantity: splitQuantity,
                 estimatedTime: splitTime,
+                sequenceOrder: seqOrder,
                 status: "ASSIGNED" as const,
                 priority: order.priority
               });
             }
           } else {
             const taskId = generatedTaskIds[idIndex++];
+            const fallbackShiftId = (data.assignments && data.assignments[0]?.shiftId) || defaultShiftId || null;
             taskData.push({
                 taskId,
                 productionOrderId: order.id,
                 operationId: opId,
                 departmentId: actualDeptId,
+                shiftId: fallbackShiftId,
                 targetQuantity: order.plannedQuantity,
                 estimatedTime,
+                sequenceOrder: seqOrder,
                 status: "PLANNED" as const,
                 priority: order.priority
             });
@@ -450,21 +492,13 @@ export class PlanningService {
         }
       }
 
-      // 2.6 Update displayOrder on Operation if operationOrder is provided
-      if (data.operationOrder && data.operationOrder.length > 0) {
-        for (const opOrder of data.operationOrder) {
-          await tx.operation.update({
-            where: { id: opOrder.operationId },
-            data: { displayOrder: opOrder.stepOrder }
-          });
-        }
-      }
+      // 2.6 (Removed: displayOrder update on Operation is no longer needed since sequenceOrder is per-task)
 
-      // 3. Mark Production Order as IN_PROGRESS (Active on IoT floor)
+      // 3. Mark Production Order as READY_FOR_PRODUCTION
       if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
         await tx.productionOrder.update({
           where: { id: order.id },
-          data: { status: "IN_PROGRESS" }
+          data: { status: OrderStatus.READY_FOR_PRODUCTION }
         });
       }
 
@@ -495,7 +529,7 @@ export class PlanningService {
         assignmentsCreated: createdAssignments.length,
         createdAssignments: createdAssignments
       };
-    }, { timeout: 30000, isolationLevel: 'Serializable' })
+    }, { timeout: 90000, maxWait: 15000 })
     .catch((error: any) => {
       if (error.code === 'P2034') {
         throw new Error("Transaction conflict occurred. Please retry.");
@@ -507,50 +541,16 @@ export class PlanningService {
       result.createdAssignments.forEach((assignment: any) => {
         websocketService.publish(WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, assignment);
       });
-
-      // Dispatch two-way IoT Configuration Commands for each allocated seat & machine
-      for (const assignment of result.createdAssignments) {
-        try {
-          const machine = await prisma.machine.findUnique({
-            where: { id: assignment.machineId },
-            include: { terminal: true, room: true }
-          });
-          const worker = await prisma.worker.findUnique({
-            where: { id: assignment.workerId }
-          });
-          if (machine?.terminal) {
-            const seatId = `R${machine.rowIndex || 1}-S${machine.positionIndex || 1}`;
-            await iotCommandService.sendCommand({
-              commandType: "MACHINE_ALLOCATION_UPDATE",
-              deviceId: machine.terminal.terminalCode,
-              machineId: machine.id,
-              seatId,
-              orderId: data.productionOrderId,
-              operationId: assignment.operationId,
-              staffId: worker?.id,
-              nfcId: worker?.nfcCardId || undefined,
-              configurationVersion: 1,
-              payload: {
-                room_id: machine.room?.name || "Room A",
-                row_id: `ROW-${machine.rowIndex || 1}`,
-                seat_id: seatId,
-                machine_code: machine.machineCode,
-                worker_name: worker ? `${worker.firstName} ${worker.lastName}` : null
-              }
-            });
-          }
-        } catch (cmdErr) {
-          console.warn("Failed to dispatch IoT command for assignment:", cmdErr);
-        }
-      }
-
       // Remove it from the final result sent to the client to save bandwidth
       delete (result as any).createdAssignments;
     }
     
     websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, {});
+    websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, {});
     websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
     websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+    websocketService.publish("production-order.updated", { orderId: data.productionOrderId });
 
     return result;
   }

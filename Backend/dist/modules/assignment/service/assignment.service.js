@@ -81,6 +81,29 @@ async function validateAssignmentInputBulk(tx, assignments) {
         if (!shift)
             errors.push(`Shift (ID ${data.shiftId}) not found`);
     }
+    // Check for duplicate assignments in the same shift within this batch
+    const machineShiftSeen = new Map();
+    const workerShiftSeen = new Map();
+    for (const a of assignments) {
+        const msKey = `${a.machineId}_${a.shiftId}`;
+        if (machineShiftSeen.has(msKey)) {
+            const machine = machineMap.get(a.machineId);
+            const shift = shiftMap.get(a.shiftId);
+            const machineName = machine?.machineCode || `Machine ID ${a.machineId}`;
+            const shiftName = shift?.shiftName || `Shift ID ${a.shiftId}`;
+            errors.push(`Shift duplication conflict: Machine ${machineName} is assigned multiple times in ${shiftName}. A machine can only have one active operation per shift.`);
+        }
+        machineShiftSeen.set(msKey, a.machineId);
+        const wsKey = `${a.workerId}_${a.shiftId}`;
+        if (workerShiftSeen.has(wsKey)) {
+            const worker = workerMap.get(a.workerId);
+            const shift = shiftMap.get(a.shiftId);
+            const workerName = worker ? `${worker.firstName} ${worker.lastName} (${worker.employeeCode})` : `Worker ID ${a.workerId}`;
+            const shiftName = shift?.shiftName || `Shift ID ${a.shiftId}`;
+            errors.push(`Shift duplication conflict: Worker ${workerName} is assigned multiple times in ${shiftName}. A worker can only have one active assignment per shift.`);
+        }
+        workerShiftSeen.set(wsKey, a.workerId);
+    }
     if (errors.length > 0) {
         throw new Error(`Plan validation failed:\n${errors.join('\n')}`);
     }

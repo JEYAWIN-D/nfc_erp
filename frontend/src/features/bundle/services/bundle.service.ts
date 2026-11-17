@@ -38,8 +38,11 @@ export const mapBundleAPIToUI = (apiData: BundleAPI): Bundle => {
     const lastLog = apiData.stageLogs[apiData.stageLogs.length - 1];
     operationName = lastLog.operation?.operationName || lastLog.operation?.name;
   }
+  if (!operationName && (apiData as any).productionTasks && (apiData as any).productionTasks.length > 0) {
+    operationName = (apiData as any).productionTasks[0].operation?.operationName || (apiData as any).productionTasks[0].operation?.name;
+  }
   if (!operationName) {
-    operationName = 'Unassigned';
+    operationName = 'Sewing Operation';
   }
 
   // Resolve worker name
@@ -52,6 +55,13 @@ export const mapBundleAPIToUI = (apiData: BundleAPI): Bundle => {
       workerName = `${lastLog.operator.firstName} ${lastLog.operator.lastName}`;
     }
   }
+  if (!workerName && (apiData as any).productionTasks?.[0]?.worker) {
+    const tw = (apiData as any).productionTasks[0].worker;
+    workerName = `${tw.firstName} ${tw.lastName}`;
+  }
+
+  const rawPriority = (apiData as any).productionOrder?.priority;
+  const mappedPriority: BundlePriority = rawPriority === 1 ? 'high' : (rawPriority === 2 ? 'urgent' : 'medium');
 
   return {
     id: apiData.id.toString(),
@@ -61,13 +71,13 @@ export const mapBundleAPIToUI = (apiData: BundleAPI): Bundle => {
     customerName: customer,
     styleNumber: style,
     operation: operationName,
-    department: apiData.currentWorker?.department?.name || apiData.currentMachine?.department?.name || 'Unassigned',
+    department: apiData.currentWorker?.department?.name || apiData.currentMachine?.department?.name || (apiData as any).productionTasks?.[0]?.department?.name || 'Sewing',
     targetPieces: apiData.quantity,
     completedPieces: apiData.completedQuantity,
-    defectivePieces: 0, // Mock fallback for UI
-    currentWorker: workerName,
-    currentMachine: machineLabel,
-    priority: "medium" as BundlePriority, // Fallback for now
+    defectivePieces: 0,
+    currentWorker: workerName || undefined,
+    currentMachine: machineLabel || ((apiData as any).productionTasks?.[0]?.machine?.machineCode ?? 'Floor Machine'),
+    priority: mappedPriority,
     status: statusMap[apiData.status] || "in_progress",
     startedTime: (apiData.stageLogs && apiData.stageLogs.length > 0) ? apiData.stageLogs[0].inTime : apiData.createdAt,
     completedTime: (apiData.status === 'COMPLETED' || apiData.status === 'QC_COMPLETED') ? apiData.updatedAt : (apiData.stageLogs && apiData.stageLogs.length > 0 && apiData.stageLogs[apiData.stageLogs.length - 1].outTime) ? (apiData.stageLogs[apiData.stageLogs.length - 1].outTime ?? undefined) : undefined,

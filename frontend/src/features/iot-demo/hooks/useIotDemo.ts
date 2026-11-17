@@ -99,12 +99,32 @@ export function useIotDemo() {
     };
   }, [queryClient, addLog]);
 
+  // Synchronize all dependent modules across the ERP
+  const invalidateAllModules = () => {
+    queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
+    queryClient.invalidateQueries({ queryKey: ['attendances'] });
+    queryClient.invalidateQueries({ queryKey: ['machines'] });
+    queryClient.invalidateQueries({ queryKey: ['workers'] });
+    queryClient.invalidateQueries({ queryKey: ['bundles'] });
+    queryClient.invalidateQueries({ queryKey: ['assignments'] });
+    queryClient.invalidateQueries({ queryKey: ['production-orders'] });
+    queryClient.invalidateQueries({ queryKey: ['planning'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+    queryClient.invalidateQueries({ queryKey: ['tags'] });
+    queryClient.invalidateQueries({ queryKey: ['stage-logs'] });
+    queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
+    queryClient.invalidateQueries({ queryKey: ['qc'] });
+    import('@/features/machine/store/machine.store').then(m => {
+      m.useMachineStore.getState().triggerRefresh();
+    });
+  };
+
   // Mutations
   const toggleWorkerMutation = useMutation({
     mutationFn: (workerId: number) => strategy.toggleWorker(workerId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      queryClient.invalidateQueries({ queryKey: ['attendances'] });
+      invalidateAllModules();
     },
   });
 
@@ -112,7 +132,7 @@ export function useIotDemo() {
     mutationFn: ({ machineId, targetStatus }: { machineId: number; targetStatus?: string }) =>
       strategy.toggleMachine(machineId, targetStatus),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
+      invalidateAllModules();
     },
   });
 
@@ -123,15 +143,14 @@ export function useIotDemo() {
       return strategy.advanceBundle(bundleId, workerId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
+      invalidateAllModules();
     },
   });
 
   const resetDemoMutation = useMutation({
     mutationFn: (productionOrderId?: number) => strategy.resetDemo(productionOrderId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      queryClient.invalidateQueries({ queryKey: ['attendances'] });
+      invalidateAllModules();
       useIotDemoStore.getState().clearLogs();
     },
   });

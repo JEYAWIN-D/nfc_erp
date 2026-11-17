@@ -24,7 +24,7 @@ export function BundleDemoCard({
   const totalQty = bundle.quantity || 10;
   const percent = Math.min(100, Math.round((completedQty / totalQty) * 100));
 
-  const currentWorker = bundle.currentWorker;
+  const currentWorker = bundle.currentWorker || presentWorkers.find((w: any) => w.id === bundle.currentWorkerId);
   const assignedWorkerName = currentWorker
     ? `${currentWorker.firstName || ''} ${currentWorker.lastName || ''}`.trim() || currentWorker.employeeCode
     : null;
@@ -110,8 +110,8 @@ export function BundleDemoCard({
         </span>
       </div>
 
-      {/* In Use By Worker Indicator */}
-      {assignedWorkerName ? (
+      {/* In Use By Worker Indicator - only displayed when bundle is active IN_PROGRESS */}
+      {status === 'IN_PROGRESS' && assignedWorkerName ? (
         <div className="my-2 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between text-[10px]">
           <span className="text-emerald-400 font-bold flex items-center gap-1">
             <UserCheck className="w-3 h-3 text-emerald-400 shrink-0" />

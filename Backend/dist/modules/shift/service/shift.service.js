@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ShiftService = void 0;
 const shift_repository_1 = require("../repository/shift.repository");
+const client_1 = require("@prisma/client");
 class ShiftService {
     repository = new shift_repository_1.ShiftRepository();
     calculateHours(start, end) {
@@ -30,6 +31,17 @@ class ShiftService {
         const existingName = await this.repository.findByName(data.shiftName);
         if (existingName) {
             throw new Error("Shift Name already exists");
+        }
+        const prisma = require("../../../config/prisma").default;
+        const duplicateTiming = await prisma.shift.findFirst({
+            where: {
+                startTime: data.startTime,
+                endTime: data.endTime,
+                status: client_1.RecordStatus.ACTIVE
+            }
+        });
+        if (duplicateTiming) {
+            throw new Error(`An active shift (${duplicateTiming.shiftName}) already exists with identical working hours (${data.startTime} - ${data.endTime})`);
         }
         const workingHours = this.calculateWorkingHours(data.startTime, data.endTime, data.breakStart, data.breakEnd);
         return await this.repository.create({ ...data, workingHours });

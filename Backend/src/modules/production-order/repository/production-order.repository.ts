@@ -91,12 +91,87 @@ export class ProductionOrderRepository {
   }
 
   async delete(id: number) {
-    // Cascading delete associated production tasks, stage logs, tags, qc logs, bundles, and order
-    await prisma.productionTask.deleteMany({ where: { productionOrderId: id } });
-    await prisma.bundleStageLog.deleteMany({ where: { bundle: { productionOrderId: id } } });
-    await prisma.bundleTagAssignment.deleteMany({ where: { bundle: { productionOrderId: id } } });
-    await prisma.qCCheckLog.deleteMany({ where: { bundle: { productionOrderId: id } } });
-    await prisma.bundle.deleteMany({ where: { productionOrderId: id } });
-    return prisma.productionOrder.delete({ where: { id } });
+    // 1. Find all bundles associated with this production order
+    const bundles = await prisma.bundle.findMany({
+      where: { productionOrderId: id },
+      select: { id: true },
+    });
+    const bundleIds = bundles.map((b) => b.id);
+
+    if (bundleIds.length > 0) {
+      // 2. Remove rework records for these bundles
+      try {
+        await prisma.$executeRawUnsafe(
+          'DELETE FROM rework_records WHERE "bundleId" = ANY($1)',
+          bundleIds
+        );
+      } catch (e) {
+        console.warn("Could not delete from rework_records:", e);
+      }
+
+      // 3. Delete QC check logs
+      await prisma.qCCheckLog.deleteMany({
+        where: { bundleId: { in: bundleIds } },
+      });
+
+      // 4. Delete stage logs
+      await prisma.bundleStageLog.deleteMany({
+        where: { bundleId: { in: bundleIds } },
+      });
+
+      // 5. Release physical RFID tags assigned to these bundles
+      await prisma.bundleTagAssignment.updateMany({
+        where: { bundleId: { in: bundleIds } },
+        data: {
+          bundleId: null,
+          status: 'AVAILABLE',
+          releasedAt: new Date(),
+        },
+      });
+
+      // 6. Delete tasks referencing these bundles or order
+      await prisma.productionTask.deleteMany({
+        where: {
+          OR: [
+            { productionOrderId: id },
+            { bundleId: { in: bundleIds } },
+          ],
+        },
+      });
+
+      // 7. Delete bundles
+      await prisma.bundle.deleteMany({
+        where: { id: { in: bundleIds } },
+      });
+    } else {
+      // If no bundles, just delete production tasks
+      await prisma.productionTask.deleteMany({
+        where: { productionOrderId: id },
+      });
+    }
+
+    // 8. Delete ERP sync logs if any exist
+    try {
+      await prisma.$executeRawUnsafe(
+        'DELETE FROM erp_sync_logs WHERE "orderId" = $1',
+        id
+      );
+    } catch (e) {
+      console.warn("Could not delete from erp_sync_logs:", e);
+    }
+
+    // 9. Delete activity logs referencing this order
+    try {
+      await prisma.activityLog.deleteMany({
+        where: { productionOrderId: id },
+      });
+    } catch (e) {
+      console.warn("Could not delete from activity_logs:", e);
+    }
+
+    // 10. Delete the production order
+    return prisma.productionOrder.delete({
+      where: { id },
+    });
   }
 }
