@@ -259,6 +259,7 @@ export default function PlanningCenterPage() {
     const availableMachines = resources.machines.filter((m: any) => (m.assignments?.length || 0) === 0);
     let machineIndex = 0;
     const usedWorkerIds = new Set<number>();
+    const usedMachineIds = new Set<number>();
 
     const activeOps = operations
       .filter(op => selectedOperations.includes(Number(op.id)))
@@ -287,8 +288,13 @@ export default function PlanningCenterPage() {
         }
         
         let mId = null;
-        if(machineIndex < availableMachines.length) {
-          mId = availableMachines[machineIndex++].id;
+        while (machineIndex < availableMachines.length) {
+          const candidate = availableMachines[machineIndex++];
+          if (candidate && !usedMachineIds.has(candidate.id)) {
+            usedMachineIds.add(candidate.id);
+            mId = candidate.id;
+            break;
+          }
         }
 
         if (wId !== null && mId !== null) {
@@ -355,9 +361,51 @@ export default function PlanningCenterPage() {
       }
     }
 
-    // Validate no duplicate machine or worker assignments within the shift
-    const machineShiftMap = new Map<number, string>();
-    const workerShiftMap = new Map<number, string>();
+    // 1. Deduplicate intra-operation assignments (e.g. from draft artifacts or re-assigned seats)
+    // If a machine or worker is assigned multiple times to the SAME operation, keep the one with spatial coordinates.
+    const dedupedByOp: any[] = [];
+    const seenOpMachine = new Map<string, any>();
+    const seenOpWorker = new Map<string, any>();
+
+    for (const a of cleanAssignments) {
+      const mKey = `${a.operationId}-m-${a.machineId}`;
+      const wKey = `${a.operationId}-w-${a.workerId}`;
+      const existingM = seenOpMachine.get(mKey);
+      const existingW = seenOpWorker.get(wKey);
+
+      // If already seen within this operation, prefer the assignment that has spatial seat details
+      if (existingM) {
+        if (a.roomId !== undefined && existingM.roomId === undefined) {
+          const idx = dedupedByOp.indexOf(existingM);
+          if (idx !== -1) dedupedByOp[idx] = a;
+          seenOpMachine.set(mKey, a);
+        }
+        continue;
+      }
+
+      if (existingW) {
+        if (a.roomId !== undefined && existingW.roomId === undefined) {
+          const idx = dedupedByOp.indexOf(existingW);
+          if (idx !== -1) dedupedByOp[idx] = a;
+          seenOpWorker.set(wKey, a);
+        }
+        continue;
+      }
+
+      seenOpMachine.set(mKey, a);
+      seenOpWorker.set(wKey, a);
+      dedupedByOp.push(a);
+    }
+
+    if (dedupedByOp.length < cleanAssignments.length) {
+      const removedDups = cleanAssignments.length - dedupedByOp.length;
+      toast.info(`Cleaned ${removedDups} duplicate allocation(s) within the same operation.`);
+      cleanAssignments = dedupedByOp;
+    }
+
+    // 2. Validate no cross-operation shift conflict (a machine or worker cannot be in TWO DIFFERENT operations in the same shift)
+    const machineShiftMap = new Map<number, { opName: string, opId: number }>();
+    const workerShiftMap = new Map<number, { opName: string, opId: number }>();
 
     for (const a of cleanAssignments) {
       const mId = Number(a.machineId);
@@ -367,24 +415,28 @@ export default function PlanningCenterPage() {
 
       if (mId) {
         if (machineShiftMap.has(mId)) {
-          const prevOp = machineShiftMap.get(mId);
-          const mObj = resources?.machines?.find((m: any) => Number(m.id) === mId);
-          const mCode = mObj?.machineCode || `Machine ID ${mId}`;
-          toast.error(`Shift Duplication Conflict: Machine "${mCode}" is assigned to both "${prevOp}" and "${op}" in this shift. A machine can only have one active operation per shift.`);
-          return;
+          const prev = machineShiftMap.get(mId)!;
+          if (prev.opId !== Number(a.operationId)) {
+            const mObj = resources?.machines?.find((m: any) => Number(m.id) === mId);
+            const mCode = mObj?.machineCode || `Machine ID ${mId}`;
+            toast.error(`Shift Duplication Conflict: Machine "${mCode}" is assigned to both "${prev.opName}" and "${op}" in this shift. A machine can only have one active operation per shift.`);
+            return;
+          }
         }
-        machineShiftMap.set(mId, op);
+        machineShiftMap.set(mId, { opName: op, opId: Number(a.operationId) });
       }
 
       if (wId) {
         if (workerShiftMap.has(wId)) {
-          const prevOp = workerShiftMap.get(wId);
-          const wObj = resources?.workers?.find((w: any) => Number(w.id) === wId);
-          const wName = wObj ? `${wObj.firstName} ${wObj.lastName}` : `Worker ID ${wId}`;
-          toast.error(`Shift Duplication Conflict: Worker "${wName}" is assigned to both "${prevOp}" and "${op}" in this shift. A worker can only have one active assignment per shift.`);
-          return;
+          const prev = workerShiftMap.get(wId)!;
+          if (prev.opId !== Number(a.operationId)) {
+            const wObj = resources?.workers?.find((w: any) => Number(w.id) === wId);
+            const wName = wObj ? `${wObj.firstName} ${wObj.lastName}` : `Worker ID ${wId}`;
+            toast.error(`Shift Duplication Conflict: Worker "${wName}" is assigned to both "${prev.opName}" and "${op}" in this shift. A worker can only have one active assignment per shift.`);
+            return;
+          }
         }
-        workerShiftMap.set(wId, op);
+        workerShiftMap.set(wId, { opName: op, opId: Number(a.operationId) });
       }
     }
 

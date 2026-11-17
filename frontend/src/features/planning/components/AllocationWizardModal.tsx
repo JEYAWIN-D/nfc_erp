@@ -52,10 +52,14 @@ export function AllocationWizardModal({
     const ids = new Set<number>();
     Object.entries(allAssignments).forEach(([opIdStr, allocs]) => {
       if (Number(opIdStr) !== Number(activeOperationId)) {
-        allocs.forEach(a => ids.add(Number(a.machineId)));
+        (allocs || []).forEach(a => {
+          if (a.machineId) ids.add(Number(a.machineId));
+        });
       }
     });
-    allocations.forEach(a => ids.add(Number(a.machineId)));
+    allocations.forEach(a => {
+      if (a.machineId) ids.add(Number(a.machineId));
+    });
     return ids;
   }, [allAssignments, activeOperationId, allocations]);
 
@@ -63,10 +67,14 @@ export function AllocationWizardModal({
     const ids = new Set<number>();
     Object.entries(allAssignments).forEach(([opIdStr, allocs]) => {
       if (Number(opIdStr) !== Number(activeOperationId)) {
-        allocs.forEach(a => ids.add(Number(a.workerId)));
+        (allocs || []).forEach(a => {
+          if (a.workerId) ids.add(Number(a.workerId));
+        });
       }
     });
-    allocations.forEach(a => ids.add(Number(a.workerId)));
+    allocations.forEach(a => {
+      if (a.workerId) ids.add(Number(a.workerId));
+    });
     return ids;
   }, [allAssignments, activeOperationId, allocations]);
 
@@ -179,14 +187,31 @@ export function AllocationWizardModal({
 
   useEffect(() => {
     if (isOpen) {
-      // Map initial allocations if they have positional data
-      const mapped = initialAllocations.filter(a => a.roomId !== undefined && a.roomId !== null).map(a => ({
-         machineId: a.machineId,
-         workerId: a.workerId,
-         roomId: a.roomId!,
-         rowIndex: a.rowIndex!,
-         positionIndex: a.positionIndex!
-      }));
+      // Map initial allocations if they have positional data, deduplicating by machineId, workerId, and seat
+      const seenMachines = new Set<number>();
+      const seenWorkers = new Set<number>();
+      const seenSeats = new Set<string>();
+      const mapped: { machineId: number, workerId: number, roomId: string | number, rowIndex: number, positionIndex: number }[] = [];
+
+      for (const a of initialAllocations) {
+        if (a.roomId !== undefined && a.roomId !== null) {
+          const mId = Number(a.machineId);
+          const wId = Number(a.workerId);
+          const seatKey = `${String(a.roomId)}-${Number(a.rowIndex)}-${Number(a.positionIndex)}`;
+          if (!seenMachines.has(mId) && !seenWorkers.has(wId) && !seenSeats.has(seatKey)) {
+            seenMachines.add(mId);
+            seenWorkers.add(wId);
+            seenSeats.add(seatKey);
+            mapped.push({
+              machineId: mId,
+              workerId: wId,
+              roomId: a.roomId,
+              rowIndex: Number(a.rowIndex),
+              positionIndex: Number(a.positionIndex)
+            });
+          }
+        }
+      }
       setAllocations(mapped);
       setActiveSelectingSeat(null);
       setSelectedMachineForSeat(null);
@@ -194,10 +219,10 @@ export function AllocationWizardModal({
   }, [isOpen, initialAllocations]);
 
   const handleSeatClick = (roomId: string | number, rowIndex: number, positionIndex: number, label: string) => {
-    const isAlreadyAssigned = allocations.some(a => String(a.roomId) === String(roomId) && a.rowIndex === rowIndex && a.positionIndex === positionIndex);
+    const isAlreadyAssigned = allocations.some(a => String(a.roomId) === String(roomId) && Number(a.rowIndex) === Number(rowIndex) && Number(a.positionIndex) === Number(positionIndex));
     if (isAlreadyAssigned) {
       // Unassign
-      setAllocations(prev => prev.filter(a => !(String(a.roomId) === String(roomId) && a.rowIndex === rowIndex && a.positionIndex === positionIndex)));
+      setAllocations(prev => prev.filter(a => !(String(a.roomId) === String(roomId) && Number(a.rowIndex) === Number(rowIndex) && Number(a.positionIndex) === Number(positionIndex))));
     } else {
       // Open selection popover for this seat
       setActiveSelectingSeat({ roomId, rowIndex, positionIndex, label });
@@ -211,17 +236,27 @@ export function AllocationWizardModal({
 
   const handleWorkerSelect = (workerId: number) => {
     if (!activeSelectingSeat || !selectedMachineForSeat) return;
+    const selectedMachineId = Number(selectedMachineForSeat.id);
+    const selectedWorkerId = Number(workerId);
     
-    setAllocations(prev => [
-      ...prev,
-      { 
-        machineId: selectedMachineForSeat.id, 
-        workerId, 
-        roomId: activeSelectingSeat.roomId, 
-        rowIndex: activeSelectingSeat.rowIndex, 
-        positionIndex: activeSelectingSeat.positionIndex 
-      }
-    ]);
+    setAllocations(prev => {
+      // Remove any allocation that already used this machine, worker, or seat
+      const cleaned = prev.filter(a => 
+        Number(a.machineId) !== selectedMachineId &&
+        Number(a.workerId) !== selectedWorkerId &&
+        !(String(a.roomId) === String(activeSelectingSeat.roomId) && Number(a.rowIndex) === Number(activeSelectingSeat.rowIndex) && Number(a.positionIndex) === Number(activeSelectingSeat.positionIndex))
+      );
+      return [
+        ...cleaned,
+        { 
+          machineId: selectedMachineId, 
+          workerId: selectedWorkerId, 
+          roomId: activeSelectingSeat.roomId, 
+          rowIndex: Number(activeSelectingSeat.rowIndex), 
+          positionIndex: Number(activeSelectingSeat.positionIndex) 
+        }
+      ];
+    });
     setActiveSelectingSeat(null); 
     setSelectedMachineForSeat(null);
   };
@@ -553,7 +588,7 @@ export function AllocationWizardModal({
                     
                     <div className="grid grid-cols-2 gap-3">
                       {filteredAndSortedMachines.map(m => {
-                      const isAllocatedLocally = allocations.some(a => a.machineId === m.id);
+                      const isAllocatedLocally = allocations.some(a => Number(a.machineId) === Number(m.id));
                       const isUsedByOtherOp = m.assignments?.some((a: any) => a._usedByOtherOp);
                       const isBusyGlobally = m.assignments && m.assignments.length > 0 && !isUsedByOtherOp;
                       const isAllocated = isAllocatedLocally || isBusyGlobally || isUsedByOtherOp;
