@@ -151,8 +151,29 @@ export const mapMachineAPIToUI = (data: MachineAPIResponse, latestAttendance?: a
 
 export const machineService = {
   async getMachines() {
-    const { data } = await apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>('/machines?limit=2000');
-    return data.data.data.map(m => mapMachineAPIToUI(m));
+    const [machinesRes, attendanceRes] = await Promise.all([
+      apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>('/machines?limit=2000'),
+      apiClient.get('/attendance/today').catch(() => ({ data: { data: [] } })),
+    ]);
+    const rawAttendances = attendanceRes.data?.data || attendanceRes.data || [];
+    const latestAttByWorker = new Map<number, any>();
+    if (Array.isArray(rawAttendances)) {
+      rawAttendances.forEach((att: any) => {
+        if (att.workerId) {
+          const existing = latestAttByWorker.get(att.workerId);
+          if (!existing || new Date(att.tapTime) > new Date(existing.tapTime)) {
+            latestAttByWorker.set(att.workerId, att);
+          }
+        }
+      });
+    }
+
+    const machinesList = machinesRes.data.data?.data || machinesRes.data.data || [];
+    return machinesList.map((m: any) => {
+      const activeWorkerId = m.assignments?.[0]?.workerId || m.productionTasks?.[0]?.workerId;
+      const latestAtt = activeWorkerId ? latestAttByWorker.get(activeWorkerId) : null;
+      return mapMachineAPIToUI(m, latestAtt);
+    });
   },
 
   async getMachine(id: string) {

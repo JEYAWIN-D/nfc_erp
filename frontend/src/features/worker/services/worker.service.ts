@@ -136,8 +136,18 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
 
 export const workerService = {
   async getWorkers() {
-    const { data } = await apiClient.get<{ success: boolean; data: { data: WorkerAPIResponse[] } }>('/workers?limit=2000');
-    return data.data.data.map(w => mapWorkerAPIToUI(w));
+    const [workersRes, attendanceRes] = await Promise.all([
+      apiClient.get<{ success: boolean; data: { data: WorkerAPIResponse[] } }>('/workers?limit=2000'),
+      apiClient.get('/attendance/today').catch(() => ({ data: { data: [] } }))
+    ]);
+    const rawAttendances = attendanceRes.data?.data || attendanceRes.data || [];
+    const workersList = workersRes.data.data?.data || workersRes.data.data || [];
+    return workersList.map((w: WorkerAPIResponse) => {
+      const workerAtts = Array.isArray(rawAttendances)
+        ? rawAttendances.filter((a: any) => a.workerId === w.id)
+        : [];
+      return mapWorkerAPIToUI(w, workerAtts);
+    });
   },
 
   async getWorker(id: string) {

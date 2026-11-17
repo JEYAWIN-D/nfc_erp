@@ -16,6 +16,10 @@ class BundleRepository {
                 currentOperation: true,
                 currentMachine: { include: { department: true, terminal: true } },
                 currentWorker: { include: { department: true } },
+                productionTasks: {
+                    include: { operation: true, worker: true, machine: true, department: true },
+                    take: 1
+                },
                 stageLogs: {
                     orderBy: { inTime: 'asc' },
                     include: { operation: true, operator: true }
@@ -35,6 +39,10 @@ class BundleRepository {
                 currentOperation: true,
                 currentMachine: { include: { department: true, terminal: true } },
                 currentWorker: { include: { department: true } },
+                productionTasks: {
+                    include: { operation: true, worker: true, machine: true, department: true },
+                    take: 1
+                },
                 stageLogs: {
                     orderBy: { inTime: 'asc' },
                     include: { operation: true, operator: true }

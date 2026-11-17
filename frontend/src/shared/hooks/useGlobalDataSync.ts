@@ -86,6 +86,9 @@ export function useGlobalDataSync() {
     socketService.on('machine.updated', handleMachineChange);
     socketService.on('machine.running', handleMachineChange);
     socketService.on('machine.idle', handleMachineChange);
+    socketService.on('machine.online', handleMachineChange);
+    socketService.on('machine.offline', handleMachineChange);
+    socketService.on('machine.created', handleMachineChange);
 
     socketService.on('assignment.created', handleAssignmentChange);
     socketService.on('assignment.updated', handleAssignmentChange);
@@ -93,11 +96,23 @@ export function useGlobalDataSync() {
 
     socketService.on('bundle.updated', handleBundleChange);
     socketService.on('bundle.created', handleBundleChange);
+    socketService.on('bundle.started', handleBundleChange);
+    socketService.on('bundle.completed', handleBundleChange);
+    socketService.on('bundle.transferred', handleBundleChange);
+
+    socketService.on('qc.completed', handleBundleChange);
+    socketService.on('qc.failed', handleBundleChange);
+    socketService.on('qc.updated', handleBundleChange);
+
+    socketService.on('worker.created', handleAttendanceChange);
+    socketService.on('worker.updated', handleAttendanceChange);
+    socketService.on('worker.status_changed', handleAttendanceChange);
 
     socketService.on('production-order.updated', handleOrderChange);
     socketService.on('order.updated', handleOrderChange);
 
     socketService.on('dashboard.refresh', handleFullRefresh);
+    socketService.on('dashboard.overview.updated', handleFullRefresh);
     socketService.on('dashboard.livefloor.updated', handleFullRefresh);
 
     return () => {
@@ -108,6 +123,9 @@ export function useGlobalDataSync() {
       socketService.off('machine.updated', handleMachineChange);
       socketService.off('machine.running', handleMachineChange);
       socketService.off('machine.idle', handleMachineChange);
+      socketService.off('machine.online', handleMachineChange);
+      socketService.off('machine.offline', handleMachineChange);
+      socketService.off('machine.created', handleMachineChange);
 
       socketService.off('assignment.created', handleAssignmentChange);
       socketService.off('assignment.updated', handleAssignmentChange);
@@ -115,11 +133,23 @@ export function useGlobalDataSync() {
 
       socketService.off('bundle.updated', handleBundleChange);
       socketService.off('bundle.created', handleBundleChange);
+      socketService.off('bundle.started', handleBundleChange);
+      socketService.off('bundle.completed', handleBundleChange);
+      socketService.off('bundle.transferred', handleBundleChange);
+
+      socketService.off('qc.completed', handleBundleChange);
+      socketService.off('qc.failed', handleBundleChange);
+      socketService.off('qc.updated', handleBundleChange);
+
+      socketService.off('worker.created', handleAttendanceChange);
+      socketService.off('worker.updated', handleAttendanceChange);
+      socketService.off('worker.status_changed', handleAttendanceChange);
 
       socketService.off('production-order.updated', handleOrderChange);
       socketService.off('order.updated', handleOrderChange);
 
       socketService.off('dashboard.refresh', handleFullRefresh);
+      socketService.off('dashboard.overview.updated', handleFullRefresh);
       socketService.off('dashboard.livefloor.updated', handleFullRefresh);
     };
   }, [queryClient]);

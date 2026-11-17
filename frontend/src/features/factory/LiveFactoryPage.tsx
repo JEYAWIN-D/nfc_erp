@@ -7,6 +7,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useMachineStore } from "../machine/store/machine.store";
 import { MachineDetailsDrawer } from "../machine/components/MachineDetailsDrawer";
 import { AddFloorDialog } from "../factory-layout/components/AddFloorDialog";
+import { AddRoomDialog } from "../factory-layout/components/AddRoomDialog";
 import { FloorDetailsDrawer } from "../factory-layout/components/FloorDetailsDrawer";
 import { floorService } from "../factory-layout/services/floor.service";
 import { toast } from "sonner";
@@ -19,6 +20,7 @@ export default function LiveFactoryPage() {
   const [search, setSearch] = useState("");
   const [userReset, setUserReset] = useState(false);
   const [isAddFloorOpen, setIsAddFloorOpen] = useState(false);
+  const [isAddRoomOpen, setIsAddRoomOpen] = useState(false);
   const [layoutFloor, setLayoutFloor] = useState<any>(null);
 
   const buildings = config?.buildings || [];
@@ -26,6 +28,10 @@ export default function LiveFactoryPage() {
 
   const selectedFloor = floors.find(f => f.id === selectedFloorId) || floors[0];
   const selectedRoom = selectedFloor?.rooms?.find(r => r.id === selectedRoomId);
+
+  const selectedFloorNumericId = selectedFloor 
+    ? Number(selectedFloor.id.replace(/\D/g, '')) || selectedFloor.floorNumber || 1 
+    : null;
 
   // Auto-select single main floor on initial mount unless user explicitly navigated back to Factory
   useEffect(() => {
@@ -112,9 +118,28 @@ export default function LiveFactoryPage() {
             />
           </div>
 
+          {selectedFloorId && (
+            <button
+              onClick={() => setIsAddRoomOpen(true)}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-lg shadow-blue-950/30 transition-all active:scale-95 shrink-0 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" /> Add Room
+            </button>
+          )}
+
+          {selectedFloorId && selectedFloorNumericId && (
+            <button
+              onClick={() => setLayoutFloor({ id: selectedFloorNumericId, name: selectedFloor.name, floorNumber: selectedFloor.floorNumber })}
+              className="flex items-center gap-1.5 bg-zinc-800 hover:bg-zinc-700 text-white font-medium px-3 py-2 rounded-xl text-xs transition-all active:scale-95 shrink-0 border border-white/10 cursor-pointer"
+              title="Manage Floor & Rooms"
+            >
+              <Settings className="w-3.5 h-3.5" /> Manage Floor
+            </button>
+          )}
+
           <button
             onClick={() => setIsAddFloorOpen(true)}
-            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-lg shadow-emerald-950/30 transition-all active:scale-95 shrink-0"
+            className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3.5 py-2 rounded-xl text-xs shadow-lg shadow-emerald-950/30 transition-all active:scale-95 shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Add Floor
           </button>
@@ -167,7 +192,12 @@ export default function LiveFactoryPage() {
         {!selectedFloorId ? (
           <FloorSelection floors={filteredFloors} onSelect={setSelectedFloorId} onManageLayout={(f) => setLayoutFloor(f)} />
         ) : !selectedRoomId ? (
-          <RoomSelection rooms={selectedFloor?.rooms || []} onSelect={setSelectedRoomId} />
+          <RoomSelection 
+            rooms={selectedFloor?.rooms || []} 
+            floorName={selectedFloor?.name || 'Floor'}
+            onSelect={setSelectedRoomId} 
+            onAddRoom={() => setIsAddRoomOpen(true)}
+          />
         ) : selectedRoom ? (
           <RoomLayout room={selectedRoom} search={search} />
         ) : (
@@ -184,6 +214,18 @@ export default function LiveFactoryPage() {
           useMachineStore.getState().triggerRefresh();
         }}
       />
+
+      {isAddRoomOpen && selectedFloorNumericId && (
+        <AddRoomDialog
+          isOpen={isAddRoomOpen}
+          floorId={selectedFloorNumericId}
+          onClose={() => setIsAddRoomOpen(false)}
+          onSuccess={() => {
+            setIsAddRoomOpen(false);
+            useMachineStore.getState().triggerRefresh();
+          }}
+        />
+      )}
 
       {layoutFloor && (
         <FloorDetailsDrawer
@@ -318,8 +360,36 @@ function FloorSelection({ floors, onSelect, onManageLayout }: { floors: FactoryF
 
 // ─── Room Selection ──────────────────────────────────────────────────────────
 
-function RoomSelection({ rooms, onSelect }: { rooms: FactoryRoom[], onSelect: (id: string) => void }) {
-  if (rooms.length === 0) return <div className="text-center text-white/40 py-20">No rooms found on this floor.</div>;
+function RoomSelection({ 
+  rooms, 
+  floorName, 
+  onSelect, 
+  onAddRoom 
+}: { 
+  rooms: FactoryRoom[]; 
+  floorName: string; 
+  onSelect: (id: string) => void; 
+  onAddRoom: () => void; 
+}) {
+  if (rooms.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 px-4 text-center bg-white/[0.02] border border-dashed border-white/10 rounded-2xl my-6">
+        <div className="w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center text-blue-400 mb-4 shadow-inner">
+          <Box className="w-8 h-8" />
+        </div>
+        <h3 className="text-xl font-bold text-white mb-2">No Rooms on {floorName}</h3>
+        <p className="text-sm text-white/50 max-w-md mb-6">
+          This floor does not have any production rooms configured yet. Add a room to configure machine rows and start tracking floor operations.
+        </p>
+        <button
+          onClick={onAddRoom}
+          className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white font-bold px-5 py-2.5 rounded-xl text-sm shadow-lg shadow-blue-950/30 transition-all active:scale-95 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" /> Add Room to {floorName}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

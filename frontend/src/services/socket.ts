@@ -8,24 +8,8 @@ class SocketService {
   connect(): Socket {
     if (!this.socket) {
       this.socket = io(WS_URL, {
-        transports: ["polling", "websocket"],
-        reconnection: true,
-        reconnectionAttempts: Infinity,
-        reconnectionDelay: 1000,
-        reconnectionDelayMax: 5000,
-        timeout: 20000,
-      });
-
-      this.socket.on("connect", () => {
-        console.log(`[Socket] Connected to ${WS_URL} via ${this.socket?.io?.engine?.transport?.name || 'socket'}`);
-      });
-
-      this.socket.io?.engine?.on("upgrade", (transport: any) => {
-        console.log(`[Socket] Transport upgraded to ${transport.name}`);
-      });
-
-      this.socket.on("connect_error", (error) => {
-        console.warn(`[Socket] Connection attempt:`, error.message);
+        autoConnect: false,
+        transports: ["websocket"],
       });
     }
     if (!this.socket.connected) {

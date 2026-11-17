@@ -56,22 +56,23 @@ export class AssignmentRepository {
       })
     ]);
 
-    // Attach active production task (and order/bundle/department) for live synchronization
-    const workerIds = rawData.map(a => a.workerId);
-    const machineIds = rawData.map(a => a.machineId);
-    const tasks = (workerIds.length > 0 && machineIds.length > 0)
+    // Attach active production task (and order/bundle/department/operation) for live synchronization
+    const workerIds = rawData.map(a => a.workerId).filter(Boolean);
+    const machineIds = rawData.map(a => a.machineId).filter(Boolean);
+    const tasks = (workerIds.length > 0 || machineIds.length > 0)
       ? await prisma.productionTask.findMany({
           where: {
             OR: [
-              { workerId: { in: workerIds } },
-              { machineId: { in: machineIds } }
+              ...(workerIds.length > 0 ? [{ workerId: { in: workerIds } }] : []),
+              ...(machineIds.length > 0 ? [{ machineId: { in: machineIds } }] : []),
             ],
             status: { in: ['ASSIGNED', 'RUNNING', 'COMPLETED', 'PLANNED'] }
           },
           include: {
             productionOrder: true,
             bundle: true,
-            department: true
+            department: true,
+            operation: true,
           },
           orderBy: { id: 'desc' }
         })
@@ -80,7 +81,8 @@ export class AssignmentRepository {
     const data = rawData.map(a => {
       const task = tasks.find(t => t.workerId === a.workerId && t.machineId === a.machineId && t.operationId === a.operationId)
         || tasks.find(t => t.workerId === a.workerId && t.machineId === a.machineId)
-        || tasks.find(t => t.machineId === a.machineId);
+        || tasks.find(t => t.machineId === a.machineId)
+        || tasks.find(t => t.workerId === a.workerId);
 
       return {
         ...a,

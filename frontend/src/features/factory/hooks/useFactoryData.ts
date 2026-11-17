@@ -183,25 +183,34 @@ export function useFactoryData(): {
         });
 
         const factoryFloors: FactoryFloorLevel[] = rawFloors.map((floor: any) => {
-          const rooms: FactoryRoom[] = floor.rooms.map((room: any) => {
+          const rooms: FactoryRoom[] = (floor.rooms || []).map((room: any) => {
             const roomMachines = rawMachines.filter((m: any) => m.roomId === room.id);
             
             const rowMap = new Map<number, any[]>();
             roomMachines.forEach((m: any) => {
-              const rowIndex = m.rowIndex || 0;
+              const rowIndex = m.rowIndex != null ? m.rowIndex : 0;
               if (!rowMap.has(rowIndex)) rowMap.set(rowIndex, []);
               rowMap.get(rowIndex)!.push(m);
             });
 
+            // Ensure all expected rows are represented
+            const maxRows = Math.max(room.rowsCount || 4, rowMap.size);
+            for (let r = 0; r < maxRows; r++) {
+              if (!rowMap.has(r)) rowMap.set(r, []);
+            }
+
             const lines: ProductionLine[] = Array.from(rowMap.entries())
               .sort((a, b) => a[0] - b[0])
               .map(([rowIndex, rowMachinesList]) => {
-                const machineIds = rowMachinesList.map(m => String(m.machineCode));
-                const mappedRowMachines = mappedMachines.filter((m: Machine) => machineIds.includes(m.id));
+                const machineIdSet = new Set(rowMachinesList.map((m: any) => String(m.id)));
+                const machineCodeSet = new Set(rowMachinesList.map((m: any) => String(m.machineCode)));
+                const mappedRowMachines = mappedMachines.filter((m: Machine) =>
+                  machineIdSet.has(m.id) || machineCodeSet.has(m.machineNumber) || machineCodeSet.has(m.id)
+                );
                 
                 mappedRowMachines.sort((a: Machine, b: Machine) => {
-                  const m1 = rawMachines.find((rm: any) => String(rm.machineCode) === a.id);
-                  const m2 = rawMachines.find((rm: any) => String(rm.machineCode) === b.id);
+                  const m1 = rawMachines.find((rm: any) => String(rm.id) === a.id || String(rm.machineCode) === a.id);
+                  const m2 = rawMachines.find((rm: any) => String(rm.id) === b.id || String(rm.machineCode) === b.id);
                   return (m1?.positionIndex || 0) - (m2?.positionIndex || 0);
                 });
 
@@ -215,11 +224,11 @@ export function useFactoryData(): {
 
             return {
               id: `room-${room.id}`,
-              name: room.roomName,
-              roomType: 'stitching',
+              name: room.name || room.roomName || `Room ${room.id}`,
+              roomType: room.roomType || 'Production',
               lines: lines,
-              machinesPerRow: room.machinesPerRow,
-              rowsCount: room.rowsCount,
+              machinesPerRow: room.machinesPerRow || 35,
+              rowsCount: room.rowsCount || 4,
             };
           });
 
