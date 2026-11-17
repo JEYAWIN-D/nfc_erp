@@ -1,6 +1,5 @@
 generator client {
-  provider        = "prisma-client-js"
-  previewFeatures = ["driverAdapters"]
+  provider = "prisma-client-js"
 }
 
 datasource db {
@@ -26,6 +25,8 @@ model Assignment {
   worker      Worker           @relation(fields: [workerId], references: [id])
   attendances Attendance[]
 
+  @@index([workerId, shiftId, status])
+  @@index([machineId, status])
   @@map("assignments")
 }
 
@@ -46,31 +47,41 @@ model Attendance {
   terminal       Terminal       @relation(fields: [terminalId], references: [id])
   worker         Worker         @relation(fields: [workerId], references: [id])
 
+  @@index([workerId, tapTime])
+  @@index([machineId, tapTime])
+  @@index([shiftId])
   @@map("attendances")
 }
 
 model Bundle {
-  id                 Int                   @id @default(autoincrement())
-  bundleNumber       String                @unique
-  productionOrderId  Int
-  currentOperationId Int?
-  currentMachineId   Int?
-  currentWorkerId    Int?
-  quantity           Int
-  completedQuantity  Int                   @default(0)
-  status             BundleStatus          @default(CREATED)
-  createdAt          DateTime              @default(now())
-  updatedAt          DateTime              @updatedAt
-  stageLogs          BundleStageLog[]
-  tagAssignments     BundleTagAssignment[]
-  currentMachine     Machine?              @relation(fields: [currentMachineId], references: [id])
-  currentOperation   Operation?            @relation(fields: [currentOperationId], references: [id])
-  currentWorker      Worker?               @relation(fields: [currentWorkerId], references: [id])
-  productionOrder    ProductionOrder       @relation(fields: [productionOrderId], references: [id])
-  productionTasks    ProductionTask[]
-  qcCheckLogs        QCCheckLog[]
+  id                                                 Int                   @id @default(autoincrement())
+  bundleNumber                                       String                @unique
+  productionOrderId                                  Int
+  currentOperationId                                 Int?
+  currentMachineId                                   Int?
+  currentWorkerId                                    Int?
+  quantity                                           Int
+  completedQuantity                                  Int                   @default(0)
+  status                                             BundleStatus          @default(CREATED)
+  createdAt                                          DateTime              @default(now())
+  updatedAt                                          DateTime              @updatedAt
+  closedAt                                           DateTime?
+  openedAt                                           DateTime?
+  previousOperationId                                Int?
+  qcStatus                                           String?               @default("PENDING")
+  stageLogs                                          BundleStageLog[]
+  tagAssignments                                     BundleTagAssignment[]
+  currentMachine                                     Machine?              @relation(fields: [currentMachineId], references: [id])
+  currentOperation                                   Operation?            @relation(fields: [currentOperationId], references: [id])
+  currentWorker                                      Worker?               @relation(fields: [currentWorkerId], references: [id])
+  operations_bundles_previousOperationIdTooperations Operation?            @relation("bundles_previousOperationIdTooperations", fields: [previousOperationId], references: [id])
+  productionOrder                                    ProductionOrder       @relation(fields: [productionOrderId], references: [id])
+  productionTasks                                    ProductionTask[]
+  qcCheckLogs                                        QCCheckLog[]
 
   @@index([productionOrderId, status])
+  @@index([currentMachineId])
+  @@index([currentWorkerId])
   @@map("bundles")
 }
 
@@ -83,7 +94,6 @@ model Department {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   machines        Machine[]
-  operations      Operation[]
   productionTasks ProductionTask[]
   workers         Worker[]
 
@@ -114,13 +124,14 @@ model Machine {
   remarks                     String?
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
-  positionIndex               Int?
   roomId                      Int?
   rowIndex                    Int?
+  positionIndex               Int?
   assignments                 Assignment[]
   attendances                 Attendance[]
   bundles                     Bundle[]
   machineOperationAssignments MachineOperationAssignment[]
+  statusEvents                MachineStatusEvent[]
   department                  Department                   @relation(fields: [departmentId], references: [id])
   machineType                 MachineType                  @relation(fields: [machineTypeId], references: [id])
   room                        Room?                        @relation(fields: [roomId], references: [id])
@@ -132,48 +143,59 @@ model Machine {
 }
 
 model Operation {
-  id                          Int                          @id @default(autoincrement())
-  operationCode               String                       @unique
-  operationName               String                       @unique
-  description                 String?
-  standardMinuteValue         Float
-  displayOrder                Int                          @default(0)
-  status                      RecordStatus                 @default(ACTIVE)
-  createdAt                   DateTime                     @default(now())
-  updatedAt                   DateTime                     @updatedAt
-  requiredSkillId             Int?
-  departmentId                Int?
-  assignments                 Assignment[]
-  stageLogs                   BundleStageLog[]
-  bundles                     Bundle[]
-  machineOperationAssignments MachineOperationAssignment[]
-  department                  Department?                  @relation(fields: [departmentId], references: [id])
-  requiredSkill               Skill?                       @relation(fields: [requiredSkillId], references: [id])
-  productionTasks             ProductionTask[]
-  qcCheckLogs                 QCCheckLog[]
+  id                                              Int                          @id @default(autoincrement())
+  operationCode                                   String                       @unique
+  operationName                                   String                       @unique
+  description                                     String?
+  standardMinuteValue                             Float
+  displayOrder                                    Int                          @default(0)
+  status                                          RecordStatus                 @default(ACTIVE)
+  createdAt                                       DateTime                     @default(now())
+  updatedAt                                       DateTime                     @updatedAt
+  requiredSkillId                                 Int?
+  requiredGradeCode                               String?                      @default("GRADE_C")
+  requiredMachineTypeId                           Int?
+  assignments                                     Assignment[]
+  stageLogs                                       BundleStageLog[]
+  bundles                                         Bundle[]
+  bundles_bundles_previousOperationIdTooperations Bundle[]                     @relation("bundles_previousOperationIdTooperations")
+  machineOperationAssignments                     MachineOperationAssignment[]
+  requiredSkill                                   Skill?                       @relation(fields: [requiredSkillId], references: [id])
+  productionTasks                                 ProductionTask[]
+  qcCheckLogs                                     QCCheckLog[]
 
   @@map("operations")
 }
 
 model ProductionOrder {
-  id                Int              @id @default(autoincrement())
-  orderNumber       String           @unique
-  buyerName         String
-  styleNumber       String
-  styleName         String
-  color             String
-  size              String
-  plannedQuantity   Int
-  completedQuantity Int              @default(0)
-  priority          Int              @default(0)
-  plannedStartDate  DateTime
-  plannedEndDate    DateTime
-  status            OrderStatus      @default(PLANNED)
-  remarks           String?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  bundles           Bundle[]
-  productionTasks   ProductionTask[]
+  id                     Int              @id @default(autoincrement())
+  orderNumber            String           @unique
+  buyerName              String
+  styleNumber            String
+  styleName              String
+  color                  String
+  size                   String
+  plannedQuantity        Int
+  completedQuantity      Int              @default(0)
+  priority               Int              @default(0)
+  plannedStartDate       DateTime
+  plannedEndDate         DateTime
+  status                 OrderStatus      @default(PLANNED)
+  remarks                String?
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  customerId             Int?
+  fabricId               Int?
+  fabricReservedQuantity Int              @default(0)
+  finishedGoodsQuantity  Int              @default(0)
+  isSyncedWithErp        Boolean          @default(false)
+  roomName               String?          @default("Production Room A")
+  syncedAt               DateTime?
+  bundles                Bundle[]
+  erp_sync_logs          erp_sync_logs[]
+  customers              customers?       @relation(fields: [customerId], references: [id])
+  fabrics                fabrics?         @relation(fields: [fabricId], references: [id])
+  productionTasks        ProductionTask[]
 
   @@map("production_orders")
 }
@@ -258,46 +280,39 @@ model WorkerSkill {
 }
 
 model Worker {
-  id                Int              @id @default(autoincrement())
-  employeeCode      String           @unique
-  nfcCardId         String           @unique
-  firstName         String
-  lastName          String
-  gender            String?
-  phone             String?
-  email             String?
-  dateOfBirth       DateTime?
-  joiningDate       DateTime?
-  departmentId      Int
-  gradeId           Int
-  status            RecordStatus     @default(ACTIVE)
-  remarks           String?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  assignments       Assignment[]
-  attendances       Attendance[]
-  stageLogsOperated BundleStageLog[] @relation("StageLogOperator")
-  bundles           Bundle[]
-  productionTasks   ProductionTask[]
-  qcChecksPerformed QCCheckLog[]     @relation("QCCheckPerson")
-  qcChecksAudited   QCCheckLog[]     @relation("QCCheckedWorker")
-  skills            WorkerSkill[]
-  department        Department       @relation(fields: [departmentId], references: [id])
-  grade             WorkerGrade      @relation(fields: [gradeId], references: [id])
+  id                   Int              @id @default(autoincrement())
+  employeeCode         String           @unique
+  nfcCardId            String           @unique
+  firstName            String
+  lastName             String
+  gender               String?
+  phone                String?
+  email                String?
+  dateOfBirth          DateTime?
+  joiningDate          DateTime?
+  departmentId         Int
+  gradeId              Int
+  status               RecordStatus     @default(ACTIVE)
+  remarks              String?
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  attendanceStatus     String?          @default("PRESENT")
+  designation          String?          @default("Sewing Operator")
+  isEligibleProduction Boolean          @default(true)
+  machineExpertise     String?          @default("Single Needle")
+  skillCategory        String?          @default("Tailoring")
+  assignments          Assignment[]
+  attendances          Attendance[]
+  stageLogsOperated    BundleStageLog[] @relation("StageLogOperator")
+  bundles              Bundle[]
+  productionTasks      ProductionTask[]
+  qcChecksPerformed    QCCheckLog[]     @relation("QCCheckPerson")
+  qcChecksAudited      QCCheckLog[]     @relation("QCCheckedWorker")
+  skills               WorkerSkill[]
+  department           Department       @relation(fields: [departmentId], references: [id])
+  grade                WorkerGrade      @relation(fields: [gradeId], references: [id])
 
   @@map("workers")
-}
-
-model User {
-  id        Int      @id @default(autoincrement())
-  email     String   @unique
-  password  String   @default("")
-  name      String
-  role      String   @default("USER")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  @@map("users")
 }
 
 model ProductionTask {
@@ -315,15 +330,13 @@ model ProductionTask {
   targetQuantity    Int
   status            TaskStatus      @default(CREATED)
   supervisor        String?
+  scheduledStart    DateTime?
+  scheduledEnd      DateTime?
+  actualStart       DateTime?
+  actualEnd         DateTime?
   remarks           String?
   createdAt         DateTime        @default(now())
   updatedAt         DateTime        @updatedAt
-  actualEnd         DateTime?
-  actualStart       DateTime?
-  scheduledEnd      DateTime?
-  scheduledStart    DateTime?
-  completedQuantity Int             @default(0)
-  sequenceOrder     Int             @default(0)
   bundle            Bundle?         @relation(fields: [bundleId], references: [id])
   department        Department      @relation(fields: [departmentId], references: [id])
   machine           Machine?        @relation(fields: [machineId], references: [id])
@@ -368,6 +381,9 @@ model BundleStageLog {
   operator    Worker              @relation("StageLogOperator", fields: [operatorId], references: [id])
   tag         BundleTagAssignment @relation(fields: [tagId], references: [id])
 
+  @@index([bundleId, inTime])
+  @@index([tagId])
+  @@index([operatorId])
   @@map("bundle_stage_logs")
 }
 
@@ -380,19 +396,25 @@ model QCCheckLog {
   operationId    Int?
   workerId       Int?
   status         QCCheckStatus
+  passQuantity   Int                  @default(0)
+  rejectQuantity Int                  @default(0)
+  reworkQuantity Int                  @default(0)
   defectNotes    String?
   checkedAt      DateTime             @default(now())
   createdAt      DateTime             @default(now())
   updatedAt      DateTime             @updatedAt
-  passQuantity   Int                  @default(0)
-  rejectQuantity Int                  @default(0)
-  reworkQuantity Int                  @default(0)
+  defectCategory String?
+  defectType     String?
+  reworkStatus   String?              @default("NONE")
   bundle         Bundle               @relation(fields: [bundleId], references: [id])
   operation      Operation?           @relation(fields: [operationId], references: [id])
   qcPerson       Worker               @relation("QCCheckPerson", fields: [qcPersonId], references: [id])
   tag            BundleTagAssignment? @relation(fields: [tagId], references: [id])
   worker         Worker?              @relation("QCCheckedWorker", fields: [workerId], references: [id])
 
+  @@index([bundleId, checkedAt])
+  @@index([status])
+  @@index([qcPersonId])
   @@map("qc_check_logs")
 }
 
@@ -431,14 +453,179 @@ model Room {
   name           String
   roomType       String?
   rowsCount      Int          @default(3)
+  machinesPerRow Int          @default(35)
   status         RecordStatus @default(ACTIVE)
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
-  machinesPerRow Int          @default(35)
   machines       Machine[]
   floor          Floor        @relation(fields: [floorId], references: [id])
 
   @@map("rooms")
+}
+
+model StatusReasonCode {
+  id              Int                  @id @default(autoincrement())
+  code            String               @unique
+  label           String
+  appliesToStatus String               @default("Any")
+  iconName        String?
+  createdAt       DateTime             @default(now())
+  statusEvents    MachineStatusEvent[]
+
+  @@map("status_reason_codes")
+}
+
+model MachineStatusEvent {
+  id                Int               @id @default(autoincrement())
+  machineId         Int
+  status            String
+  reasonCodeId      Int?
+  note              String?
+  reportedBy        Int?
+  isSystemGenerated Boolean           @default(false)
+  changedAt         DateTime          @default(now())
+  resolvedAt        DateTime?
+  machine           Machine           @relation(fields: [machineId], references: [id])
+  reasonCode        StatusReasonCode? @relation(fields: [reasonCodeId], references: [id])
+
+  @@index([machineId, changedAt])
+  @@map("machine_status_events")
+}
+
+model User {
+  id        Int          @id @default(autoincrement())
+  email     String       @unique
+  name      String
+  password  String
+  role      String       @default("USER")
+  status    RecordStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@map("users")
+}
+
+model customers {
+  id                Int               @id @default(autoincrement())
+  customerCode      String            @unique
+  name              String
+  email             String?
+  phone             String?
+  address           String?
+  status            RecordStatus      @default(ACTIVE)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime
+  production_orders ProductionOrder[]
+}
+
+model erp_sync_logs {
+  id                Int             @id @default(autoincrement())
+  orderId           Int
+  endpoint          String
+  requestPayload    String
+  responsePayload   String?
+  syncStatus        String          @default("SUCCESS")
+  attemptCount      Int             @default(1)
+  errorDetails      String?
+  syncedAt          DateTime        @default(now())
+  production_orders ProductionOrder @relation(fields: [orderId], references: [id])
+
+  @@index([orderId, syncStatus])
+}
+
+model fabrics {
+  id                Int               @id @default(autoincrement())
+  fabricCode        String            @unique
+  name              String
+  fabricType        String
+  color             String
+  gsm               Int
+  availableQuantity Int               @default(0)
+  reservedQuantity  Int               @default(0)
+  issuedQuantity    Int               @default(0)
+  supplier          String?
+  status            RecordStatus      @default(ACTIVE)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime
+  production_orders ProductionOrder[]
+}
+
+model iot_event_logs {
+  id                     Int      @id @default(autoincrement())
+  eventUuid              String   @unique
+  deviceId               String
+  eventType              String
+  machineId              Int?
+  workerId               Int?
+  bundleId               Int?
+  orderId                Int?
+  operationId            Int?
+  eventTimestamp         DateTime @default(now())
+  receivedTimestamp      DateTime @default(now())
+  validationResult       String
+  rejectionReason        String?
+  processingStatus       String   @default("PROCESSED")
+  rawPayload             String?
+  isTestMode             Boolean  @default(true)
+  createdAt              DateTime @default(now())
+  seat_id                String?  @db.VarChar(50)
+  nfc_id                 String?  @db.VarChar(100)
+  parsed_data            Json?
+  response_payload       Json?
+  processing_duration_ms Int?
+
+  @@index([deviceId, eventTimestamp])
+  @@index([eventType])
+  @@index([validationResult])
+}
+
+model iot_command_logs {
+  id                     Int       @id @default(autoincrement())
+  command_uuid           String    @unique @db.VarChar(100)
+  command_type           String    @db.VarChar(100)
+  device_id              String    @db.VarChar(100)
+  machine_id             Int?
+  seat_id                String?   @db.VarChar(50)
+  order_id               Int?
+  operation_id           Int?
+  staff_id               Int?
+  nfc_id                 String?   @db.VarChar(100)
+  bundle_id              Int?
+  configuration_version  Int?      @default(1)
+  request_payload        Json?
+  delivery_status        String?   @default("CREATED") @db.VarChar(50)
+  acknowledgement_status String?   @default("PENDING") @db.VarChar(50)
+  device_acknowledgement Json?
+  response_time_ms       Int?
+  retry_count            Int?      @default(0)
+  error_details          String?
+  sent_at                DateTime? @db.Timestamp(6)
+  acknowledged_at        DateTime? @db.Timestamp(6)
+  created_at             DateTime? @default(now()) @db.Timestamp(6)
+  updated_at             DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([device_id, delivery_status], map: "idx_iot_cmd_device_status")
+  @@index([command_type], map: "idx_iot_cmd_type")
+}
+
+model operator_sessions {
+  id                       Int       @id @default(autoincrement())
+  session_uuid             String    @unique @db.VarChar(100)
+  machine_id               Int
+  worker_id                Int
+  terminal_id              Int?
+  seat_id                  String?   @db.VarChar(50)
+  nfc_card_id              String    @db.VarChar(100)
+  login_time               DateTime? @default(now()) @db.Timestamp(6)
+  logout_time              DateTime? @db.Timestamp(6)
+  status                   String?   @default("ACTIVE") @db.VarChar(50)
+  session_duration_minutes Decimal?  @db.Decimal(8, 2)
+  logout_reason            String?   @db.VarChar(100)
+  created_at               DateTime? @default(now()) @db.Timestamp(6)
+  updated_at               DateTime? @default(now()) @db.Timestamp(6)
+
+  @@index([machine_id, status], map: "idx_op_sess_machine_status")
+  @@index([worker_id, status], map: "idx_op_sess_worker_status")
 }
 
 enum AssignmentStatus {
@@ -462,12 +649,8 @@ enum BundleStatus {
 }
 
 enum OrderStatus {
-  DRAFT
   PLANNED
-  READY_FOR_PRODUCTION
-  RUNNING
   IN_PROGRESS
-  QC
   COMPLETED
   CLOSED
 }
@@ -513,18 +696,3 @@ enum QCCheckStatus {
   FAIL
   REWORK
 }
-
-model ActivityLog {
-  id                String   @id @default(uuid())
-  timestamp         DateTime @default(now())
-  category          String
-  eventType         String
-  message           String
-  details           Json?
-  productionOrderId Int?
-
-  @@index([timestamp])
-  @@index([productionOrderId])
-  @@map("activity_logs")
-}
-
