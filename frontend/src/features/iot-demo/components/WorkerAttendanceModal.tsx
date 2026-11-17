@@ -99,15 +99,12 @@ export function WorkerAttendanceModal({
       return '(In Progress)';
     }
 
-    if (b.status === 'CREATED' || b.status === 'WAITING' || b.status === 'PLANNED') {
-      return '(Ready for Production)';
-    }
-
     if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED') {
       return '(Completed)';
     }
 
-    return '(Ready for Production)';
+    // Bundles in ready state (unassigned) do not need the redundant "(Ready for Production)" label
+    return '';
   };
 
   const handleAction = () => {
@@ -280,7 +277,7 @@ export function WorkerAttendanceModal({
                     const statusLabel = getBundleWorkerLabel(b);
                     return (
                       <option key={b.id} value={b.id}>
-                        {b.bundleNumber} — {b.quantity} Pcs Batch {statusLabel}
+                        {b.bundleNumber} — {b.quantity} Pcs Batch{statusLabel ? ` ${statusLabel}` : ''}
                       </option>
                     );
                   })}
