@@ -354,14 +354,7 @@ export class IotDemoService {
         productionOrderId,
       });
     } else {
-      // Worker Check OUT — Paused / Idle
-      if (targetMachine.id) {
-        await prisma.machine.update({
-          where: { id: targetMachine.id },
-          data: { status: 'INACTIVE' },
-        });
-      }
-
+      // Worker Check OUT — Paused / Idle (machine remains ACTIVE in facility)
       const logMsg = `Worker ${workerName} (${worker.employeeCode}) Checked OUT — Machine Paused / Idle`;
       await this.writeActivity('ATTENDANCE', 'WORKER_CHECK_OUT', logMsg, {
         workerId,
@@ -723,7 +716,7 @@ export class IotDemoService {
       if (machineIds.length > 0) {
         await prisma.machine.updateMany({
           where: { id: { in: machineIds } },
-          data: { status: 'INACTIVE' },
+          data: { status: 'ACTIVE' },
         });
       }
 
@@ -742,7 +735,7 @@ export class IotDemoService {
       });
     } else {
       await prisma.machine.updateMany({
-        data: { status: 'INACTIVE' },
+        data: { status: 'ACTIVE' },
       });
 
       await prisma.bundle.updateMany({

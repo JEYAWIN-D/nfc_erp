@@ -46,7 +46,7 @@ class ResourceAvailabilityService {
                 }
             },
             orderBy: { grade: { priority: "asc" } },
-            take: 200,
+            take: 1000,
         });
     }
     async getAvailableMachines(opts) {
@@ -77,7 +77,7 @@ class ResourceAvailabilityService {
                 }
             },
             orderBy: [{ id: "asc" }],
-            take: 200,
+            take: 2000,
         });
     }
 }

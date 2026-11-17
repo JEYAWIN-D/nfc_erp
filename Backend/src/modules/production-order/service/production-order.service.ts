@@ -105,11 +105,11 @@ export class ProductionOrderService {
       });
     }
 
-    // Set assigned machines status to INACTIVE (Idle)
+    // Ensure assigned machines remain ACTIVE and available for future planning
     if (machineIds.length > 0) {
       await prisma.machine.updateMany({
         where: { id: { in: machineIds } },
-        data: { status: 'INACTIVE' },
+        data: { status: 'ACTIVE' },
       });
     }
 
