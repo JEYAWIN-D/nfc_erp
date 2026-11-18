@@ -762,6 +762,11 @@ export default function PlanningCenterPage() {
                   productionOrderId={Number(selectedOrder.id)}
                   orderNumber={selectedOrder.orderNumber}
                   isOrderRunning={selectedOrder.status === 'running'}
+                  order={selectedOrder}
+                  selectedShiftId={selectedShiftId}
+                  assignments={assignments}
+                  operations={operations}
+                  onOpenPrint={() => setIsPrintModalOpen(true)}
                 />
               </div>
             ) : (
