@@ -1,322 +1,432 @@
-# 🏭 NFC Production Dashboard (FactoryOS)
+# 🏭 Dasa Garments ERP (FactoryOS)
+### Next-Gen Smart Factory ERP, Shift-Wise Production Monitoring & Quality Control (QC) Execution System
 
-An end-to-end Smart Factory ERP and Real-Time Production Management System built with **React**, **Node.js**, **Express**, **Prisma ORM**, **PostgreSQL**, and **Socket.IO**.
+FactoryOS is an enterprise-grade Smart Manufacturing Execution System (MES) and Garments ERP designed for high-volume apparel manufacturing. Built with **React 19**, **Node.js / Express**, **Prisma ORM**, **PostgreSQL (Neon)**, **Socket.IO**, and **Tailwind CSS**, it integrates real-time RFID/NFC hardware card readers, centralized dynamic shift management, production planning, machine telemetry, and random inline quality control.
 
 ---
 
 ## 📌 Table of Contents
 
-- [Overview](#-overview)
-- [End-to-End System Workflow](#-end-to-end-system-workflow)
-- [Frontend & Backend Modules](#-frontend--backend-modules)
+- [🚀 Executive Overview & Key Highlights](#-executive-overview--key-highlights)
+- [🔄 Core System Workflows & Architecture](#-core-system-workflows--architecture)
+  - [1. Production & Planning Order Flow](#1-production--planning-order-flow)
+  - [2. Centralized Shift-Wise Production Monitoring](#2-centralized-shift-wise-production-monitoring)
+  - [3. Integrated Quality Control (QC) & 2-Tap RFID Workflow](#3-integrated-quality-control-qc--2-tap-rfid-workflow)
+- [🧩 Modules Overview](#-modules-overview)
   - [Frontend Modules](#-frontend-modules)
   - [Backend Modules](#-backend-modules)
-- [Tech Stack](#-tech-stack)
-- [Project Architecture](#-project-architecture)
-- [Prerequisites](#-prerequisites)
-- [Quick Start Guide](#-quick-start-guide)
-  - [1. Clone the Repository](#1-clone-the-repository)
-  - [2. Environment Configuration (.env Setup)](#2-environment-configuration-env-setup)
-  - [3. Backend Setup & Database Migration](#3-backend-setup--database-migration)
-  - [4. Frontend Setup](#4-frontend-setup)
-- [Running the Application](#-running-the-application)
-- [Database Management & Prisma](#-database-management--prisma)
-- [Version Control & Git Best Practices](#-version-control--git-best-practices)
-- [Troubleshooting](#-troubleshooting)
+- [🛠 Tech Stack](#-tech-stack)
+- [📂 Repository Architecture](#-repository-architecture)
+- [🗄 Database Models & Neon PostgreSQL Schema](#-database-models--neon-postgresql-schema)
+- [🌐 REST API Reference](#-rest-api-reference)
+- [🖨 Production Print Sheets & Official Reports](#-production-print-sheets--official-reports)
+- [⚡ Quick Start Guide](#-quick-start-guide)
+  - [1. Clone & Configure Environment](#1-clone--configure-environment)
+  - [2. Backend Setup & Database Migration](#2-backend-setup--database-migration)
+  - [3. Frontend Setup](#3-frontend-setup)
+  - [4. Running the Development Servers](#4-running-the-development-servers)
+- [❓ Troubleshooting](#-troubleshooting)
 
 ---
 
-## 🚀 Overview
+## 🚀 Executive Overview & Key Highlights
 
-FactoryOS is an integrated Smart Factory ERP & Manufacturing Execution System (MES). It provides real-time monitoring of factory floor operations, tracks worker attendance and shift assignments, manages production orders broken down into bundles, tracks stage-by-stage terminal transactions, monitors machine status via IoT telemetry, logs quality control inspections, and delivers operational analytics.
+FactoryOS delivers complete, real-time shop-floor traceability across 500+ sewing machines, operators, and bundles:
+
+1. **Centralized Shift-Wise Production Monitoring**:
+   - Dynamic Shift Master with unlimited shifts (General, Morning, Evening, Night, and cross-midnight overnight shifts).
+   - Real-time Shift Monitoring Dashboard with 7 live KPIs (Active Output, Target, Efficiency %, On-Duty Workers, Running Machines, Downtime, Defect Rates).
+   - Live Factory Hierarchy Drilldown: `Factory → Unit → Floor → Hall → Line/Row (A1, A2...) → Machine → Operator → Order → Bundle`.
+   - Flexible shift scheduling supporting **Scenarios A through F** (Single Shift, Multi-Shift, Alternating Day/Night, Operation-Based, Staff-Based, Machine-Based).
+   - Real-time worker reallocation with duplicate and shift conflict prevention.
+   - Machine stoppage and downtime management with breakdown categories and resolution logs.
+   - 12-section shift handover reporting with incoming supervisor digital acknowledgement.
+
+2. **Complete Integrated Quality Control (QC) Management System**:
+   - **Independent QC Staff Management**: Dedicated management for 50+ QC inspectors, completely decoupled from sewing operators, tracking unique Staff IDs, RFID/NFC cards, designations, and factory units.
+   - **Planning Order-Integrated QC Allocation**: When planning an order, QC allocation is directly synchronized with the order's planned shift, floor, room, row, and exact machine positions (`A1`, `A2`, `A3`...) from Step 1.
+   - **1-Click Planned Positions Selection**: Instantly select all machine positions used by the active operations of the planning order, with live QC coverage indicators (100% Covered, Partial, None).
+   - **RFID / IoT 2-Tap Workflow**:
+     - *First Tap*: QC Inspector taps badge to authenticate, view active bundles, and check assigned line positions.
+     - *Second Tap*: Inspector scans bundle NFC tag to record random inline inspection results, defects by severity (Minor, Major, Critical), and route to rework if needed.
+   - **Complete QC Allocation CRUD & Audit Trail**: Swap inspectors, transfer locations, change responsibilities, and log full audit histories without losing historical inspection records.
+   - **Official 14-Column Production Plan Print Sheet**: Multi-format print layout (A4 Landscape, A4 Portrait, A3 Landscape) displaying comprehensive QC staff allocation roster.
+
+3. **Smart Production Planning Center**:
+   - Two-step planning architecture: **Step 1: Production Staff Allocation** and **Step 2: QC Staff Allocation**.
+   - Interactive factory visual seating grid mapping rows (`Row A`, `Row B`...) and seats (`A1`, `A2`, `A3`...).
+   - One-click **Auto-Plan** engine matching operator skill ratings and machine capabilities.
+   - Real-time bundle generation and IoT publishing.
+
+4. **IoT & RFID/NFC Telemetry**:
+   - Live hardware integration supporting barcode scanners, RFID readers, and pulse counters.
+   - Real-time WebSocket event streaming via Socket.IO with automatic HTTP long-polling fallback.
 
 ---
 
-## 🔄 End-to-End System Workflow
+## 🔄 Core System Workflows & Architecture
+
+### 1. Production & Planning Order Flow
 
 ```text
-[1. Master Setup] ──► [2. Production Orders & Bundles] ──► [3. Worker & Shift Allocation]
-                                                                    │
-[6. Reports & Analytics] ◄── [5. Quality Control (QC)] ◄── [4. Live Terminal Scan / IoT Telemetry]
+[Production Order Created] ──► [Bundle Generation (RFID Tag)] ──► [Planning Center]
+                                                                        │
+        ┌───────────────────────────────────────────────────────────────┴──────────────────────────────┐
+        ▼                                                                                              ▼
+[Step 1: Operation Routing & Production Allocation]                           [Step 2: QC Staff Allocation (Synchronized)]
+• Assign Operations (Collar, Sleeve, Hemming)                                 • Auto-inherits Planned Order Shift
+• Allocate Machines & Operators to Seats (A1, A2...)                          • Auto-detects Planned Floor, Room, Row & Positions
+• Conflict & Double-Booking Prevention                                        • Assigns Inspectors to Locations (A1-A4...)
+        │                                                                                              │
+        └───────────────────────────────────────┬──────────────────────────────────────────────────────┘
+                                                ▼
+                                    [Publish Plan to Floor / IoT]
+                                                │
+                                    [Live Floor Execution]
 ```
 
-1. **Master Configuration**: Set up Factory Layout, Departments, Rooms, Machine Types, Machines, Hardware Terminals, and Worker profiles.
-2. **Order & Bundle Creation**: Create Production Orders with Target Quantities and Styles; auto-generate Production Bundles with RFID/NFC Tag tracking.
-3. **Workforce Allocation**: Clock in workers (Attendance), assign operators to specific Machines and Terminals for each shift.
-4. **Floor Execution & IoT Tracking**: Hardware Terminals scan tags at each production operation/stage. Real-time updates stream to the 3D Factory Floor dashboard via Socket.IO.
-5. **Quality Control (QC)**: Inspectors audit completed bundles, log pass/fail metrics, defect types, and route items for rework if necessary.
-6. **Analytics & Insights**: View live machine utilization, line output, worker productivity metrics, and export summary reports.
+### 2. Centralized Shift-Wise Production Monitoring
+
+```text
+[Shift Master (SH-A, SH-B, SH-C)] ──► [Shift Scheduler (Scenarios A - F)]
+                                                 │
+                                                 ▼
+[Live Shift Dashboard & KPI Engine] ◄── [Factory Hierarchy Drilldown]
+• Active Output & Targets               • Factory → Unit → Floor → Hall
+• Real-Time Efficiency %                • Line / Row (A1-A10)
+• Worker Attendance & Reallocation      • Machine Telemetry & Active Bundle
+• Machine Downtime & Alerts             • Real-Time Defect Counter
+                                                 │
+                                                 ▼
+[Shift Handover Protocol] ────────────► [Multi-Format Shift Production Reports]
+• 12 Detailed Sections                  • A4 Landscape / Portrait
+• Outgoing Supervisor Sign-off          • A3 Floor Master Roster
+• Incoming Supervisor Acknowledgement   • Thermal Slip Format
+```
+
+### 3. Integrated Quality Control (QC) & 2-Tap RFID Workflow
+
+```text
+[Inspector Approaches Station] ──► [1st Tap: Inspector Card (NFC-QC-1004)]
+                                                │
+                                                ▼
+                                   [Authentication & Roster Check]
+                                   • Displays Assigned Shift & Planned Row/Positions
+                                   • Loads Order Bundles in Progress
+                                                │
+                                                ▼
+                                   [2nd Tap: Bundle Card (RFID Tag)]
+                                                │
+                                                ▼
+                                   [Live Random Inspection Screen]
+                                   • Input Checked Qty, Passed, Defective, Rework
+                                   • Log Defects (Category, Severity: Minor/Major/Critical)
+                                   • Defect Garment Location & Root Cause
+                                                │
+                                                ▼
+                                   [Inspection Session Stored]
+                                   • If Defective: Bundle Routed to Rework Queue
+                                   • Real-Time Analytics & Audit History Updated
+```
 
 ---
 
-## 🧩 Frontend & Backend Modules
+## 🧩 Modules Overview
 
 ### 🎨 Frontend Modules
 
-The frontend is built with React 19, Vite, Tailwind CSS, Zustand, and Socket.IO Client.
+Location: `frontend/src/features/`
 
-| Module | Location (`frontend/src/features/`) | Description |
+| Module | Route / Feature Folder | Description |
 | :--- | :--- | :--- |
-| **Dashboard** | `factory/` | Executive overview showing live active orders, output rates, active machines, and active workforce metrics. |
-| **Live Factory & 3D Layout** | `factory-layout/` | Interactive 2D/3D visualization of the factory floor layout, room boundaries, machine positioning, and live status indicators. |
-| **Production Orders** | `production-order/` | Manage production orders, target quantities, deadlines, and track order completion progress. |
-| **Bundles & Tag Workflow** | `bundle/`, `tag-workflow/` | Generate, manage, and track individual production bundles, tag assignments, and stage-by-stage bundle movement. |
-| **Machines & Types** | `machine/` | Master management for factory machinery, maintenance status, active operators, and machine type definitions. |
-| **Terminals & IoT** | `terminal/`, `iot/`, `iot-demo/` | Terminal station management, IP address mapping, live terminal scan feeds, and simulated IoT sensor metrics. |
-| **Departments & Rooms** | `department/` | Organizational unit management, line assignments, and room layout definitions. |
-| **Workers & Management** | `worker/`, `user-management/` | Worker profiles, skill levels, employee IDs, and role permissions. |
-| **Shift Management** | `shift/` | Define shift schedules (Morning, Evening, Night), shift hours, and active shift rosters. |
-| **Worker Assignments** | `assignment/` | Daily allocation matrix mapping workers to specific machines and terminals per shift. |
-| **Attendance & Clocking** | `attendance/` | Clock-in / clock-out tracking, daily attendance logs, and workforce presence reports. |
-| **Quality Control (QC)** | `qc/` | Inspection checkpoints, logging passed vs. defective units, defect categorization, and rework queue. |
-| **Production Planning** | `planning/` | Operational routing, sequence of operations per style/garment, and target cycle times. |
-| **Reports & Analytics** | `reports/` | Visual analytics charts, production trends, machine efficiency, and PDF/Excel export tools. |
-| **Settings** | `settings/` | Application preferences, theme selection (Dark/Light mode), and API/WebSocket connectivity status. |
+| **Shift Management & Monitoring** | `shift/` (`/shifts`) | Centralized shift management, live factory hierarchy drilldown, shift comparison cards, downtime management, 12-section shift handovers, and multi-format shift reporting. |
+| **Production Planning Center** | `planning/` (`/planning/center`) | Visual capacity planning, operation routing sequence, worker/machine seating grid, auto-plan wizard, and 14-column QC print modal. |
+| **QC Staff Allocation** | `planning/components/QC*` | Location-based QC inspector allocation synchronized with planning order shift, floor, room, row, and planned machine positions. |
+| **Quality Control (QC)** | `qc/` (`/qc`) | Live inspection interface, RFID 2-tap session tracker, defect logging, rework queue, and QC performance reporting. |
+| **QC Staff Management** | `qc-staff/` (`/qc-staff`) | Independent registry and CRUD for 50+ quality inspectors, RFID badge assignment, designations, and unit allocations. |
+| **Live Factory & 3D Layout** | `factory/`, `factory-layout/` | Real-time floor layout visualizer with machine seating status (running, idle, offline, maintenance), worker attendance, and line progress. |
+| **Production Orders** | `production-order/` (`/production-orders`) | Order lifecycle management, buyer details, delivery deadlines, target quantities, and order completion tracking. |
+| **Bundle Management** | `bundle/`, `tag-workflow/` | Batch/bundle generation, RFID/NFC tag workflow, bundle barcode printing, and progression tracker. |
+| **Machines & Types** | `machine/` (`/machines`) | Machine master inventory, maintenance scheduling, status monitoring, and machine category specifications. |
+| **Worker Management** | `worker/` (`/workers`) | Operator database, skill matrix, grade ratings (A/B/C), and employment details. |
+| **Attendance & Clocking** | `attendance/` (`/attendance`) | RFID terminal clock-in / clock-out tracking, daily attendance sheets, and presence validation. |
+| **Departments & Rooms** | `department/` (`/departments`) | Factory building, floor, room, and line structural hierarchy. |
+| **IoT Hardware & Demo** | `iot/`, `iot-demo/` | Terminal scan simulator, live IoT pulse events, and hardware reader configuration. |
+| **Reports & Analytics** | `reports/` (`/reports`) | Production analytics, efficiency metrics, line output summaries, and PDF/Excel export. |
 
 ---
 
 ### ⚙️ Backend Modules
 
-The backend is built with Express, TypeScript, Prisma ORM, Socket.IO, PostgreSQL, Zod, and JWT.
+Location: `Backend/src/modules/`
 
-| Module | Location (`Backend/src/modules/`) | Description |
+| Module | Route Endpoint | Description |
 | :--- | :--- | :--- |
-| **Auth** | `auth/` | Authentication controller, JWT issuance, password hashing (`bcryptjs`), and permission middleware. |
-| **Production Order** | `production-order/` | CRUD operations for production orders, status transitions, and target completion tracking. |
-| **Bundle & Stage Log** | `bundle/`, `stage-log/` | Bundle generation, RFID/NFC tag association, and immutable historical logs of every stage completed. |
-| **Operation** | `operation/` | Master list of manufacturing operations, standard allowed minutes (SAM), and sequence order. |
-| **Machine & Machine Type** | `machine/`, `machine-type/` | Machine inventory APIs, machine status updates (Active, Inactive, Maintenance), and type definitions. |
-| **Terminal & IoT** | `terminal/`, `iot/` | Hardware terminal API endpoints for handling barcode/NFC scans, pulse inputs, and IoT sensor payloads. |
-| **Department, Room & Floor** | `department/`, `room/`, `floor/` | Structural hierarchy of the physical factory floor for spatial mapping and room analytics. |
-| **Worker & Attendance** | `worker/`, `attendance/` | Operator registry, RFID badge verification, attendance clocking, and daily work logs. |
-| **Shift & Assignment** | `shift/`, `assignment/` | Shift configuration and worker-to-machine assignment validation logic. |
-| **QC Check** | `qc-check/` | Defect tracking API, inspection log storage, and pass/fail/rework calculations. |
-| **Dashboard & Reports** | `dashboard/`, `reports/` | Aggregated analytics queries, efficiency calculations, and PDF/Excel generation engines. |
-| **WebSocket** | `websocket/` | Central Socket.IO server broadcasting real-time events (`TERMINAL_SCAN`, `MACHINE_STATUS`, `ALERT`). |
+| **Shift & Monitoring** | `/api/v1/shifts` | Shift master CRUD, monitoring dashboard, live hierarchy, staff rosters, bundle tracking, downtime logging, alerts, handovers, and shift comparison reports. |
+| **QC Management** | `/api/v1/qc` | Inspector allocation, swap inspector, transfer location, audit trail, NFC 2-tap inspection sessions, defect logging, and rework workflows. |
+| **QC Staff** | `/api/v1/qc-staff` | Independent QC inspector CRUD, unique staff IDs, designation management, and RFID badge linking. |
+| **Production Planning** | `/api/v1/planning` | Planning metrics, live planning resources, auto-planning execution, and IoT publishing. |
+| **Production Order** | `/api/v1/production-orders` | Production order CRUD, style linking, planned quantity calculations, and status progression. |
+| **Bundle & Stage Log** | `/api/v1/bundles` | Bundle lifecycle, RFID tag associations, piece counting, and immutable stage completion logs. |
+| **Machine & Machine Type** | `/api/v1/machines` | Machinery inventory, status transitions, position mapping (room, row, position index), and maintenance logs. |
+| **Worker & Attendance** | `/api/v1/workers`, `/api/v1/attendance` | Worker profiles, NFC badge tap processing, shift attendance, and daily hour logs. |
+| **Hardware Terminals & IoT** | `/api/v1/terminals`, `/api/v1/iot` | Barcode/NFC reader endpoints, pulse inputs, and bundle advance simulation. |
+| **Factory Hierarchy** | `/api/v1/floors`, `/api/v1/departments` | Floor plans, room boundaries, line allocations, and factory spatial mapping. |
+| **WebSocket Engine** | `ws://localhost:5000` | Socket.IO server broadcasting real-time events (`bundle.updated`, `machine.running`, `attendance.in`, `qc.completed`). |
 
 ---
 
 ## 🛠 Tech Stack
 
-### **Backend**
-* **Runtime**: Node.js & TypeScript
+### Backend
+* **Runtime**: Node.js 18+ & TypeScript
 * **Framework**: Express.js
-* **Database**: PostgreSQL (Hosted via Neon DB / Local PostgreSQL)
-* **ORM**: Prisma ORM
-* **Real-time Engine**: Socket.IO
+* **Database**: PostgreSQL (Hosted on Neon DB)
+* **ORM**: Prisma ORM v7
+* **Real-time Server**: Socket.IO Server (with WebSockets & HTTP polling fallback)
 * **Authentication**: JWT & Bcrypt password hashing
-* **Validation**: Zod
+* **Validation**: Zod schema validation
+* **Document Generation**: PDFKit & ExcelJS
 
-### **Frontend**
+### Frontend
 * **Framework**: React 19 & TypeScript
-* **Build Tool**: Vite
-* **Styling**: Tailwind CSS & Lucide Icons
-* **State Management**: Zustand & React Query (TanStack Query)
+* **Build Tool**: Vite v8
+* **Styling**: Tailwind CSS & Lucide React
+* **State & Data Fetching**: TanStack React Query v5 & Zustand
 * **Real-time Client**: Socket.IO Client
-* **HTTP Client**: Axios
+* **HTTP Client**: Axios with global interceptors
+* **Notifications**: Sonner
 
 ---
 
-## 📂 Project Architecture
+## 📂 Repository Architecture
 
 ```text
-NFC/
-├── Backend/                 # Express + Prisma Backend API
-│   ├── prisma/              # Prisma schema, migrations, seed scripts
-│   ├── src/                 # Application source code
-│   │   ├── config/          # Environment configuration
-│   │   ├── middleware/      # Auth, error handling, CORS middlewares
-│   │   ├── modules/         # 22 Feature modules (auth, workers, bundles, etc.)
-│   │   ├── routes/          # API route definitions
-│   │   └── server.ts        # HTTP & WebSocket entry point
-│   ├── .env.example         # Template for backend environment variables
-│   ├── .gitignore           # Git ignore rules for Backend
-│   └── package.json         # Backend dependencies & scripts
+nfc_erp/
+├── Backend/                         # Express + Prisma Backend Service
+│   ├── prisma/
+│   │   ├── schema.prisma            # Comprehensive Prisma PostgreSQL schema
+│   │   ├── migrations/              # Database migration scripts
+│   │   └── seed.ts                  # Factory, shift, machine & worker seeders
+│   ├── src/
+│   │   ├── config/                  # Environment and database client configuration
+│   │   ├── middleware/              # Auth, error handling, and validation middlewares
+│   │   ├── modules/                 # 22 Domain modules
+│   │   │   ├── shift/               # Shift master, monitoring, downtime, handovers
+│   │   │   ├── qc/                  # QC allocation, inspection sessions, defect tracking
+│   │   │   ├── qc-staff/            # Independent QC inspector management
+│   │   │   ├── planning/            # Planning center, auto-plan, resource allocations
+│   │   │   ├── production-order/    # Orders, styles, targets
+│   │   │   ├── bundle/              # Bundles, RFID tagging, stage logs
+│   │   │   ├── machine/             # Machines, types, position indices
+│   │   │   ├── worker/              # Workers, skill matrix, employee IDs
+│   │   │   ├── attendance/          # RFID attendance tap processing
+│   │   │   ├── iot/                 # Hardware terminals, advance bundle simulation
+│   │   │   └── websocket/           # Central Socket.IO event broadcaster
+│   │   ├── routes/                  # Express API route aggregator
+│   │   ├── app.ts                   # Express application setup
+│   │   └── server.ts                # HTTP & Socket.IO server bootstrap
+│   ├── package.json
+│   └── tsconfig.json
 │
-├── frontend/                # React + Vite Frontend UI
-│   ├── src/                 # React components, pages, stores, services
-│   │   ├── features/        # 21 UI feature modules (factory, bundle, qc, etc.)
-│   │   ├── components/      # Reusable UI widgets & design system
-│   │   └── services/        # API and Socket services
-│   ├── .env.example         # Template for frontend environment variables
-│   ├── .gitignore           # Git ignore rules for Frontend
-│   └── package.json         # Frontend dependencies & scripts
+├── frontend/                        # React 19 + Vite Web Application
+│   ├── src/
+│   │   ├── features/
+│   │   │   ├── shift/               # Shift monitoring dashboard, hierarchy, modals
+│   │   │   ├── planning/            # Planning center, seating grid, QC allocation
+│   │   │   │   ├── components/      # QCStaffAllocationModal, PrintModal, Wizard
+│   │   │   │   └── utils/           # planningQCUtils (planned position detection)
+│   │   │   ├── qc/                  # QC inspection screen, defect management, reports
+│   │   │   ├── qc-staff/            # QC staff roster and CRUD operations
+│   │   │   ├── factory/             # 2D/3D Live factory floor visualizer
+│   │   │   ├── production-order/    # Production orders and status views
+│   │   │   ├── bundle/              # Bundle tracking and tag assignment
+│   │   │   └── machine/             # Machine master and maintenance views
+│   │   ├── components/              # Shared UI design system (buttons, modals, tables)
+│   │   ├── services/                # Axios API client and Socket.IO service
+│   │   ├── lib/                     # Utility helpers (cn, formatters)
+│   │   ├── App.tsx                  # Root layout & route configuration
+│   │   └── main.tsx                 # React DOM mount point
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── tsconfig.json
 │
-├── .gitignore               # Root level Git ignore configuration
-├── erp_schema.sql           # Database schema SQL reference
-└── README.md                # Project documentation
+└── README.md                        # Complete project documentation
 ```
 
 ---
 
-## 📋 Prerequisites
+## 🗄 Database Models & Neon PostgreSQL Schema
 
-Before running the project, make sure you have installed on your machine:
-* [Node.js](https://nodejs.org/) (v18.x or higher)
-* `npm` (v9.x or higher)
-* Access to a PostgreSQL Database (e.g., [Neon DB](https://neon.tech/) or local PostgreSQL server)
+The database runs on **Neon PostgreSQL** managed via Prisma ORM. Key entity relationships:
+
+```mermaid
+erDiagram
+    ProductionOrder ||--o{ Bundle : "contains"
+    ProductionOrder ||--o{ QCStaffAllocation : "allocated_to"
+    ProductionOrder ||--o{ ShiftSchedule : "scheduled_in"
+    
+    Shift ||--o{ ShiftSchedule : "defines"
+    Shift ||--o{ QCStaffAllocation : "assigns"
+    Shift ||--o{ ShiftDowntime : "records"
+    Shift ||--o{ ShiftHandover : "handed_over"
+    
+    QCStaff ||--o{ QCStaffAllocation : "assigned_to"
+    QCStaff ||--o{ QCInspectionSession : "conducts"
+    QCStaffAllocation ||--o{ QCInspectionSession : "inspects_under"
+    
+    Bundle ||--o{ QCInspectionSession : "inspected"
+    QCInspectionSession ||--o{ QCDefectRecord : "logs"
+    
+    Floor ||--o{ Room : "contains"
+    Room ||--o{ Machine : "houses"
+    Machine ||--o{ Assignment : "allocated_to"
+    Worker ||--o{ Assignment : "assigned"
+    Worker ||--o{ Attendance : "clocks"
+```
+
+### Core Schema Models:
+- **`Shift`**: Shift Master (Name, Start/End time, breaks, working hours, grace period, overtime, supervisor).
+- **`ShiftSchedule`**: Scheduling rules for Scenarios A through F (Daily, Weekly, Alternating).
+- **`ShiftDowntime`**: Stoppage logging (Machine, line, category, reason, downtime minutes, resolution).
+- **`ShiftHandover`**: Complete 12-section shift handover log with supervisor sign-offs.
+- **`QCStaff`**: Dedicated quality inspector roster (unique `staffId`, `nfcCardId`, designation, unit).
+- **`QCStaffAllocation`**: Project assignment linking QC staff to `productionOrderId`, `shiftId`, `floorId`, `roomId`, `machineArea`, and array of `positions` (`A1`, `A2`...).
+- **`QCStaffAllocationHistory`**: Complete audit trail of swaps, location transfers, and supervisor approvals.
+- **`QCInspectionSession`**: Individual random inspection session capturing checked, passed, defective, rework, and rejected quantities.
+- **`QCDefectRecord`**: Granular defect tracking (category, severity: `MINOR`, `MAJOR`, `CRITICAL`, garment location, description).
+
+---
+
+## 🌐 REST API Reference
+
+### 1. Shift Management & Production Monitoring (`/api/v1/shifts`)
+- `GET /api/v1/shifts`: Get all configured shifts.
+- `POST /api/v1/shifts`: Create a new shift definition.
+- `GET /api/v1/shifts/monitoring/dashboard`: Live shift monitoring KPIs (shiftId, date).
+- `GET /api/v1/shifts/monitoring/hierarchy`: Real-time floor drilldown hierarchy (Factory &rarr; Machine).
+- `GET /api/v1/shifts/monitoring/staff`: Shift-wise worker roster with attendance status.
+- `GET /api/v1/shifts/monitoring/bundles`: Shift-wise active orders and bundle outputs.
+- `GET /api/v1/shifts/monitoring/qc`: Shift-wise defect counts, pass rates, and inspection counts.
+- `POST /api/v1/shifts/monitoring/reallocate-staff`: Transfer worker across shifts with duplicate prevention.
+- `POST /api/v1/shifts/monitoring/downtime`: Log machine stoppage / downtime event.
+- `POST /api/v1/shifts/monitoring/handovers`: Submit 12-section shift handover report.
+- `POST /api/v1/shifts/monitoring/handovers/:id/acknowledge`: Incoming supervisor acknowledgement.
+- `GET /api/v1/shifts/monitoring/report`: Generate comprehensive shift production & QC report data.
+
+### 2. Quality Control & Inspector Allocations (`/api/v1/qc`)
+- `GET /api/v1/qc/allocations?productionOrderId=:id`: List active QC allocations for an order.
+- `POST /api/v1/qc/allocations`: Allocate QC staff to an order location (shift, floor, room, row, positions, responsibilities).
+- `PUT /api/v1/qc/allocations/:id`: Update QC allocation details.
+- `POST /api/v1/qc/allocations/:id/swap`: Swap inspector with mandatory audit reason.
+- `POST /api/v1/qc/allocations/:id/transfer`: Transfer inspector location with audit reason.
+- `DELETE /api/v1/qc/allocations/:id`: Remove QC allocation while preserving historical inspections.
+- `POST /api/v1/qc/tap`: First-tap or second-tap RFID card event.
+- `POST /api/v1/qc/inspections/:sessionId/submit`: Submit random inspection results with defects.
+
+### 3. Independent QC Staff Management (`/api/v1/qc-staff`)
+- `GET /api/v1/qc-staff`: List all QC inspectors (supports `?status=ACTIVE`).
+- `POST /api/v1/qc-staff`: Register a new QC inspector.
+- `PUT /api/v1/qc-staff/:id`: Edit inspector details.
+- `DELETE /api/v1/qc-staff/:id`: Deactivate or delete an inspector.
+
+---
+
+## 🖨 Production Print Sheets & Official Reports
+
+FactoryOS includes built-in print templates formatted for manufacturing shop floors:
+
+1. **Production Plan & 14-Column QC Allocation Sheet** (`ProductionPlanPrintModal`):
+   - Formats: **A4 Landscape**, **A4 Portrait**, **A3 Landscape**.
+   - Includes:
+     - Production Order Details (Order #, Buyer, Style, Delivery Date, Target Pieces).
+     - **Dedicated 14-Column QC Roster**: QC Staff Name, Staff ID, RFID Card ID, Machine / Positions (`A1, A2...`), Factory, Unit, Hall, Floor, Row Location, Shift, Start Time, End Time, Production Plan, Allocation Date.
+     - Production Sewing Line Operations & Operator Assignments.
+     - Production Target vs. Real-Time Execution progress bar.
+     - Official Sign-off blocks for Planning Manager, Production Supervisor, and QC Manager.
+
+2. **Official Shift Production & QC Report** (`ShiftReportPrintModal`):
+   - Formats: **A4 Landscape**, **A4 Portrait**, **A3 Master**, **Thermal Slip**.
+   - Includes Shift KPIs, Line-by-Line output, downtime breakdowns, defect Pareto analysis, and supervisor handover sign-offs.
 
 ---
 
 ## ⚡ Quick Start Guide
 
-Follow these step-by-step instructions to get the project running locally on your computer.
-
-### 1. Clone the Repository
+### 1. Clone & Configure Environment
 
 ```bash
-git clone <repository-url>
-cd NFC
+git clone https://github.com/JEYAWIN-D/nfc_erp.git
+cd nfc_erp
+```
+
+#### Backend `.env` (`Backend/.env`)
+```env
+PORT=5000
+DATABASE_URL="postgresql://<user>:<password>@<neon-db-host>/neondb?sslmode=require"
+JWT_SECRET="your_secure_jwt_secret"
+NODE_ENV="development"
+```
+
+#### Frontend `.env` (`frontend/.env`)
+```env
+VITE_API_URL="http://localhost:5000"
+VITE_WS_URL="http://localhost:5000"
 ```
 
 ---
 
-### 2. Environment Configuration (.env Setup)
-
-> ⚠️ **Important Security Note**: Real `.env` files containing sensitive database passwords and secrets are **ignored by Git** to prevent leaking credentials. You must create your local `.env` files using the provided `.env.example` templates.
-
-#### **A. Set Up Backend `.env`**
-
-Navigate to the `Backend` folder and create a `.env` file from `.env.example`:
+### 2. Backend Setup & Database Migration
 
 ```bash
 cd Backend
-# On Windows PowerShell:
-Copy-Item .env.example .env
-
-# On Linux/macOS:
-cp .env.example .env
+npm install
+npm run prisma:generate
+npm run prisma:migrate
+npm run build
 ```
 
-Open `Backend/.env` in your editor and fill in your actual database credentials:
+---
 
-```env
-PORT=5000
-DATABASE_URL="postgresql://username:password@localhost:5432/nfc_db?sslmode=require"
-JWT_SECRET="your_secure_jwt_secret_key"
-```
-
-#### **B. Set Up Frontend `.env`**
-
-Navigate to the `frontend` folder and create a `.env` file from `.env.example`:
+### 3. Frontend Setup
 
 ```bash
 cd ../frontend
-# On Windows PowerShell:
-Copy-Item .env.example .env
-
-# On Linux/macOS:
-cp .env.example .env
-```
-
-Ensure `frontend/.env` points to your local backend server:
-
-```env
-VITE_API_URL=http://localhost:5000
-VITE_WS_URL=http://localhost:5000
+npm install
+npm run build
 ```
 
 ---
 
-### 3. Backend Setup & Database Migration
+### 4. Running the Development Servers
 
-1. Navigate to the `Backend` directory:
-   ```bash
-   cd NFC/Backend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-3. Generate the Prisma Client:
-   ```bash
-   npm run prisma:generate
-   ```
-4. Run Database Migrations (or push schema to database):
-   ```bash
-   npm run prisma:migrate
-   ```
-5. Seed initial data (optional but recommended):
-   ```bash
-   npx tsx prisma/seed.ts
-   ```
-
----
-
-### 4. Frontend Setup
-
-1. Open a new terminal window and navigate to `frontend`:
-   ```bash
-   cd NFC/frontend
-   ```
-2. Install dependencies:
-   ```bash
-   npm install
-   ```
-
----
-
-## 🏃 Running the Application
-
-### **Start the Backend Server**
-
-Run the following command inside `NFC/Backend`:
-
+#### Terminal 1 — Start Backend Server:
 ```bash
-npm run dev
+cd Backend
+npm run start
+# Server listens on port 5000 (0.0.0.0:5000)
+# WebSocket initialized on ws://localhost:5000
 ```
-* The backend API server will start on **http://localhost:5000**.
-* Health check endpoint: `http://localhost:5000/health`.
 
-### **Start the Frontend Development Server**
-
-Run the following command inside `NFC/frontend`:
-
+#### Terminal 2 — Start Frontend Application:
 ```bash
+cd frontend
 npm run dev
+# Frontend web application launches at http://localhost:5173
 ```
-* The frontend web dashboard will start on **http://localhost:5173** (or the port specified in terminal).
-
----
-
-## 🗄 Database Management & Prisma Commands
-
-Here are useful commands for working with the database inside `NFC/Backend`:
-
-| Command | Description |
-| :--- | :--- |
-| `npm run prisma:generate` | Generates TypeScript definitions for Prisma Client. |
-| `npm run prisma:migrate` | Runs database migrations in development mode. |
-| `npm run prisma:studio` | Opens Prisma Studio (interactive web GUI for database data). |
-| `npx tsx prisma/seed.ts` | Seeds the database with default test data/users. |
-| `npx tsx prisma/create-admin.ts` | Utility script to create an admin account. |
-
----
-
-## 🔒 Version Control & Git Best Practices
-
-To keep the repository clean and secure when committing and pushing to GitHub:
-
-1. **Never commit `.env` files**: Sensitive keys and passwords belong in `.env`, which is ignored by `.gitignore`.
-2. **Always update `.env.example`**: If you add new environment variables, add placeholder names to `.env.example` so teammates know what variables are required.
-3. **Build outputs and logs**: Directories like `node_modules/`, `dist/`, and log files (`*.log`) are automatically excluded by `.gitignore`.
 
 ---
 
 ## ❓ Troubleshooting
 
-#### 1. **Prisma Client Error (`@prisma/client did not initialize...`)**
-* **Fix**: Run `npm run prisma:generate` inside `NFC/Backend`.
-
-#### 2. **Database Connection Refused / SSL Error**
-* **Fix**: Verify your `DATABASE_URL` in `Backend/.env`. Ensure the database service is running and SSL settings (`?sslmode=require`) match your provider.
-
-#### 3. **CORS Error on Frontend**
-* **Fix**: Make sure `VITE_API_URL` in `frontend/.env` matches `http://localhost:5000` (or your backend port) and backend CORS settings allow connection from the frontend origin.
-
-#### 4. **Port 5000 Already in Use**
-* **Fix**: Change `PORT=5001` in `Backend/.env` and update `VITE_API_URL` in `frontend/.env` accordingly.
+| Issue | Cause | Solution |
+| :--- | :--- | :--- |
+| **`ERR_CONNECTION_REFUSED` on port 5000** | Backend server stopped or restarted. | Start backend via `cd Backend; npm run start`. Verify `http://localhost:5000/health`. |
+| **WebSocket Connection Failed (`ws://localhost:5000`)** | WebSocket upgrade blocked or client set to websocket only. | Client now uses `transports: ["polling", "websocket"]`. Ensure backend is running. |
+| **Prisma Query Error / Enum Mismatch** | PostgreSQL enum types out of sync with Prisma schema. | Run `npx prisma db push` or verify enum definitions in Neon DB. |
+| **Bundle Advance 400 Bad Request** | Assigned worker had not tapped IN for the day. | Automatically resolved: backend now auto-records morning IN attendance for simulation. |
+| **Vite 500 on Modal Reload** | Missing explicit `import React` in JSX files. | Resolved: all modal components explicitly import `React`. Run `npx tsc -b`. |
 
 ---
 
-🤝 **Maintained by the Engineering Team**
+🤝 **Maintained by the Dasa Garments ERP Engineering Team**
