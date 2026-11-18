@@ -9,7 +9,11 @@ class SocketService {
     if (!this.socket) {
       this.socket = io(WS_URL, {
         autoConnect: false,
-        transports: ["websocket"],
+        transports: ["polling", "websocket"],
+        reconnection: true,
+        reconnectionAttempts: 10,
+        reconnectionDelay: 2000,
+        timeout: 10000,
       });
     }
     if (!this.socket.connected) {

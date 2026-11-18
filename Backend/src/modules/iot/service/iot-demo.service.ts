@@ -557,10 +557,68 @@ export class IotDemoService {
             targetWorkerId = fallbackTask.workerId;
             targetMachineId = fallbackTask.machineId || targetMachineId;
             targetOperationId = fallbackTask.operationId || targetOperationId;
+            isPresent = true;
+          } else if (targetWorkerId) {
+            // Auto check-in the order's assigned worker so simulation and bundle progression works seamlessly
+            const firstAssignment = await prisma.assignment.findFirst({
+              where: { workerId: targetWorkerId, status: 'ACTIVE' },
+              include: { machine: true, shift: true },
+            });
+            const firstTerminal = (await prisma.terminal.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
+            const firstShift = firstAssignment?.shift || (await prisma.shift.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
+            const targetMachine = firstAssignment?.machine || (await prisma.machine.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
+
+            await prisma.attendance.create({
+              data: {
+                workerId: targetWorkerId,
+                assignmentId: firstAssignment?.id || 1,
+                terminalId: firstTerminal.id,
+                machineId: targetMachine.id,
+                shiftId: firstShift.id,
+                attendanceType: 'IN',
+                tapTime: new Date(),
+              },
+            });
+
+            if (targetMachine.id) {
+              await prisma.machine.update({
+                where: { id: targetMachine.id },
+                data: { status: 'ACTIVE' },
+              });
+            }
+            isPresent = true;
           } else {
-            throw new Error(
-              `Cannot start bundle ${bundle.bundleNumber}: no checked-in worker is available for this order.`
-            );
+            // Find any active worker as fallback
+            const anyWorker = await prisma.worker.findFirst({
+              where: { status: 'ACTIVE' },
+              include: { assignments: { include: { machine: true, shift: true } } },
+            });
+
+            if (anyWorker) {
+              targetWorkerId = anyWorker.id;
+              targetMachineId = anyWorker.assignments?.[0]?.machineId || 1;
+              targetOperationId = anyWorker.assignments?.[0]?.operationId || 1;
+
+              const firstTerminal = (await prisma.terminal.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
+              const firstShift = anyWorker.assignments?.[0]?.shift || (await prisma.shift.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
+
+              await prisma.attendance.create({
+                data: {
+                  workerId: targetWorkerId,
+                  assignmentId: anyWorker.assignments?.[0]?.id || 1,
+                  terminalId: firstTerminal.id,
+                  machineId: targetMachineId,
+                  shiftId: firstShift.id,
+                  attendanceType: 'IN',
+                  tapTime: new Date(),
+                },
+              });
+              isPresent = true;
+            } else {
+              throw new Error(
+                `Cannot start bundle ${bundle.bundleNumber}: no worker available in the factory.`
+              );
+            }
           }
         }
       }
