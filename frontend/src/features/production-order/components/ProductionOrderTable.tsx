@@ -111,7 +111,11 @@ export function ProductionOrderTable() {
               title="Open Production Planning for this order"
             >
               <Wand2 className="w-3.5 h-3.5" />
-              <span>Plan Order</span>
+              <span>
+                {order.status === 'running' || order.status === 'in_progress' || order.status === 'ready_for_production'
+                  ? 'Edit Plan'
+                  : 'Plan Order'}
+              </span>
             </button>
 
             <DropdownMenu>

@@ -5,71 +5,52 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.iotDemoService = exports.IotDemoService = void 0;
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+const client_1 = require("@prisma/client");
 const websocket_1 = require("../../websocket");
-const inMemoryLogs = [];
 class IotDemoService {
     /**
-     * Helper to write timestamped activity logs
+     * Helper to write timestamped activity logs to Database (ActivityLog model)
      */
     async writeActivity(category, eventType, message, details, tx) {
         const db = tx || prisma_1.default;
         const productionOrderId = details?.productionOrderId ? Number(details.productionOrderId) : undefined;
-        let entry;
-        if (db.activityLog) {
-            const created = await db.activityLog.create({
-                data: {
-                    category,
-                    eventType,
-                    message,
-                    details: details ? JSON.parse(JSON.stringify(details)) : undefined,
-                    productionOrderId: productionOrderId || null,
-                },
-            });
-            entry = {
-                id: String(created.id),
-                timestamp: created.timestamp.toISOString(),
-                category: created.category,
-                eventType: created.eventType,
-                message: created.message,
-                details: created.details,
-            };
-        }
-        else {
-            entry = {
-                id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-                timestamp: new Date().toISOString(),
+        const created = await db.activityLog.create({
+            data: {
                 category,
                 eventType,
                 message,
-                details,
-            };
-            inMemoryLogs.unshift(entry);
-            if (inMemoryLogs.length > 200)
-                inMemoryLogs.pop();
-        }
+                details: details ? JSON.parse(JSON.stringify(details)) : undefined,
+                productionOrderId: productionOrderId || null,
+            },
+        });
+        const entry = {
+            id: created.id,
+            timestamp: created.timestamp.toISOString(),
+            category: created.category,
+            eventType: created.eventType,
+            message: created.message,
+            details: created.details,
+        };
         websocket_1.websocketService.publish('iot.demo.log', entry);
         return entry;
     }
     /**
-     * Get recent simulation activity logs
+     * Get recent simulation activity logs from Database
      */
     async getActivityLogs(productionOrderId) {
-        if (prisma_1.default.activityLog) {
-            const logs = await prisma_1.default.activityLog.findMany({
-                where: productionOrderId ? { OR: [{ productionOrderId: null }, { productionOrderId }] } : undefined,
-                orderBy: { timestamp: 'desc' },
-                take: 100,
-            });
-            return logs.map((l) => ({
-                id: String(l.id),
-                timestamp: l.timestamp.toISOString(),
-                category: l.category,
-                eventType: l.eventType,
-                message: l.message,
-                details: l.details,
-            }));
-        }
-        return inMemoryLogs;
+        const logs = await prisma_1.default.activityLog.findMany({
+            where: productionOrderId ? { OR: [{ productionOrderId: null }, { productionOrderId }] } : undefined,
+            orderBy: { timestamp: 'desc' },
+            take: 100,
+        });
+        return logs.map((l) => ({
+            id: l.id,
+            timestamp: l.timestamp.toISOString(),
+            category: l.category,
+            eventType: l.eventType,
+            message: l.message,
+            details: l.details,
+        }));
     }
     /**
      * Get Production Order Workflow Context
@@ -117,7 +98,7 @@ class IotDemoService {
                             machine: { include: { department: true } },
                             shift: true,
                         },
-                        orderBy: { priority: 'asc' },
+                        orderBy: { sequenceOrder: 'asc' },
                     },
                 },
             })
@@ -143,7 +124,7 @@ class IotDemoService {
                             machine: { include: { department: true } },
                             shift: true,
                         },
-                        orderBy: { priority: 'asc' },
+                        orderBy: { sequenceOrder: 'asc' },
                     },
                 },
             });
@@ -285,13 +266,14 @@ class IotDemoService {
                     data: { status: 'RUNNING' },
                 });
             }
-            // 3. Update Order status to IN_PROGRESS if it was PLANNED
+            // 3. Update Order status to RUNNING if it was READY_FOR_PRODUCTION or PLANNED
             if (task?.productionOrder &&
-                (task.productionOrder.status === 'PLANNED' ||
+                (task.productionOrder.status === 'READY_FOR_PRODUCTION' ||
+                    task.productionOrder.status === 'PLANNED' ||
                     task.productionOrder.status === 'IN_PROGRESS')) {
                 await prisma_1.default.productionOrder.update({
                     where: { id: task.productionOrderId },
-                    data: { status: 'IN_PROGRESS' },
+                    data: { status: client_1.OrderStatus.RUNNING },
                 });
                 await this.writeActivity('SYSTEM', 'PRODUCTION_STARTED', `Production Started for Order ${task.productionOrder.orderNumber}`, { productionOrderId: task.productionOrderId });
             }
@@ -304,13 +286,7 @@ class IotDemoService {
             });
         }
         else {
-            // Worker Check OUT — Paused / Idle
-            if (targetMachine.id) {
-                await prisma_1.default.machine.update({
-                    where: { id: targetMachine.id },
-                    data: { status: 'INACTIVE' },
-                });
-            }
+            // Worker Check OUT — Paused / Idle (machine remains ACTIVE in facility)
             const logMsg = `Worker ${workerName} (${worker.employeeCode}) Checked OUT — Machine Paused / Idle`;
             await this.writeActivity('ATTENDANCE', 'WORKER_CHECK_OUT', logMsg, {
                 workerId,
@@ -388,18 +364,14 @@ class IotDemoService {
         });
         if (!bundle)
             throw new Error('Bundle not found');
-        // 3. HOLD & Closed check
-        if (bundle.status === 'HOLD') {
-            throw new Error(`Bundle ${bundle.bundleNumber} is currently on HOLD. Release hold status before advancing.`);
-        }
-        if (bundle.status === 'QC_COMPLETED' || bundle.status === 'CLOSED') {
-            throw new Error(`Bundle ${bundle.bundleNumber} is completed and closed. It cannot be reused or reset.`);
-        }
         const nextStatusMap = {
             CREATED: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Started (In Progress)' },
             WAITING: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Started (In Progress)' },
             IN_PROGRESS: { status: 'COMPLETED', completedQty: bundle.quantity, label: 'Completed' },
             COMPLETED: { status: 'QC_COMPLETED', completedQty: bundle.quantity, label: 'Closed (Transferred to QC)' },
+            QC_COMPLETED: { status: 'CREATED', completedQty: 0, label: 'Reset to Created (Demo Cycle)' },
+            CLOSED: { status: 'CREATED', completedQty: 0, label: 'Reset to Created (Demo Cycle)' },
+            HOLD: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Resumed from HOLD' },
             REWORK: { status: 'IN_PROGRESS', completedQty: bundle.completedQuantity, label: 'Returned to In Progress (Rework)' },
         };
         const nextStep = nextStatusMap[bundle.status] || nextStatusMap.CREATED;
@@ -428,7 +400,7 @@ class IotDemoService {
                 targetOperationId = targetOperationId || workerAssignment.operationId;
             }
         }
-        // 2. Attendance Check & Auto Check-in for explicit worker allocation
+        // 2. Attendance Check & Auto Check-in for smooth demo execution
         if (nextStep.status === 'IN_PROGRESS') {
             let isPresent = false;
             if (targetWorkerId) {
@@ -439,9 +411,13 @@ class IotDemoService {
                 isPresent = latestAttendance?.attendanceType === 'IN';
             }
             if (!isPresent) {
-                if (workerId) {
-                    // Explicit workerId parameter was passed from Worker Attendance Terminal or Bundle Allocation action.
-                    // Auto-record an IN attendance entry for this worker so allocation succeeds smoothly.
+                if (!targetWorkerId) {
+                    const fallbackTask = await prisma_1.default.productionTask.findFirst({
+                        where: { productionOrderId: bundle.productionOrderId, workerId: { not: null } },
+                    });
+                    targetWorkerId = fallbackTask?.workerId || (await prisma_1.default.worker.findFirst({ where: { status: 'ACTIVE' } }))?.id;
+                }
+                if (targetWorkerId) {
                     const firstAssignment = await prisma_1.default.assignment.findFirst({
                         where: { workerId: targetWorkerId, status: 'ACTIVE' },
                         include: { machine: true, shift: true },
@@ -460,35 +436,15 @@ class IotDemoService {
                             tapTime: new Date(),
                         },
                     });
-                    if (targetMachine.id) {
+                    if (targetMachine?.id) {
                         await prisma_1.default.machine.update({
                             where: { id: targetMachine.id },
                             data: { status: 'ACTIVE' },
                         });
                     }
+                    targetMachineId = targetMachineId || targetMachine?.id;
+                    targetOperationId = targetOperationId || firstAssignment?.operationId;
                     isPresent = true;
-                }
-                else {
-                    // Auto-assigned worker from task is not present — try fallback present worker
-                    const fallbackTask = await prisma_1.default.productionTask.findFirst({
-                        where: {
-                            productionOrderId: bundle.productionOrderId,
-                            workerId: { not: null },
-                            worker: {
-                                attendances: { some: { attendanceType: 'IN' } },
-                            },
-                        },
-                        orderBy: { priority: 'asc' },
-                        include: { worker: true, machine: true, operation: true },
-                    });
-                    if (fallbackTask?.workerId) {
-                        targetWorkerId = fallbackTask.workerId;
-                        targetMachineId = fallbackTask.machineId || targetMachineId;
-                        targetOperationId = fallbackTask.operationId || targetOperationId;
-                    }
-                    else {
-                        throw new Error(`Cannot start bundle ${bundle.bundleNumber}: no checked-in worker is available for this order.`);
-                    }
                 }
             }
         }
@@ -563,7 +519,7 @@ class IotDemoService {
                     });
                     await tx.productionOrder.update({
                         where: { id: bundle.productionOrderId },
-                        data: { status: 'QC' },
+                        data: { status: client_1.OrderStatus.QC },
                     });
                     await this.writeActivity('SYSTEM', 'ORDER_QC', `All Bundles Finished. Order ${bundle.productionOrder?.orderNumber || bundle.productionOrderId} Moved to QC`, { productionOrderId: bundle.productionOrderId }, tx);
                 }
@@ -571,8 +527,12 @@ class IotDemoService {
             return { updatedBundle, logMsg };
         });
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, result.updatedBundle);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        if (bundle.productionOrderId) {
+            websocket_1.websocketService.publish("production-order.updated", { orderId: bundle.productionOrderId });
+        }
         return {
             success: true,
             bundleId,
@@ -606,7 +566,7 @@ class IotDemoService {
             if (machineIds.length > 0) {
                 await prisma_1.default.machine.updateMany({
                     where: { id: { in: machineIds } },
-                    data: { status: 'INACTIVE' },
+                    data: { status: 'ACTIVE' },
                 });
             }
             await prisma_1.default.bundle.updateMany({
@@ -618,18 +578,13 @@ class IotDemoService {
                     currentWorkerId: null,
                 },
             });
-            if (prisma_1.default.activityLog) {
-                await prisma_1.default.activityLog.deleteMany({
-                    where: { productionOrderId },
-                });
-            }
-            else {
-                inMemoryLogs.length = 0;
-            }
+            await prisma_1.default.activityLog.deleteMany({
+                where: { productionOrderId },
+            });
         }
         else {
             await prisma_1.default.machine.updateMany({
-                data: { status: 'INACTIVE' },
+                data: { status: 'ACTIVE' },
             });
             await prisma_1.default.bundle.updateMany({
                 data: {
@@ -639,12 +594,7 @@ class IotDemoService {
                     currentWorkerId: null,
                 },
             });
-            if (prisma_1.default.activityLog) {
-                await prisma_1.default.activityLog.deleteMany({});
-            }
-            else {
-                inMemoryLogs.length = 0;
-            }
+            await prisma_1.default.activityLog.deleteMany({});
         }
         // Scoped active workers lookup
         const activeWorkers = productionOrderId

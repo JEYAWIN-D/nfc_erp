@@ -128,53 +128,5 @@ class DashboardRepository {
             orderBy: { tapTime: 'desc' }
         });
     }
-    async getExtendedData() {
-        const startOfToday = this.getStartOfToday();
-        const fiveMinsAgo = new Date(Date.now() - 5 * 60 * 1000);
-        const [terminals, workers, productionOrders, departments, shifts, qcLogs, quarantineLogs] = await Promise.all([
-            prisma_1.default.terminal.findMany({
-                orderBy: { terminalCode: 'asc' }
-            }),
-            prisma_1.default.worker.findMany({
-                where: { status: 'ACTIVE' },
-                take: 10
-            }),
-            prisma_1.default.productionOrder.findMany({
-                where: { status: { in: ['PLANNED', 'IN_PROGRESS'] } },
-                take: 5
-            }),
-            prisma_1.default.department.findMany({
-                include: {
-                    machines: {
-                        where: { status: 'ACTIVE' },
-                        include: { terminal: true, assignments: { where: { status: 'ACTIVE' } } }
-                    }
-                }
-            }),
-            prisma_1.default.shift.findMany({
-                where: { status: 'ACTIVE' }
-            }),
-            prisma_1.default.qCCheckLog.findMany({
-                where: { checkedAt: { gte: startOfToday } },
-                select: { status: true, defectNotes: true }
-            }),
-            prisma_1.default.qCCheckLog.findMany({
-                where: { status: 'FAIL' },
-                include: { bundle: true, operation: true },
-                take: 5,
-                orderBy: { checkedAt: 'desc' }
-            })
-        ]);
-        return {
-            terminals,
-            workers,
-            productionOrders,
-            departments,
-            shifts,
-            qcLogs,
-            quarantineLogs,
-            fiveMinsAgo
-        };
-    }
 }
 exports.DashboardRepository = DashboardRepository;

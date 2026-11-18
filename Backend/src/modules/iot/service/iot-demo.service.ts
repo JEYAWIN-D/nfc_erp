@@ -449,20 +449,14 @@ export class IotDemoService {
 
     if (!bundle) throw new Error('Bundle not found');
 
-    // 3. HOLD & Closed check
-    if (bundle.status === 'HOLD') {
-      throw new Error(`Bundle ${bundle.bundleNumber} is currently on HOLD. Release hold status before advancing.`);
-    }
-
-    if (bundle.status === 'QC_COMPLETED' || (bundle.status as string) === 'CLOSED') {
-      throw new Error(`Bundle ${bundle.bundleNumber} is completed and closed. It cannot be reused or reset.`);
-    }
-
     const nextStatusMap: Record<string, { status: any; completedQty: number; label: string }> = {
       CREATED: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Started (In Progress)' },
       WAITING: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Started (In Progress)' },
       IN_PROGRESS: { status: 'COMPLETED', completedQty: bundle.quantity, label: 'Completed' },
       COMPLETED: { status: 'QC_COMPLETED', completedQty: bundle.quantity, label: 'Closed (Transferred to QC)' },
+      QC_COMPLETED: { status: 'CREATED', completedQty: 0, label: 'Reset to Created (Demo Cycle)' },
+      CLOSED: { status: 'CREATED', completedQty: 0, label: 'Reset to Created (Demo Cycle)' },
+      HOLD: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Resumed from HOLD' },
       REWORK: { status: 'IN_PROGRESS', completedQty: bundle.completedQuantity, label: 'Returned to In Progress (Rework)' },
     };
 
@@ -496,7 +490,7 @@ export class IotDemoService {
       }
     }
 
-    // 2. Attendance Check & Auto Check-in for explicit worker allocation
+    // 2. Attendance Check & Auto Check-in for smooth demo execution
     if (nextStep.status === 'IN_PROGRESS') {
       let isPresent = false;
       if (targetWorkerId) {
@@ -508,9 +502,14 @@ export class IotDemoService {
       }
 
       if (!isPresent) {
-        if (workerId) {
-          // Explicit workerId parameter was passed from Worker Attendance Terminal or Bundle Allocation action.
-          // Auto-record an IN attendance entry for this worker so allocation succeeds smoothly.
+        if (!targetWorkerId) {
+          const fallbackTask = await prisma.productionTask.findFirst({
+            where: { productionOrderId: bundle.productionOrderId, workerId: { not: null } },
+          });
+          targetWorkerId = fallbackTask?.workerId || (await prisma.worker.findFirst({ where: { status: 'ACTIVE' } }))?.id;
+        }
+
+        if (targetWorkerId) {
           const firstAssignment = await prisma.assignment.findFirst({
             where: { workerId: targetWorkerId, status: 'ACTIVE' },
             include: { machine: true, shift: true },
@@ -521,7 +520,7 @@ export class IotDemoService {
 
           await prisma.attendance.create({
             data: {
-              workerId: targetWorkerId!,
+              workerId: targetWorkerId,
               assignmentId: firstAssignment?.id || 1,
               terminalId: firstTerminal.id,
               machineId: targetMachine.id,
@@ -531,37 +530,16 @@ export class IotDemoService {
             },
           });
 
-          if (targetMachine.id) {
+          if (targetMachine?.id) {
             await prisma.machine.update({
               where: { id: targetMachine.id },
               data: { status: 'ACTIVE' },
             });
           }
 
+          targetMachineId = targetMachineId || targetMachine?.id;
+          targetOperationId = targetOperationId || firstAssignment?.operationId;
           isPresent = true;
-        } else {
-          // Auto-assigned worker from task is not present — try fallback present worker
-          const fallbackTask = await prisma.productionTask.findFirst({
-            where: {
-              productionOrderId: bundle.productionOrderId,
-              workerId: { not: null },
-              worker: {
-                attendances: { some: { attendanceType: 'IN' } },
-              },
-            },
-            orderBy: { sequenceOrder: 'asc' },
-            include: { worker: true, machine: true, operation: true },
-          });
-
-          if (fallbackTask?.workerId) {
-            targetWorkerId = fallbackTask.workerId;
-            targetMachineId = fallbackTask.machineId || targetMachineId;
-            targetOperationId = fallbackTask.operationId || targetOperationId;
-          } else {
-            throw new Error(
-              `Cannot start bundle ${bundle.bundleNumber}: no checked-in worker is available for this order.`
-            );
-          }
         }
       }
     }

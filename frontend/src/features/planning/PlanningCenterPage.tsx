@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck, Printer } from "lucide-react";
 import { useProductionOrders } from "../production-order/hooks/useProductionOrderData";
@@ -8,6 +9,7 @@ import { useOperations } from "../operation/hooks/useOperations";
 import { useOperationBundles } from "./hooks/useOperationBundles";
 import { usePlanningMutations } from "./hooks/usePlanningMutations";
 import { usePlanningDashboard, usePlanningHistory } from "./hooks/usePlanning";
+import { planningService } from "./services/planning.service";
 import { useShifts } from "../shift/hooks/useShifts";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -173,38 +175,105 @@ export default function PlanningCenterPage() {
     localStorage.setItem('planning_drafts', JSON.stringify(activeDrafts));
   }, [selectedOrderId, selectedOperations, assignments, piecesPerBundle, drafts]);
 
+  const [orderQueueFilter, setOrderQueueFilter] = useState<'ALL' | 'UNPLANNED' | 'ACTIVE'>('ALL');
+
   const pendingOrders = useMemo(() => {
     return orders.filter(o => o.status === "planned" || (o.status as string) === 'PLANNED' || (o.status as string) === 'DRAFT' || (o.status as string) === 'draft');
   }, [orders]);
 
+  const activeOrders = useMemo(() => {
+    return orders.filter(o => o.status === "running" || o.status === "ready_for_production" || o.status === "in_progress" || o.status === "qc");
+  }, [orders]);
+
+  const visibleOrders = useMemo(() => {
+    if (orderQueueFilter === 'UNPLANNED') return pendingOrders;
+    if (orderQueueFilter === 'ACTIVE') return activeOrders;
+    return orders.filter(o => o.status !== 'completed' && o.status !== 'closed');
+  }, [orders, pendingOrders, activeOrders, orderQueueFilter]);
+
   const selectedOrder = useMemo(() => {
     if (!selectedOrderId) return undefined;
-    return pendingOrders.find(o => o.id === selectedOrderId);
-  }, [pendingOrders, selectedOrderId]);
+    return orders.find(o => String(o.id) === String(selectedOrderId));
+  }, [orders, selectedOrderId]);
 
-  // Auto-validate selectedOrderId against PENDING orders to clear published/stale selections
+  const isRunningOrPlanned = useMemo(() => {
+    if (!selectedOrder) return false;
+    return (
+      selectedOrder.status === 'running' ||
+      selectedOrder.status === 'ready_for_production' ||
+      selectedOrder.status === 'in_progress' ||
+      (selectedOrder.status as string) === 'RUNNING' ||
+      (selectedOrder.status as string) === 'READY_FOR_PRODUCTION' ||
+      (selectedOrder.status as string) === 'PLANNED' ||
+      selectedOrder.status === 'planned'
+    );
+  }, [selectedOrder]);
+
+  // Query existing tasks for the selected order to enable editing existing plans
+  const { data: existingTasks = [] } = useQuery({
+    queryKey: ['planning', 'tasks', selectedOrderId],
+    queryFn: () => planningService.getAllTasks({ productionOrderId: Number(selectedOrderId) }),
+    enabled: !!selectedOrderId,
+    staleTime: 5000,
+  });
+
+  // Auto-populate active plan from existing DB tasks if no local draft exists
   useEffect(() => {
-    if (!loadingOrders) {
-      if (pendingOrders.length > 0) {
-        const exists = pendingOrders.some(o => o.id === selectedOrderId);
-        if (!exists) {
-          const firstId = pendingOrders[0].id;
-          setSelectedOrderId(firstId);
-          const draft = drafts[firstId];
-          setAssignments(draft?.assignments || {});
-          setPiecesPerBundle(draft?.piecesPerBundle || 12);
-          setSelectedOperations(draft?.selectedOperations || []);
+    if (!selectedOrderId || !existingTasks || existingTasks.length === 0) return;
+
+    // Check if user already made in-progress edits in this browser session
+    const activeDraft = drafts[selectedOrderId];
+    if (activeDraft && activeDraft.selectedOperations && activeDraft.selectedOperations.length > 0) {
+      return;
+    }
+
+    const sortedTasks = [...existingTasks].sort((a: any, b: any) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0));
+    const opIds: number[] = [];
+    const newAssignments: Record<number, { machineId: number, workerId: number, roomId?: number | string, rowIndex?: number, positionIndex?: number }[]> = {};
+
+    sortedTasks.forEach((task: any) => {
+      if (task.operationId && !opIds.includes(task.operationId)) {
+        opIds.push(task.operationId);
+      }
+      if (task.operationId) {
+        if (!newAssignments[task.operationId]) {
+          newAssignments[task.operationId] = [];
         }
-      } else {
-        if (selectedOrderId !== null) {
-          setSelectedOrderId(null);
-          localStorage.removeItem('planning_selected_order');
+        if (task.machineId && task.workerId) {
+          const already = newAssignments[task.operationId].some(
+            a => a.machineId === task.machineId && a.workerId === task.workerId
+          );
+          if (!already) {
+            newAssignments[task.operationId].push({
+              machineId: task.machineId,
+              workerId: task.workerId,
+              roomId: task.machine?.roomId,
+              rowIndex: task.machine?.rowIndex,
+              positionIndex: task.machine?.positionIndex,
+            });
+          }
         }
-        setAssignments(prev => Object.keys(prev).length > 0 ? {} : prev);
-        setSelectedOperations(prev => prev.length > 0 ? [] : prev);
+      }
+    });
+
+    if (opIds.length > 0) {
+      setSelectedOperations(opIds);
+      setAssignments(newAssignments);
+    }
+  }, [selectedOrderId, existingTasks, drafts]);
+
+  // Auto-select initial order if none selected
+  useEffect(() => {
+    if (!loadingOrders && orders.length > 0) {
+      const exists = orders.some(o => String(o.id) === String(selectedOrderId));
+      if (!exists && !searchParams.get('orderId')) {
+        const first = orders.find(o => o.status === 'draft' || o.status === 'planned') || orders[0];
+        if (first) {
+          handleSelectOrder(String(first.id));
+        }
       }
     }
-  }, [pendingOrders, loadingOrders, selectedOrderId]);
+  }, [orders, loadingOrders, selectedOrderId, searchParams]);
 
   const handleSelectOrder = (id: string) => {
     if (selectedOrderId) {
@@ -459,7 +528,6 @@ export default function PlanningCenterPage() {
     }, {
       onSuccess: () => {
         setPublishedOrderNumber(selectedOrder.orderNumber);
-        setGeneratedBundles(bundles);
         
         // Remove from drafts
         setDrafts(prev => {
@@ -470,11 +538,16 @@ export default function PlanningCenterPage() {
           return newDrafts;
         });
 
-        setSelectedOrderId(null);
-        setSelectedOperations([]);
-        setAssignments({});
-        localStorage.removeItem('planning_selected_order');
-        toast.success("Plan published and tags assigned successfully.");
+        if (!isRunningOrPlanned) {
+          setGeneratedBundles(bundles);
+          setSelectedOrderId(null);
+          setSelectedOperations([]);
+          setAssignments({});
+          localStorage.removeItem('planning_selected_order');
+          toast.success("Plan published to IoT and tags assigned successfully.");
+        } else {
+          toast.success("Production plan and live allocations updated successfully!");
+        }
       },
       onError: (err: any) => {
         toast.error(err.response?.data?.error || err.message || "Failed to publish plan");
@@ -622,24 +695,61 @@ export default function PlanningCenterPage() {
 
       {/* Left Sidebar: PO Queue */}
       <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-white/10 bg-zinc-900/30 flex flex-col overflow-hidden flex-shrink-0 md:h-full h-[250px]">
-        <div className="p-4 border-b border-white/10 flex-shrink-0">
-          <h2 className="text-lg font-bold">Unplanned Orders</h2>
-          <p className="text-xs text-white/50 mt-1">Select an order to start planning</p>
+        <div className="p-3 border-b border-white/10 flex-shrink-0 space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-white/90">Orders Queue</h2>
+            <span className="text-[10px] font-mono bg-white/10 text-white/70 px-2 py-0.5 rounded-full">
+              {visibleOrders.length}
+            </span>
+          </div>
+          {/* Quick Filter: All vs Unplanned vs Active */}
+          <div className="grid grid-cols-3 gap-1 p-0.5 bg-zinc-950/80 rounded-lg border border-white/5 text-xs">
+            <button
+              type="button"
+              onClick={() => setOrderQueueFilter('ALL')}
+              className={cn(
+                "py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
+                orderQueueFilter === 'ALL' ? "bg-white/15 text-white shadow-sm" : "text-white/40 hover:text-white"
+              )}
+            >
+              All
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrderQueueFilter('UNPLANNED')}
+              className={cn(
+                "py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
+                orderQueueFilter === 'UNPLANNED' ? "bg-white/15 text-white shadow-sm" : "text-white/40 hover:text-white"
+              )}
+            >
+              Unplanned
+            </button>
+            <button
+              type="button"
+              onClick={() => setOrderQueueFilter('ACTIVE')}
+              className={cn(
+                "py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
+                orderQueueFilter === 'ACTIVE' ? "bg-white/15 text-white shadow-sm" : "text-white/40 hover:text-white"
+              )}
+            >
+              Active
+            </button>
+          </div>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar">
-          {pendingOrders.length === 0 ? (
+          {visibleOrders.length === 0 ? (
             <div className="text-center p-6 text-white/40 text-sm">
               <CheckCircle className="w-8 h-8 mx-auto mb-2 opacity-20" />
-              All caught up! No pending orders.
+              No orders found in this filter.
             </div>
           ) : (
-            pendingOrders.map(order => (
+            visibleOrders.map(order => (
               <div 
                 key={order.id}
-                onClick={() => handleSelectOrder(order.id)}
+                onClick={() => handleSelectOrder(String(order.id))}
                 className={cn(
                   "p-3 rounded-xl border cursor-pointer transition-all",
-                  selectedOrderId === order.id 
+                  String(selectedOrderId) === String(order.id) 
                     ? "bg-emerald-500/10 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.1)]" 
                     : "bg-zinc-900 border-white/10 hover:border-white/30"
                 )}
@@ -666,8 +776,20 @@ export default function PlanningCenterPage() {
             <div className="p-4 sm:p-6 border-b border-white/10 flex-shrink-0 bg-zinc-900/50">
               <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
                 <div>
-                  <h1 className="text-xl sm:text-2xl font-bold">{selectedOrder.orderNumber} - Smart Plan</h1>
-                  <p className="text-xs sm:text-sm text-white/60 mt-1">{selectedOrder.customerName} | {selectedOrder.styleNumber} | Dept: {selectedOrder.department}</p>
+                  <div className="flex items-center gap-3">
+                    <h1 className="text-xl sm:text-2xl font-bold">
+                      {selectedOrder.orderNumber} - {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Plan'}
+                    </h1>
+                    <OrderStatusBadge status={selectedOrder.status} />
+                  </div>
+                  <p className="text-xs sm:text-sm text-white/60 mt-1">
+                    {selectedOrder.customerName} | {selectedOrder.styleNumber} | Dept: {selectedOrder.department}
+                    {isRunningOrPlanned && (
+                      <span className="ml-2 text-emerald-400 text-xs font-semibold">
+                        • Live plan loaded (edit operations & allocations below)
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full lg:w-auto">
                   <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 px-3 py-2 rounded-lg text-xs">
@@ -694,7 +816,7 @@ export default function PlanningCenterPage() {
                       setAssignments({});
                       toast.info("Assignments reset.");
                     }}
-                    className="flex items-center gap-1.5 bg-zinc-800 text-white/70 hover:text-white hover:bg-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-white/10"
+                    className="flex items-center gap-1.5 bg-zinc-800 text-white/70 hover:text-white hover:bg-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-white/10 cursor-pointer"
                     title="Reset all assignments for this order"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Reset
@@ -702,13 +824,13 @@ export default function PlanningCenterPage() {
 
                   <button 
                     onClick={handleAutoPlan}
-                    className="flex items-center gap-2 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30"
+                    className="flex items-center gap-2 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer"
                   >
                     <Wand2 className="w-4 h-4" /> Auto-Plan
                   </button>
                   <button
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30"
+                    className="flex items-center gap-1.5 bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer"
                     title="Print Production Plan with 14-Column QC Staff Allocation"
                   >
                     <Printer className="w-4 h-4 text-purple-400" />
@@ -717,10 +839,10 @@ export default function PlanningCenterPage() {
                   <button 
                     onClick={handlePublish}
                     disabled={isPublishing}
-                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-lg shadow-emerald-900/20 transition-all ml-auto sm:ml-0"
+                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-lg shadow-emerald-900/20 transition-all ml-auto sm:ml-0 cursor-pointer"
                   >
-                    {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
-                    Publish to IoT
+                    {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
                   </button>
                 </div>
               </div>

@@ -241,9 +241,10 @@ export class PlanningService {
 
       if (!order) throw new Error("Production order not found");
 
-      // 1. Generate Bundles if requested
+      // 1. Generate Bundles if requested (skip if order already has bundles generated)
       const newBundles = [];
-      if (data.bundles && data.bundles.length > 0) {
+      const hasExistingBundles = order.bundles && order.bundles.length > 0;
+      if (!hasExistingBundles && data.bundles && data.bundles.length > 0) {
         let availableTags = await tx.bundleTagAssignment.findMany({
           where: { status: "AVAILABLE" },
           take: data.bundles.length,
@@ -494,8 +495,9 @@ export class PlanningService {
 
       // 2.6 (Removed: displayOrder update on Operation is no longer needed since sequenceOrder is per-task)
 
-      // 3. Mark Production Order as READY_FOR_PRODUCTION
-      if (order.status !== "COMPLETED" && order.status !== "CLOSED") {
+      // 3. Mark Production Order as READY_FOR_PRODUCTION if not already running or closed
+      const isAlreadyRunning = order.status === OrderStatus.RUNNING || order.status === OrderStatus.IN_PROGRESS || (order.status as string) === 'RUNNING' || (order.status as string) === 'IN_PROGRESS';
+      if (order.status !== OrderStatus.COMPLETED && order.status !== OrderStatus.CLOSED && !isAlreadyRunning) {
         await tx.productionOrder.update({
           where: { id: order.id },
           data: { status: OrderStatus.READY_FOR_PRODUCTION }

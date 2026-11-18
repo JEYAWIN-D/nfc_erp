@@ -130,6 +130,7 @@ model Machine {
   productionTasks             ProductionTask[]
   qcInspectionSessions        QCInspectionSession[]
   qcDefectRecords             QCDefectRecord[]
+  statusEvents                MachineStatusEvent[]
 
   @@unique([roomId, rowIndex, positionIndex])
   @@map("machines")
@@ -801,4 +802,34 @@ model QCDeviceMapping {
 
   @@map("qc_device_mappings")
 }
+
+model StatusReasonCode {
+  id              Int                  @id @default(autoincrement())
+  code            String               @unique  // NO_OPERATOR, MECH_FAULT, etc.
+  label           String
+  appliesToStatus String               @default("Any") // 'Offline'|'Idle'|'Maintenance'|'Any'
+  iconName        String?              // lucide icon name for the frontend badge
+  createdAt       DateTime             @default(now())
+  statusEvents    MachineStatusEvent[]
+
+  @@map("status_reason_codes")
+}
+
+model MachineStatusEvent {
+  id                Int               @id @default(autoincrement())
+  machineId         Int
+  status            String            // Running|Offline|Idle|Maintenance
+  reasonCodeId      Int?
+  note              String?
+  reportedBy        Int?              // worker_id, nullable
+  isSystemGenerated Boolean           @default(false)
+  changedAt         DateTime          @default(now())
+  resolvedAt        DateTime?
+  machine           Machine           @relation(fields: [machineId], references: [id])
+  reasonCode        StatusReasonCode? @relation(fields: [reasonCodeId], references: [id])
+
+  @@index([machineId, changedAt])
+  @@map("machine_status_events")
+}
+
 

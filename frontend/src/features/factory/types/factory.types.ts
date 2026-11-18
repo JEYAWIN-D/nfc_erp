@@ -161,6 +161,9 @@ export interface Assignment {
   startedAt: string; // ISO
   targetPieces: number;
   completedPieces: number;
+  productionOrder?: any;
+  projectName?: string;
+  departmentName?: string;
 }
 
 // ─── Timeline Event ───────────────────────────────────────────────────────────
@@ -192,7 +195,11 @@ export interface Machine {
   powerStatus: PowerStatus;    // (v2)
   networkStatus: NetworkStatus;// (v2)
   todayTimeline: TimelineEvent[];
-  roomId?: number;
+  isWorking?: boolean;
+  attendanceState?: string;
+  checkInTime?: string;
+  checkOutTime?: string;
+  roomId?: number | string;
   rowIndex?: number;
   positionIndex?: number;
   position: { row: 'top' | 'bottom'; index: number; x?: number; y?: number; z?: number };
