@@ -414,24 +414,16 @@ export default function PlanningCenterPage() {
       }
     });
 
-    const validMachineIds = new Set((resources?.machines || []).map((m: any) => Number(m.id)));
-    const validWorkerIds = new Set((resources?.workers || []).map((w: any) => Number(w.id)));
+    // Ensure every assignment has valid positive IDs for worker, machine, and operation
+    let cleanAssignments = assignmentArray.filter(a => 
+      a.workerId && !isNaN(Number(a.workerId)) && Number(a.workerId) > 0 &&
+      a.machineId && !isNaN(Number(a.machineId)) && Number(a.machineId) > 0 &&
+      a.operationId && !isNaN(Number(a.operationId)) && Number(a.operationId) > 0
+    );
 
-    let cleanAssignments = assignmentArray;
-    if (validMachineIds.size > 0 && validWorkerIds.size > 0) {
-      cleanAssignments = assignmentArray.filter(a => 
-        validMachineIds.has(Number(a.machineId)) && validWorkerIds.has(Number(a.workerId))
-      );
-
-      if (assignmentArray.length > 0 && cleanAssignments.length < assignmentArray.length) {
-        const removedCount = assignmentArray.length - cleanAssignments.length;
-        if (cleanAssignments.length === 0) {
-          toast.error("Assignments contain invalid IDs. Please click 'Auto-Plan' or 'Reset' to allocate valid resources.");
-          return;
-        } else {
-          toast.warning(`${removedCount} invalid assignment(s) were cleaned before publishing.`);
-        }
-      }
+    if (assignmentArray.length > 0 && cleanAssignments.length === 0) {
+      toast.error("Assignments contain invalid IDs. Please allocate valid resources.");
+      return;
     }
 
     // 1. Deduplicate intra-operation assignments (e.g. from draft artifacts or re-assigned seats)
