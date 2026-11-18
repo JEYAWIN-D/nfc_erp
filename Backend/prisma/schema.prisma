@@ -131,6 +131,8 @@ model Machine {
   qcInspectionSessions        QCInspectionSession[]
   qcDefectRecords             QCDefectRecord[]
   statusEvents                MachineStatusEvent[]
+  shiftDowntimes              ShiftDowntime[]
+  shiftAlerts                 ShiftAlert[]
 
   @@unique([roomId, rowIndex, positionIndex])
   @@map("machines")
@@ -188,6 +190,9 @@ model ProductionOrder {
   qcInspectionSessions QCInspectionSession[]
   qcDefectRecords      QCDefectRecord[]
   qcInspectionRules    QCInspectionRule[]
+  shiftSchedules       ShiftSchedule[]
+  shiftDowntimes       ShiftDowntime[]
+  shiftAlerts          ShiftAlert[]
 
   @@map("production_orders")
 }
@@ -208,6 +213,14 @@ model Shift {
   floorId                     Int?
   floor                       Floor?                       @relation(fields: [floorId], references: [id])
   workingDays                 Json?                        // string[] e.g. ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]
+  lunchStart                  String?
+  lunchEnd                    String?
+  actualWorkingHours          Float?
+  overtimeEnabled             Boolean                      @default(false)
+  overtimeThresholdMinutes    Int?                         @default(0)
+  weeklyHolidays              Json?                        // string[] e.g. ["Sunday"]
+  shiftSupervisor             String?
+  isOvernight                 Boolean                      @default(false)
   status                      RecordStatus                 @default(ACTIVE)
   createdAt                   DateTime                     @default(now())
   updatedAt                   DateTime                     @updatedAt
@@ -218,6 +231,11 @@ model Shift {
   qcStaff                     QCStaff[]
   qcStaffAllocations          QCStaffAllocation[]
   shiftHandovers              ShiftHandover[]
+  shiftSchedules              ShiftSchedule[]
+  shiftDowntimes              ShiftDowntime[]
+  shiftAlerts                 ShiftAlert[]
+  qcInspectionSessions        QCInspectionSession[]
+  bundleStageLogs             BundleStageLog[]
 
   @@map("shifts")
 }
@@ -310,6 +328,7 @@ model Worker {
   qcDefectsAssigned    QCDefectRecord[]           @relation("QCDefectProductionWorker")
   qcDefectsResponsible QCDefectRecord[]           @relation("QCDefectResponsible")
   skills            WorkerSkill[]
+  shiftAlerts       ShiftAlert[]
   department        Department       @relation(fields: [departmentId], references: [id])
   grade             WorkerGrade      @relation(fields: [gradeId], references: [id])
 
@@ -384,6 +403,7 @@ model BundleStageLog {
   id          Int                 @id @default(autoincrement())
   bundleId    Int
   tagId       Int
+  shiftId     Int?
   operationId Int
   operatorId  Int
   inTime      DateTime            @default(now())
@@ -395,6 +415,7 @@ model BundleStageLog {
   operation   Operation           @relation(fields: [operationId], references: [id])
   operator    Worker              @relation("StageLogOperator", fields: [operatorId], references: [id])
   tag         BundleTagAssignment @relation(fields: [tagId], references: [id])
+  shift       Shift?              @relation(fields: [shiftId], references: [id])
 
   @@map("bundle_stage_logs")
 }
@@ -453,6 +474,7 @@ model Floor {
   qcStaff              QCStaff[]
   qcStaffAllocations   QCStaffAllocation[]
   qcInspectionSessions QCInspectionSession[]
+  shiftSchedules       ShiftSchedule[]
 
   @@map("floors")
 }
@@ -679,6 +701,8 @@ model QCInspectionSession {
   rejectedQty        Int                 @default(0)
   overallResult      String?             // PASS, FAIL, PARTIAL, REWORK, HOLD, REJECTED
   remarks            String?
+  shiftId            Int?
+  shift              Shift?              @relation(fields: [shiftId], references: [id])
   closedBySupervisor Boolean             @default(false)
   closureReason      String?
   idempotencyKey     String?             @unique
@@ -762,6 +786,16 @@ model ShiftHandover {
   incomingSupervisor String?
   handoverNotes      String?
   machineStatusNotes String?
+  pendingBundlesData Json?
+  breakdownNotes     String?
+  absenteeismNotes   String?
+  qcIssuesNotes      String?
+  materialShortages  String?
+  delaysNotes        String?
+  workTransferred    String?
+  nextShiftTargets   String?
+  acknowledgedAt     DateTime?
+  acknowledgedBy     String?
   status             String           @default("COMPLETED") // PENDING, ACKNOWLEDGED, COMPLETED
   createdAt          DateTime         @default(now())
   updatedAt          DateTime         @updatedAt
@@ -832,4 +866,86 @@ model MachineStatusEvent {
   @@map("machine_status_events")
 }
 
+model ShiftSchedule {
+  id                 Int              @id @default(autoincrement())
+  scheduleCode       String           @unique
+  productionOrderId  Int
+  productionOrder    ProductionOrder  @relation(fields: [productionOrderId], references: [id], onDelete: Cascade)
+  shiftId            Int
+  shift              Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  scheduleDate       DateTime         @default(now())
+  endDate            DateTime?
+  recurrence         String           @default("ONCE") // ONCE, DAILY, WEEKLY, ALTERNATING
+  factoryName        String?          @default("Main Factory")
+  unitName           String?          @default("Unit 1")
+  floorId            Int?
+  floor              Floor?           @relation(fields: [floorId], references: [id], onDelete: SetNull)
+  hallName           String?
+  productionRow      String?
+  targetQuantity     Int              @default(0)
+  completedQuantity  Int              @default(0)
+  status             String           @default("SCHEDULED") // SCHEDULED, RUNNING, COMPLETED, CANCELLED, TRANSFERRED
+  assignedSupervisor String?
+  remarks            String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([productionOrderId])
+  @@index([shiftId])
+  @@index([scheduleDate])
+  @@map("shift_schedules")
+}
+
+model ShiftDowntime {
+  id                 Int              @id @default(autoincrement())
+  machineId          Int
+  machine            Machine          @relation(fields: [machineId], references: [id], onDelete: Cascade)
+  shiftId            Int
+  shift              Shift            @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  productionOrderId  Int?
+  productionOrder    ProductionOrder? @relation(fields: [productionOrderId], references: [id], onDelete: SetNull)
+  downtimeType       String           // BREAKDOWN, MAINTENANCE, IDLE, SHIFT_CHANGE, POWER_FAILURE, MATERIAL_SHORTAGE, OTHER
+  reason             String
+  startTime          DateTime         @default(now())
+  endTime            DateTime?
+  durationMinutes    Int?
+  reportedBy         String
+  correctiveAction   String?
+  status             String           @default("ACTIVE") // ACTIVE, RESOLVED
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([machineId])
+  @@index([shiftId])
+  @@index([status])
+  @@map("shift_downtimes")
+}
+
+model ShiftAlert {
+  id                 Int              @id @default(autoincrement())
+  shiftId            Int?
+  shift              Shift?           @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+  productionOrderId  Int?
+  productionOrder    ProductionOrder? @relation(fields: [productionOrderId], references: [id], onDelete: SetNull)
+  machineId          Int?
+  machine            Machine?         @relation(fields: [machineId], references: [id], onDelete: SetNull)
+  workerId           Int?
+  worker             Worker?          @relation(fields: [workerId], references: [id], onDelete: SetNull)
+  alertType          String           // TARGET_MISSED, WORKER_ABSENT, MACHINE_BREAKDOWN, DELAYED_START, BUNDLE_PENDING, QC_THRESHOLD_EXCEEDED, MATERIAL_SHORTAGE, HANDOVER_MISSING, SCHEDULE_CONFLICT, STOPPAGE
+  severity           String           @default("MEDIUM") // LOW, MEDIUM, HIGH, CRITICAL
+  title              String
+  message            String
+  responsiblePerson  String?
+  status             String           @default("OPEN") // OPEN, ACKNOWLEDGED, RESOLVED, DISMISSED
+  resolutionNotes    String?
+  resolvedAt         DateTime?
+  resolvedBy         String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+
+  @@index([shiftId])
+  @@index([status])
+  @@index([severity])
+  @@map("shift_alerts")
+}
 

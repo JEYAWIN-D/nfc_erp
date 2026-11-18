@@ -1,8 +1,7 @@
-[2026-11-15T11:44:46.272Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDY1NjY1MiwiZXhwIjoxNzk0NzQzMDUyfQ.4BClhJVMsvT-_xWghUOu0tekahx6nqsTacjnqVsrlEc)
-[2026-11-15T11:44:46.277Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDY1NjY1MiwiZXhwIjoxNzk0NzQzMDUyfQ.4BClhJVMsvT-_xWghUOu0tekahx6nqsTacjnqVsrlEc)
-[2026-11-15T11:44:46.280Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDY1NjY1MiwiZXhwIjoxNzk0NzQzMDUyfQ.4BClhJVMsvT-_xWghUOu0tekahx6nqsTacjnqVsrlEc)
-[2026-11-16T15:50:10.227Z] Missing or invalid header: undefined
-[2026-11-16T15:50:10.243Z] Invalid token error: jwt malformed (token: malformed-token-xyz)
-[2026-11-16T15:54:25.334Z] Missing or invalid header: undefined
-[2026-11-16T15:54:25.350Z] Invalid token error: jwt malformed (token: malformed-token-xyz)
-[2026-11-17T07:01:59.339Z] Missing or invalid header: undefined
+[2026-11-17T17:17:09.396Z] Missing or invalid header: undefined
+[2026-11-18T17:03:15.056Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDkzMDc0MCwiZXhwIjoxNzk1MDE3MTQwfQ.tBhKGqCDeBy7Ptfhkvw2I6gkV-O_RPc5DjZ2QFxFY2w)
+[2026-11-18T17:03:15.062Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDkzMDc0MCwiZXhwIjoxNzk1MDE3MTQwfQ.tBhKGqCDeBy7Ptfhkvw2I6gkV-O_RPc5DjZ2QFxFY2w)
+[2026-11-18T17:03:15.064Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDkzMDc0MCwiZXhwIjoxNzk1MDE3MTQwfQ.tBhKGqCDeBy7Ptfhkvw2I6gkV-O_RPc5DjZ2QFxFY2w)
+[2026-11-18T17:03:15.068Z] Invalid token error: jwt expired (token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoiYWRtaW5AZmFjdG9yeS5jb20iLCJyb2xlIjoiQURNSU4iLCJuYW1lIjoiQWRtaW4gVXNlciIsImlhdCI6MTc5NDkzMDc0MCwiZXhwIjoxNzk1MDE3MTQwfQ.tBhKGqCDeBy7Ptfhkvw2I6gkV-O_RPc5DjZ2QFxFY2w)
+[2026-11-18T18:18:19.102Z] Missing or invalid header: undefined
+[2026-11-18T18:20:31.107Z] Missing or invalid header: undefined

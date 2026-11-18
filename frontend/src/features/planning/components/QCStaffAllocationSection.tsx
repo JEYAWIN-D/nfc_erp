@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import {
   ShieldCheck,
   Plus,
@@ -12,37 +12,57 @@ import {
   CheckCircle,
   AlertCircle,
   Tag,
-  Layers
+  Layers,
+  Printer,
+  Sparkles,
+  Check
 } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   useQCAllocations,
   useQCMutations
 } from '../../qc/hooks/useQCData';
+import { useShifts } from '../../shift/hooks/useShifts';
+import { useFactoryData } from '../../factory/hooks/useFactoryData';
+import { extractPlannedOrderLocations } from '../utils/planningQCUtils';
 import { QCStaffAllocationModal } from './QCStaffAllocationModal';
 import { QCSwapModal } from './QCSwapModal';
 import { QCTransferModal } from './QCTransferModal';
 import { QCAuditHistoryModal } from './QCAuditHistoryModal';
 import type { QCStaffAllocation } from '../../qc/types/qc.types';
 
-interface QCStaffAllocationSectionProps {
+export interface QCStaffAllocationSectionProps {
   productionOrderId: number;
   orderNumber?: string;
   isOrderRunning?: boolean;
+  order?: any;
+  selectedShiftId?: number;
+  assignments?: Record<number, any[]>;
+  operations?: any[];
+  onOpenPrint?: () => void;
 }
 
 export function QCStaffAllocationSection({
   productionOrderId,
   orderNumber,
   isOrderRunning,
+  order,
+  selectedShiftId,
+  assignments = {},
+  operations = [],
+  onOpenPrint,
 }: QCStaffAllocationSectionProps) {
   const { data: allocations = [], isLoading } = useQCAllocations({ productionOrderId });
+  const { data: shifts = [] } = useShifts();
+  const { config, allMachines = [] } = useFactoryData();
+  const floors = config?.buildings?.[0]?.floors || [];
+
   const {
     allocateStaff,
     updateAllocation,
     swapStaff,
     transferLocation,
-    deleteAllocation
+    deleteAllocation,
   } = useQCMutations();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -53,8 +73,41 @@ export function QCStaffAllocationSection({
 
   const activeAllocations = allocations.filter((a) => a.status === 'ACTIVE');
 
+  // Compute planned locations & coverage metrics
+  const locationSummary = useMemo(() => {
+    return extractPlannedOrderLocations({
+      assignments,
+      operations,
+      allMachines,
+      floors,
+    });
+  }, [assignments, operations, allMachines, floors]);
+
+  const currentShift = shifts.find((s: any) => Number(s.id) === selectedShiftId);
+
+  // Compute coverage of planned positions
+  const coveredPositionsSet = useMemo(() => {
+    const set = new Set<string>();
+    activeAllocations.forEach((alloc) => {
+      if (Array.isArray(alloc.positions)) {
+        alloc.positions.forEach((p) => set.add(p));
+      }
+    });
+    return set;
+  }, [activeAllocations]);
+
+  const plannedTotal = locationSummary.uniquePositionLabels.length;
+  const coveredCount = locationSummary.uniquePositionLabels.filter((p) =>
+    coveredPositionsSet.has(p)
+  ).length;
+  const coveragePercent = plannedTotal > 0 ? Math.round((coveredCount / plannedTotal) * 100) : 100;
+
   const handleDelete = async (allocationId: number, staffName: string) => {
-    if (!window.confirm(`Are you sure you want to remove QC Inspector ${staffName} from this project? Historical inspections will be preserved.`)) {
+    if (
+      !window.confirm(
+        `Are you sure you want to remove QC Inspector ${staffName} from this project? Historical inspection records will be preserved.`
+      )
+    ) {
       return;
     }
     try {
@@ -67,9 +120,9 @@ export function QCStaffAllocationSection({
 
   return (
     <div className="space-y-4">
-      {/* Top Banner & Actions */}
-      <div className="bg-zinc-900 border border-white/10 rounded-2xl p-5 shadow-lg">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      {/* Top Banner & Planning Order QC Overview */}
+      <div className="bg-zinc-900 border border-white/10 rounded-2xl p-5 shadow-lg space-y-4">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <div className="p-3 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-400">
               <ShieldCheck className="w-6 h-6" />
@@ -80,30 +133,102 @@ export function QCStaffAllocationSection({
                 <span className="px-2.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 font-mono text-xs font-bold border border-purple-500/30">
                   {activeAllocations.length} Active Inspector{activeAllocations.length !== 1 ? 's' : ''}
                 </span>
+                {coveragePercent === 100 && plannedTotal > 0 ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold border border-emerald-500/30 flex items-center gap-1">
+                    <Check className="w-3 h-3" /> 100% Planned Positions Covered
+                  </span>
+                ) : plannedTotal > 0 ? (
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold border border-amber-500/30">
+                    {coveragePercent}% QC Coverage ({coveredCount}/{plannedTotal} positions)
+                  </span>
+                ) : null}
               </div>
               <p className="text-xs text-white/50 mt-0.5">
-                Assign QC inspectors to project locations (Unit → Floor → Room → Area → Position A1, A2...) for live random inspections.
+                Assign QC inspectors to project locations (Unit → Floor → Room → Area → Positions A1, A2...) for live random inspections.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 w-full sm:w-auto">
+          <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            {onOpenPrint && (
+              <button
+                onClick={onOpenPrint}
+                className="px-3.5 py-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-xs text-purple-300 hover:text-white font-medium border border-purple-500/20 transition-all flex items-center gap-1.5 cursor-pointer"
+                title="Print official production plan with 14-column QC roster"
+              >
+                <Printer className="w-3.5 h-3.5 text-purple-400" />
+                Print Plan with QC
+              </button>
+            )}
             <button
               onClick={() => setIsHistoryModalOpen(true)}
-              className="px-3.5 py-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-xs text-white/70 hover:text-white font-medium border border-white/5 transition-all flex items-center gap-1.5"
+              className="px-3.5 py-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-800 text-xs text-white/70 hover:text-white font-medium border border-white/5 transition-all flex items-center gap-1.5 cursor-pointer"
             >
               <History className="w-3.5 h-3.5 text-purple-400" />
               Audit Trail
             </button>
             <button
               onClick={() => setIsAddModalOpen(true)}
-              className="flex-1 sm:flex-none px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-purple-950/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold shadow-lg shadow-purple-950/40 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Plus className="w-4 h-4" />
               Assign QC Inspector
             </button>
           </div>
         </div>
+
+        {/* Planned Order Status Strip */}
+        {order && (
+          <div className="p-3 rounded-xl bg-zinc-950/60 border border-white/5 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div>
+              <span className="text-white/40 block text-[10px] uppercase font-bold">Production Order</span>
+              <span className="text-white font-mono font-bold">{order.orderNumber}</span>
+              <span className="text-white/50 block text-[11px] truncate">{order.styleName || order.customerName}</span>
+            </div>
+            <div>
+              <span className="text-white/40 block text-[10px] uppercase font-bold">Planned Shift</span>
+              <span className="text-emerald-400 font-bold flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                {currentShift?.shiftName || 'Morning Shift A'}
+              </span>
+              <span className="text-white/40 block text-[10px]">
+                {currentShift?.startTime || '07:00'} - {currentShift?.endTime || '15:00'}
+              </span>
+            </div>
+            <div>
+              <span className="text-white/40 block text-[10px] uppercase font-bold">Planned Locations</span>
+              <span className="text-purple-300 font-medium">
+                {locationSummary.dominantFloorName} • {locationSummary.dominantRoomName}
+              </span>
+              <span className="text-white/40 block text-[10px]">{locationSummary.dominantArea}</span>
+            </div>
+            <div>
+              <span className="text-white/40 block text-[10px] uppercase font-bold">Planned Order Positions</span>
+              <div className="flex flex-wrap gap-1 mt-0.5">
+                {locationSummary.uniquePositionLabels.length > 0 ? (
+                  locationSummary.uniquePositionLabels.map((pos) => {
+                    const isCovered = coveredPositionsSet.has(pos);
+                    return (
+                      <span
+                        key={pos}
+                        className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-bold ${
+                          isCovered
+                            ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                            : 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                        }`}
+                        title={isCovered ? `Position ${pos} is covered by QC` : `Position ${pos} has NO QC inspector`}
+                      >
+                        {pos} {isCovered ? '✓' : '!'}
+                      </span>
+                    );
+                  })
+                ) : (
+                  <span className="text-white/40 text-[10px]">Default Positions (A1, A2, A3)</span>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* QC Allocations Grid */}
@@ -117,12 +242,16 @@ export function QCStaffAllocationSection({
           <div>
             <h4 className="text-sm font-bold text-white">No QC Staff Allocated Yet</h4>
             <p className="text-xs text-white/50 max-w-md mx-auto mt-1">
-              Add one or more QC inspectors to this production order. Each inspector can cover specific positions (e.g. A1, A2, A3) and conduct random bundle inspections while production runs.
+              Add one or more QC inspectors to this production order. Each inspector will cover the planned machine positions (e.g.{' '}
+              {locationSummary.uniquePositionLabels.length > 0
+                ? locationSummary.uniquePositionLabels.join(', ')
+                : 'A1, A2, A3, A4'}
+              ) and conduct random bundle inspections while production runs.
             </p>
           </div>
           <button
             onClick={() => setIsAddModalOpen(true)}
-            className="px-4 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 text-xs font-bold border border-purple-500/30 transition-all"
+            className="px-4 py-2 rounded-xl bg-purple-600/30 hover:bg-purple-600/50 text-purple-300 text-xs font-bold border border-purple-500/30 transition-all cursor-pointer"
           >
             + Add First QC Inspector
           </button>
@@ -175,29 +304,29 @@ export function QCStaffAllocationSection({
                   <div className="flex items-center gap-1">
                     <button
                       onClick={() => setSwappingAllocation(alloc)}
-                      title="Swap Inspector"
-                      className="p-1.5 rounded-lg text-white/40 hover:text-amber-400 hover:bg-amber-500/10 transition-colors"
+                      title="Swap Inspector (Absent/Reassignment)"
+                      className="p-1.5 rounded-lg text-white/40 hover:text-amber-400 hover:bg-amber-500/10 transition-colors cursor-pointer"
                     >
                       <ArrowRightLeft className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setTransferringAllocation(alloc)}
                       title="Transfer Location"
-                      className="p-1.5 rounded-lg text-white/40 hover:text-cyan-400 hover:bg-cyan-500/10 transition-colors"
+                      className="p-1.5 rounded-lg text-white/40 hover:text-cyan-400 hover:bg-cyan-500/10 transition-colors cursor-pointer"
                     >
                       <MapPin className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => setEditingAllocation(alloc)}
-                      title="Edit Details"
-                      className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors"
+                      title="Edit Allocation"
+                      className="p-1.5 rounded-lg text-white/40 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
                     >
                       <Edit2 className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDelete(alloc.id, staffName)}
                       title="Remove Staff"
-                      className="p-1.5 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                      className="p-1.5 rounded-lg text-white/40 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -266,6 +395,10 @@ export function QCStaffAllocationSection({
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         productionOrderId={productionOrderId}
+        order={order}
+        selectedShiftId={selectedShiftId}
+        assignments={assignments}
+        operations={operations}
         onSave={async (payload) => {
           await allocateStaff.mutateAsync(payload);
         }}
@@ -277,6 +410,10 @@ export function QCStaffAllocationSection({
         onClose={() => setEditingAllocation(null)}
         productionOrderId={productionOrderId}
         initialAllocation={editingAllocation}
+        order={order}
+        selectedShiftId={selectedShiftId}
+        assignments={assignments}
+        operations={operations}
         onSave={async (payload) => {
           if (editingAllocation) {
             await updateAllocation.mutateAsync({ id: editingAllocation.id, data: payload });
@@ -299,6 +436,9 @@ export function QCStaffAllocationSection({
         isOpen={!!transferringAllocation}
         onClose={() => setTransferringAllocation(null)}
         allocation={transferringAllocation}
+        order={order}
+        assignments={assignments}
+        operations={operations}
         onTransfer={async (payload) => {
           await transferLocation.mutateAsync(payload);
         }}
