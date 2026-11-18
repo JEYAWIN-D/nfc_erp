@@ -51,12 +51,12 @@ function LiveOperationTracker({ operationId }: { operationId: number }) {
 export default function PlanningCenterPage() {
   const [searchParams] = useSearchParams();
   const { data: shifts = [] } = useShifts();
-  const activeShifts = useMemo(() => shifts.filter(s => s.status === 'active'), [shifts]);
+  const activeShifts = useMemo(() => shifts.filter((s: any) => s.status === 'active' || s.status === 'ACTIVE'), [shifts]);
 
   const [selectedShiftId, setSelectedShiftId] = useState<number>(1);
 
   useEffect(() => {
-    if (activeShifts.length > 0 && !activeShifts.some(s => Number(s.id) === selectedShiftId)) {
+    if (activeShifts.length > 0 && !activeShifts.some((s: any) => Number(s.id) === selectedShiftId)) {
       setSelectedShiftId(Number(activeShifts[0].id));
     }
   }, [activeShifts, selectedShiftId]);
@@ -676,7 +676,7 @@ export default function PlanningCenterPage() {
                       onChange={(e) => setSelectedShiftId(Number(e.target.value))}
                       className="bg-transparent text-white font-bold outline-none cursor-pointer"
                     >
-                      {activeShifts.map((s) => (
+                      {activeShifts.map((s: any) => (
                         <option key={s.id} value={Number(s.id)} className="bg-zinc-900 text-white">
                           {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName} ({s.startTime} - {s.endTime})
                         </option>

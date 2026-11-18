@@ -13,19 +13,19 @@ import { KPICard } from "@/shared/components/ui/KPICard";
 export function ShiftKPIs() {
   const { data: shifts = [], isLoading } = useShifts();
 
-  const activeShiftObj = shifts.find(s => s.status === 'active');
+  const activeShiftObj = shifts.find((s: any) => s.status === 'active' || s.status === 'ACTIVE');
 
   const kpis = {
     totalShifts: shifts.length,
     activeShift: activeShiftObj ? activeShiftObj.shiftName : 'None',
-    workersPresent: shifts.reduce((acc, curr) => acc + (curr.attendanceCount || 0), 0),
-    runningMachines: shifts.reduce((acc, curr) => acc + (curr.assignedMachines || 0), 0),
+    workersPresent: shifts.reduce((acc: number, curr: any) => acc + (curr.attendanceCount || 0), 0),
+    runningMachines: shifts.reduce((acc: number, curr: any) => acc + (curr.assignedMachines || 0), 0),
     attendancePercentage: shifts.length > 0
       ? Math.round(
-          shifts.reduce((acc, curr) => acc + ((curr.attendanceCount || 0) / (curr.assignedWorkers || 1)), 0) / shifts.length * 100
+          shifts.reduce((acc: number, curr: any) => acc + ((curr.attendanceCount || 0) / (curr.assignedWorkers || 1)), 0) / shifts.length * 100
         )
       : 0,
-    productionToday: shifts.reduce((acc, curr) => acc + (curr.productionCompleted || 0), 0),
+    productionToday: shifts.reduce((acc: number, curr: any) => acc + (curr.productionCompleted || 0), 0),
   };
 
   if (isLoading) {

@@ -197,7 +197,7 @@ export default function PlanningBoardPage() {
             </SelectTrigger>
             <SelectContent className="bg-zinc-900 border-white/10 text-white text-xs">
               <SelectItem value="all">All Shifts</SelectItem>
-              {shifts.map((s) => (
+              {shifts.map((s: any) => (
                 <SelectItem key={s.id} value={String(s.id)}>
                   {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName}
                 </SelectItem>

@@ -51,9 +51,9 @@ export function ShiftTable() {
   const { data: shifts = [], isLoading, isRefetching, refetch } = useShifts();
   const deleteMutation = useDeleteShift();
 
-  const handleDelete = (id: string) => {
+  const handleDelete = (id: string | number) => {
     if (window.confirm("Are you sure you want to delete this shift?")) {
-      deleteMutation.mutate(id);
+      deleteMutation.mutate(String(id));
     }
   };
 
@@ -75,29 +75,35 @@ export function ShiftTable() {
       header: "Schedule",
       cell: info => <span className="text-zinc-300 whitespace-nowrap">{info.getValue()}</span>,
     }),
-    columnHelper.accessor("attendanceCount", {
+    columnHelper.accessor((row: any) => row.attendanceCount ?? row._count?.attendances ?? 0, {
+      id: "attendanceCount",
       header: "Attendance",
       cell: info => {
-        const row = info.row.original;
-        const pct = Math.round((row.attendanceCount / (row.assignedWorkers || 1)) * 100);
+        const row: any = info.row.original;
+        const total = row.assignedWorkers || row._count?.assignments || 1;
+        const count = row.attendanceCount ?? row._count?.attendances ?? 0;
+        const pct = Math.min(100, Math.round((count / Math.max(1, total)) * 100));
         return (
           <div className="flex items-center gap-2">
-            <span className="text-sm">{row.attendanceCount}/{row.assignedWorkers}</span>
-            <Badge variant="secondary" className="text-xs">{pct}%</Badge>
+            <span className="text-sm font-semibold">{count}/{total}</span>
+            <Badge variant="secondary" className="text-xs bg-white/10 text-white">{pct}%</Badge>
           </div>
         );
       },
     }),
-    columnHelper.accessor("productionCompleted", {
+    columnHelper.accessor((row: any) => row.productionCompleted ?? 0, {
+      id: "productionCompleted",
       header: "Production",
       cell: info => {
-        const row = info.row.original;
-        const pct = Math.round((row.productionCompleted / (row.productionTarget || 1)) * 100);
+        const row: any = info.row.original;
+        const target = row.productionTarget || 600;
+        const completed = row.productionCompleted ?? 0;
+        const pct = Math.round((completed / target) * 100);
         return (
           <div className="flex flex-col gap-1 w-24">
             <div className="flex justify-between text-xs">
-              <span className="text-emerald-400">{row.productionCompleted}</span>
-              <span className="text-zinc-500">{row.productionTarget}</span>
+              <span className="text-emerald-400 font-semibold">{completed}</span>
+              <span className="text-zinc-500">{target}</span>
             </div>
             <div className="h-1.5 w-full bg-zinc-800 rounded-full overflow-hidden">
               <div 
@@ -112,14 +118,14 @@ export function ShiftTable() {
     columnHelper.accessor("status", {
       header: "Status",
       cell: info => {
-        const status = info.getValue();
+        const status = (info.getValue() || "ACTIVE").toUpperCase();
         return (
           <Badge variant="outline" className={cn(
-            status === "active" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" : 
-            status === "completed" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
-            "bg-amber-500/10 text-amber-500 border-amber-500/20"
+            status === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" : 
+            status === "COMPLETED" ? "bg-blue-500/10 text-blue-400 border-blue-500/30" :
+            "bg-amber-500/10 text-amber-400 border-amber-500/30"
           )}>
-            {status.toUpperCase()}
+            {status}
           </Badge>
         );
       },

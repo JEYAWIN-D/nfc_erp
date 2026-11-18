@@ -2,27 +2,26 @@ import {
   Sheet, 
   SheetContent, 
   SheetHeader, 
-  SheetTitle,
-  SheetDescription
+  SheetTitle, 
+  SheetDescription 
 } from "@/components/ui/sheet";
+import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useShiftStore } from "../store/shift.store";
-import { Badge } from "@/components/ui/badge";
 import { 
   Clock, 
   Users, 
   Computer, 
   TrendingUp, 
-  CalendarClock
+  CalendarClock,
+  Loader2
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-
 import { useShift } from "../hooks/useShift";
-import { Loader2 } from "lucide-react";
 
 export function ShiftDetailsDrawer() {
   const { isDrawerOpen, setDrawerOpen, selectedShift, setSelectedShift } = useShiftStore();
-  const { data: shift, isLoading } = useShift(selectedShift?.id || null);
+  const { data: shift, isLoading } = useShift(selectedShift?.id ? String(selectedShift.id) : null);
 
   const handleClose = () => {
     setDrawerOpen(false);
@@ -35,12 +34,18 @@ export function ShiftDetailsDrawer() {
     return (
       <Sheet open={isDrawerOpen} onOpenChange={handleClose}>
         <SheetContent className="w-[400px] sm:w-[540px] sm:max-w-none bg-zinc-950 border-zinc-800 text-white p-0 flex flex-col h-full overflow-hidden justify-center items-center">
-           <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
-           <p className="text-zinc-500 mt-4">Loading shift details...</p>
+          <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+          <p className="text-zinc-500 mt-4 text-xs">Loading shift details...</p>
         </SheetContent>
       </Sheet>
     );
   }
+
+  const s: any = shift;
+  const statusUpper = String(s.status || "ACTIVE").toUpperCase();
+  const prodTarget = s.productionTarget || 600;
+  const prodCompleted = s.productionCompleted || 0;
+  const efficiency = Math.round((prodCompleted / prodTarget) * 100);
 
   return (
     <Sheet open={isDrawerOpen} onOpenChange={handleClose}>
@@ -49,19 +54,19 @@ export function ShiftDetailsDrawer() {
           <SheetHeader>
             <div className="flex items-center justify-between">
               <SheetTitle className="text-2xl font-bold text-white">
-                {shift.shiftName}
+                {s.shiftName}
               </SheetTitle>
               <Badge variant="outline" className={cn(
                 "border",
-                shift.status === "active" ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" :
-                shift.status === "completed" ? "bg-blue-500/10 text-blue-500 border-blue-500/20" :
-                "bg-amber-500/10 text-amber-500 border-amber-500/20"
+                statusUpper === "ACTIVE" ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30" :
+                statusUpper === "COMPLETED" ? "bg-blue-500/10 text-blue-400 border-blue-500/30" :
+                "bg-amber-500/10 text-amber-400 border-amber-500/30"
               )}>
-                {shift.status.toUpperCase()}
+                {statusUpper}
               </Badge>
             </div>
             <SheetDescription className="text-zinc-400">
-              {shift.shiftCode} • {shift.startTime} - {shift.endTime}
+              {s.shiftCode} • {s.startTime} - {s.endTime} {s.isOvernight && "(Overnight Shift)"}
             </SheetDescription>
           </SheetHeader>
         </div>
@@ -74,9 +79,6 @@ export function ShiftDetailsDrawer() {
               </TabsTrigger>
               <TabsTrigger value="workers" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 rounded-none h-full text-xs sm:text-sm">
                 <Users className="w-4 h-4 mr-2" /> Workers
-              </TabsTrigger>
-              <TabsTrigger value="machines" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 rounded-none h-full text-xs sm:text-sm">
-                <Computer className="w-4 h-4 mr-2" /> Machines
               </TabsTrigger>
               <TabsTrigger value="production" className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-emerald-500 rounded-none h-full text-xs sm:text-sm">
                 <TrendingUp className="w-4 h-4 mr-2" /> Production
@@ -91,19 +93,19 @@ export function ShiftDetailsDrawer() {
                 <div className="grid grid-cols-2 gap-4">
                   <div className="bg-zinc-900 p-4 rounded-lg border border-white/5">
                     <span className="text-xs text-zinc-500 block mb-1">Supervisor</span>
-                    <span className="text-lg font-medium">{shift.supervisor}</span>
+                    <span className="text-lg font-medium">{s.shiftSupervisor || s.supervisor || "Not Assigned"}</span>
                   </div>
                   <div className="bg-zinc-900 p-4 rounded-lg border border-white/5">
-                    <span className="text-xs text-zinc-500 block mb-1">Break Duration</span>
-                    <span className="text-lg font-medium">{shift.breakDuration} mins</span>
+                    <span className="text-xs text-zinc-500 block mb-1">Grace Period / Breaks</span>
+                    <span className="text-lg font-medium">{s.gracePeriodMinutes || 15} mins</span>
                   </div>
                   <div className="bg-zinc-900 p-4 rounded-lg border border-white/5">
                     <span className="text-xs text-zinc-500 block mb-1">Assigned Workers</span>
-                    <span className="text-lg font-medium">{shift.assignedWorkers}</span>
+                    <span className="text-lg font-medium">{s.assignedWorkers ?? s._count?.assignments ?? 0}</span>
                   </div>
                   <div className="bg-zinc-900 p-4 rounded-lg border border-white/5">
                     <span className="text-xs text-zinc-500 block mb-1">Assigned Machines</span>
-                    <span className="text-lg font-medium">{shift.assignedMachines}</span>
+                    <span className="text-lg font-medium">{s.assignedMachines ?? s._count?.assignments ?? 0}</span>
                   </div>
                 </div>
               </TabsContent>
@@ -111,88 +113,37 @@ export function ShiftDetailsDrawer() {
               <TabsContent value="workers" className="mt-0 space-y-4">
                 <div className="grid grid-cols-3 gap-4 mb-4">
                   <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-lg text-center">
-                    <span className="text-3xl font-bold text-emerald-500">{shift.assignments?.length || shift.attendanceCount || 0}</span>
+                    <span className="text-3xl font-bold text-emerald-500">{s.assignments?.length || s.attendanceCount || s._count?.assignments || 0}</span>
                     <span className="text-xs text-emerald-500/80 block mt-1">Scheduled Workers</span>
                   </div>
                   <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-lg text-center">
-                    <span className="text-3xl font-bold text-blue-500">{shift.assignments?.filter((a: any) => a.machine).length || 0}</span>
+                    <span className="text-3xl font-bold text-blue-500">{s.assignments?.filter((a: any) => a.machine).length || 0}</span>
                     <span className="text-xs text-blue-500/80 block mt-1">Assigned Seats</span>
                   </div>
-                  <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-lg text-center">
-                    <span className="text-3xl font-bold text-amber-500">100%</span>
-                    <span className="text-xs text-amber-500/80 block mt-1">Shift Coverage</span>
-                  </div>
                 </div>
-
-                <div className="space-y-2">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Assigned Shift Workers</h4>
-                  {(shift.assignments && shift.assignments.length > 0) ? (
-                    shift.assignments.map((assignment: any) => (
-                      <div key={assignment.id} className="p-3 rounded-xl bg-zinc-900 border border-white/10 flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-semibold text-white">
-                            {assignment.worker ? `${assignment.worker.firstName} ${assignment.worker.lastName}` : `Worker #${assignment.workerId}`}
-                          </p>
-                          <p className="text-xs text-zinc-400">
-                            {assignment.operation?.name || 'General Sewing'} · {assignment.productionOrder?.orderNumber || 'Order PO'}
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 font-mono text-xs border border-emerald-500/20">
-                            {assignment.machine?.machineCode || `Machine #${assignment.machineId}`}
-                          </span>
-                        </div>
-                      </div>
-                    ))
-                  ) : (
-                    <div className="text-center py-8 text-zinc-500 text-sm">No workers scheduled for this shift yet.</div>
-                  )}
-                </div>
-              </TabsContent>
-
-              <TabsContent value="machines" className="mt-0 space-y-4">
-                <h4 className="text-xs font-bold uppercase tracking-wider text-zinc-400 mb-2">Assigned Shift Machines & Lines</h4>
-                {(shift.assignments && shift.assignments.length > 0) ? (
-                  <div className="grid grid-cols-2 gap-3">
-                    {shift.assignments.map((assignment: any) => (
-                      <div key={assignment.id} className="p-3 rounded-xl bg-zinc-900 border border-white/10">
-                        <div className="flex justify-between items-center mb-1">
-                          <span className="font-bold text-emerald-400 font-mono text-sm">{assignment.machine?.machineCode || `MC-${assignment.machineId}`}</span>
-                          <Badge variant="outline" className="text-[10px] bg-emerald-500/10 text-emerald-400 border-emerald-500/20">ACTIVE</Badge>
-                        </div>
-                        <p className="text-xs text-white font-medium">{assignment.machine?.name || 'Juki Lockstitch'}</p>
-                        <p className="text-[11px] text-zinc-400 mt-1">Worker: {assignment.worker ? `${assignment.worker.firstName} ${assignment.worker.lastName}` : 'Unassigned'}</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8 text-zinc-500 text-sm">No machines allocated to this shift yet.</div>
-                )}
               </TabsContent>
 
               <TabsContent value="production" className="mt-0 space-y-4">
                  <div className="grid grid-cols-2 gap-4">
                   <div className="bg-zinc-900 p-4 rounded-lg border border-white/5 text-center">
                     <span className="text-xs text-zinc-500 block mb-1">Target</span>
-                    <span className="text-2xl font-bold text-white">{shift.productionTarget}</span>
+                    <span className="text-2xl font-bold text-white">{prodTarget}</span>
                   </div>
                   <div className="bg-zinc-900 p-4 rounded-lg border border-white/5 text-center">
                     <span className="text-xs text-zinc-500 block mb-1">Completed</span>
-                    <span className="text-2xl font-bold text-emerald-400">{shift.productionCompleted}</span>
+                    <span className="text-2xl font-bold text-emerald-400">{prodCompleted}</span>
                   </div>
                 </div>
                 
                 <div className="bg-zinc-900 p-4 rounded-lg border border-white/5 mt-4">
                   <div className="flex justify-between text-sm mb-2">
                     <span className="text-zinc-400">Efficiency</span>
-                    <span className="font-bold text-white">
-                      {Math.round((shift.productionCompleted / (shift.productionTarget || 1)) * 100)}%
-                    </span>
+                    <span className="font-bold text-white">{efficiency}%</span>
                   </div>
                   <div className="h-2 w-full bg-zinc-800 rounded-full overflow-hidden">
                     <div 
                       className="h-full bg-emerald-500 transition-all"
-                      style={{ width: `${Math.min(100, (shift.productionCompleted / (shift.productionTarget || 1)) * 100)}%` }}
+                      style={{ width: `${Math.min(100, efficiency)}%` }}
                     />
                   </div>
                 </div>
@@ -200,11 +151,10 @@ export function ShiftDetailsDrawer() {
 
               <TabsContent value="timeline" className="mt-0">
                 <div className="relative pl-6 border-l-2 border-zinc-800 space-y-8 py-4">
-                  
                   <div className="relative">
                     <div className="absolute -left-[31px] bg-emerald-500 h-4 w-4 rounded-full border-4 border-zinc-950" />
                     <div>
-                      <span className="text-sm font-bold text-emerald-400">{shift.startTime}</span>
+                      <span className="text-sm font-bold text-emerald-400">{s.startTime}</span>
                       <h4 className="font-medium text-white">Shift Start</h4>
                       <p className="text-xs text-zinc-500">Worker entry and machine boot up.</p>
                     </div>
@@ -214,20 +164,19 @@ export function ShiftDetailsDrawer() {
                     <div className="absolute -left-[31px] bg-amber-500 h-4 w-4 rounded-full border-4 border-zinc-950" />
                     <div>
                       <span className="text-sm font-bold text-amber-400">Mid-shift</span>
-                      <h4 className="font-medium text-white">Scheduled Break</h4>
-                      <p className="text-xs text-zinc-500">{shift.breakDuration} minutes allocated for rest.</p>
+                      <h4 className="font-medium text-white">Scheduled Break & Lunch</h4>
+                      <p className="text-xs text-zinc-500">Break ({s.breakStart || "10:30"} - {s.breakEnd || "10:45"}) and Lunch ({s.lunchStart || "13:00"} - {s.lunchEnd || "13:45"})</p>
                     </div>
                   </div>
 
                   <div className="relative">
                     <div className="absolute -left-[31px] bg-blue-500 h-4 w-4 rounded-full border-4 border-zinc-950" />
                     <div>
-                      <span className="text-sm font-bold text-blue-400">{shift.endTime}</span>
-                      <h4 className="font-medium text-white">Shift End</h4>
-                      <p className="text-xs text-zinc-500">Production halt and data sync.</p>
+                      <span className="text-sm font-bold text-blue-400">{s.endTime}</span>
+                      <h4 className="font-medium text-white">Shift End & Handover</h4>
+                      <p className="text-xs text-zinc-500">Production halt, handover submission, and next shift continuation.</p>
                     </div>
                   </div>
-
                 </div>
               </TabsContent>
             </div>

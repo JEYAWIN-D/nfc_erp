@@ -211,7 +211,7 @@ export function AddAssignmentDialog() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {shifts.map(s => (
+                            {shifts.map((s: any) => (
                               <SelectItem key={s.id} value={String(s.id)}>{s.shiftName}</SelectItem>
                             ))}
                           </SelectContent>
