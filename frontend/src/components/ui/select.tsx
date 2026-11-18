@@ -6,7 +6,32 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "@/lib/utils"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
-const Select = SelectPrimitive.Root
+function Select<Value = any>(props: SelectPrimitive.Root.Props<Value>) {
+  const { value, defaultValue, onValueChange, ...rest } = props;
+  const isControlled = value !== undefined;
+  const [internalValue, setInternalValue] = React.useState<any>(defaultValue);
+
+  React.useEffect(() => {
+    if (defaultValue !== undefined && !isControlled) {
+      setInternalValue(defaultValue);
+    }
+  }, [defaultValue, isControlled]);
+
+  const effectiveValue = isControlled ? value : internalValue;
+
+  return (
+    <SelectPrimitive.Root<Value>
+      value={effectiveValue}
+      onValueChange={(val: any, eventDetails: any) => {
+        if (!isControlled) {
+          setInternalValue(val);
+        }
+        (onValueChange as any)?.(val, eventDetails);
+      }}
+      {...(rest as any)}
+    />
+  );
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (

@@ -19,10 +19,10 @@ export class QCService {
   // ═══════════════════════════════════════════════════════════════════════
 
   async allocateStaff(dto: QCStaffAllocationDTO) {
-    const worker = await prisma.worker.findUnique({
+    const staff = await prisma.qCStaff.findUnique({
       where: { id: dto.qcStaffId }
     });
-    if (!worker || worker.status !== 'ACTIVE') {
+    if (!staff || staff.status !== 'ACTIVE') {
       throw new Error(`QC staff member (ID: ${dto.qcStaffId}) not found or inactive`);
     }
 
@@ -53,7 +53,7 @@ export class QCService {
     await this.repo.createAllocationHistory({
       allocationId: allocation.id,
       productionOrderId: dto.productionOrderId,
-      newWorkerId: dto.qcStaffId,
+      newStaffId: dto.qcStaffId,
       newLocation: {
         unitName: allocation.unitName,
         floorId: allocation.floorId,
@@ -116,8 +116,8 @@ export class QCService {
     await this.repo.createAllocationHistory({
       allocationId: id,
       productionOrderId: existing.productionOrderId,
-      previousWorkerId: existing.qcStaffId,
-      newWorkerId: existing.qcStaffId,
+      previousStaffId: existing.qcStaffId,
+      newStaffId: existing.qcStaffId,
       changeType: 'EDITED',
       reason: 'QC Staff allocation details modified'
     });
@@ -130,24 +130,24 @@ export class QCService {
     const existing = await this.repo.findAllocationById(dto.allocationId);
     if (!existing) throw new Error('QC Staff allocation not found');
 
-    const newWorker = await prisma.worker.findUnique({ where: { id: dto.newWorkerId } });
-    if (!newWorker || newWorker.status !== 'ACTIVE') {
+    const newStaff = await prisma.qCStaff.findUnique({ where: { id: dto.newWorkerId } });
+    if (!newStaff || newStaff.status !== 'ACTIVE') {
       throw new Error('Replacement QC staff member not found or inactive');
     }
 
-    const previousWorkerId = existing.qcStaffId;
+    const previousStaffId = existing.qcStaffId;
 
-    // Update allocation to new worker
+    // Update allocation to new staff
     const updated = await this.repo.updateAllocation(dto.allocationId, {
       qcStaffId: dto.newWorkerId
     });
 
-    // Audit log - records both previous and replacement workers with reasons
+    // Audit log - records both previous and replacement staff with reasons
     await this.repo.createAllocationHistory({
       allocationId: dto.allocationId,
       productionOrderId: existing.productionOrderId,
-      previousWorkerId,
-      newWorkerId: dto.newWorkerId,
+      previousStaffId,
+      newStaffId: dto.newWorkerId,
       previousLocation: {
         unitName: existing.unitName,
         floorId: existing.floorId,
@@ -169,8 +169,8 @@ export class QCService {
 
     websocketService.publish('qc.allocation.swapped', {
       allocationId: dto.allocationId,
-      previousWorkerId,
-      newWorkerId: dto.newWorkerId
+      previousStaffId,
+      newStaffId: dto.newWorkerId
     });
 
     return updated;
@@ -207,8 +207,8 @@ export class QCService {
     await this.repo.createAllocationHistory({
       allocationId: dto.allocationId,
       productionOrderId: existing.productionOrderId,
-      previousWorkerId: existing.qcStaffId,
-      newWorkerId: existing.qcStaffId,
+      previousStaffId: existing.qcStaffId,
+      newStaffId: existing.qcStaffId,
       previousLocation,
       newLocation,
       changeType: 'TRANSFERRED',
@@ -228,7 +228,7 @@ export class QCService {
     await this.repo.createAllocationHistory({
       allocationId: id,
       productionOrderId: existing.productionOrderId,
-      previousWorkerId: existing.qcStaffId,
+      previousStaffId: existing.qcStaffId,
       changeType: 'DEACTIVATED',
       reason: reason
     });
@@ -249,9 +249,9 @@ export class QCService {
 
   async handleQCTap(dto: QCTapEventDTO) {
     // 1. Identify QC Inspector by NFC Card ID
-    const inspector = await prisma.worker.findUnique({
+    const inspector = await prisma.qCStaff.findUnique({
       where: { nfcCardId: dto.nfcCardId },
-      include: { department: true }
+      include: { assignedShift: true, floor: true }
     });
 
     if (!inspector || inspector.status !== 'ACTIVE') {
@@ -292,8 +292,8 @@ export class QCService {
         session: completedSession,
         inspector: {
           id: inspector.id,
-          name: `${inspector.firstName} ${inspector.lastName}`,
-          employeeCode: inspector.employeeCode
+          name: inspector.name,
+          employeeCode: inspector.staffId
         },
         message: `QC Inspection Session ${completedSession.sessionNumber} closed (${durationMinutes} min).`
       };
@@ -442,10 +442,10 @@ export class QCService {
       session,
       inspector: {
         id: inspector.id,
-        name: `${inspector.firstName} ${inspector.lastName}`,
-        employeeCode: inspector.employeeCode,
+        name: inspector.name,
+        employeeCode: inspector.staffId,
         nfcCardId: inspector.nfcCardId,
-        department: inspector.department?.name || 'Quality Assurance'
+        department: inspector.designation || 'Quality Assurance'
       },
       productionDetails: {
         orderNumber: productionOrder?.orderNumber || 'PO-DEFAULT',
@@ -480,7 +480,7 @@ export class QCService {
         status: activeBundle.status,
         operationName: activeBundle.currentOperation?.operationName || 'Sewing'
       } : null,
-      message: `QC Session ${sessionNumber} started for ${inspector.firstName} at ${position}`
+      message: `QC Session ${sessionNumber} started for ${inspector.name} at ${position}`
     };
   }
 
@@ -630,7 +630,7 @@ export class QCService {
       allocations
     ] = await Promise.all([
       prisma.productionOrder.count({ where: { status: { in: ['RUNNING', 'IN_PROGRESS', 'READY_FOR_PRODUCTION'] } } }),
-      prisma.worker.count({ where: { department: { name: { contains: 'QC', mode: 'insensitive' } }, status: 'ACTIVE' } }),
+      prisma.qCStaff.count({ where: { status: 'ACTIVE' } }),
       this.repo.findSessions({ status: 'ACTIVE' }),
       this.repo.findSessions({}, 500),
       this.repo.findDefects({}, 500),
@@ -706,8 +706,8 @@ export class QCService {
       const staffId = s.qcStaffId;
       if (!staffMap.has(staffId)) {
         staffMap.set(staffId, {
-          qcStaffName: s.qcStaff ? `${s.qcStaff.firstName} ${s.qcStaff.lastName}` : 'Inspector',
-          staffCode: s.qcStaff?.employeeCode || 'QC-001',
+          qcStaffName: s.qcStaff ? s.qcStaff.name : 'Inspector',
+          staffCode: s.qcStaff?.staffId || 'QC-001',
           inspections: 0,
           piecesChecked: 0,
           defectsFound: 0,
@@ -826,8 +826,8 @@ export class QCService {
         orderNumber: a.productionOrder?.orderNumber,
         buyerName: a.productionOrder?.buyerName,
         styleName: a.productionOrder?.styleName,
-        qcStaffName: `${a.qcStaff?.firstName || ''} ${a.qcStaff?.lastName || ''}`.trim(),
-        employeeCode: a.qcStaff?.employeeCode,
+        qcStaffName: a.qcStaff?.name || 'Inspector',
+        employeeCode: a.qcStaff?.staffId,
         nfcCardId: a.qcStaff?.nfcCardId,
         unitName: a.unitName || 'Unit 1',
         floorName: a.floor?.name || 'Floor 1',

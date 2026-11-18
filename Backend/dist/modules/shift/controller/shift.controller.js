@@ -112,5 +112,52 @@ class ShiftController {
             });
         }
     };
+    createHandover = async (req, res) => {
+        try {
+            const handover = await this.service.createHandover(req.body);
+            return res.status(201).json({
+                success: true,
+                message: "Shift handover logged successfully",
+                data: handover,
+            });
+        }
+        catch (error) {
+            return res.status(400).json({
+                success: false,
+                message: error.message || "Failed to create shift handover",
+            });
+        }
+    };
+    getHandovers = async (req, res) => {
+        try {
+            const handovers = await this.service.getHandovers(req.query);
+            return res.status(200).json({
+                success: true,
+                data: handovers,
+            });
+        }
+        catch (error) {
+            return res.status(400).json({
+                success: false,
+                message: error.message || "Failed to fetch shift handovers",
+            });
+        }
+    };
+    getHandoverById = async (req, res) => {
+        try {
+            const id = Number(req.params.id);
+            const handover = await this.service.getHandoverById(id);
+            return res.status(200).json({
+                success: true,
+                data: handover,
+            });
+        }
+        catch (error) {
+            return res.status(404).json({
+                success: false,
+                message: error.message || "Shift handover not found",
+            });
+        }
+    };
 }
 exports.ShiftController = ShiftController;

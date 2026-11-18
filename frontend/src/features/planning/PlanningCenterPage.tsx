@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck } from "lucide-react";
+import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck, Printer } from "lucide-react";
 import { useProductionOrders } from "../production-order/hooks/useProductionOrderData";
 import { useLivePlanningResources } from "./hooks/useLivePlanningResources";
 import { useOperations } from "../operation/hooks/useOperations";
@@ -16,6 +16,7 @@ import type { OrderStatus } from "../production-order/types/production-order.typ
 import { AllocationWizardModal } from "./components/AllocationWizardModal";
 import { BundleTagsModal } from "./components/BundleTagsModal";
 import { QCStaffAllocationSection } from "./components/QCStaffAllocationSection";
+import { ProductionPlanPrintModal } from "./components/ProductionPlanPrintModal";
 
 function LiveOperationTracker({ operationId }: { operationId: number }) {
   const { data: openBundles = [] } = useOperationBundles(operationId);
@@ -154,6 +155,7 @@ export default function PlanningCenterPage() {
   // Tags Modal state
   const [generatedBundles, setGeneratedBundles] = useState<{ quantity: number }[] | null>(null);
   const [publishedOrderNumber, setPublishedOrderNumber] = useState<string>("");
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
   // Sync state to localStorage whenever it changes
   useEffect(() => {
@@ -704,6 +706,14 @@ export default function PlanningCenterPage() {
                   >
                     <Wand2 className="w-4 h-4" /> Auto-Plan
                   </button>
+                  <button
+                    onClick={() => setIsPrintModalOpen(true)}
+                    className="flex items-center gap-1.5 bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30"
+                    title="Print Production Plan with 14-Column QC Staff Allocation"
+                  >
+                    <Printer className="w-4 h-4 text-purple-400" />
+                    Print Plan
+                  </button>
                   <button 
                     onClick={handlePublish}
                     disabled={isPublishing}
@@ -1013,6 +1023,18 @@ export default function PlanningCenterPage() {
         )}
       </div>
       </div>
+
+      {/* Production Plan & QC Allocation Print Modal */}
+      {selectedOrder && (
+        <ProductionPlanPrintModal
+          isOpen={isPrintModalOpen}
+          onClose={() => setIsPrintModalOpen(false)}
+          order={selectedOrder}
+          assignments={assignments}
+          operations={operations}
+          selectedShiftId={selectedShiftId}
+        />
+      )}
     </div>
   );
 }

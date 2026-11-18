@@ -119,4 +119,35 @@ export class ShiftRepository {
       data: { status },
     });
   }
+
+  async createHandover(data: any) {
+    return prisma.shiftHandover.create({
+      data,
+      include: {
+        shift: true,
+        productionOrder: true,
+      },
+    });
+  }
+
+  async findHandovers(where: any = {}) {
+    return prisma.shiftHandover.findMany({
+      where,
+      include: {
+        shift: true,
+        productionOrder: true,
+      },
+      orderBy: { handoverDate: "desc" },
+    });
+  }
+
+  async findHandoverById(id: number) {
+    return prisma.shiftHandover.findUnique({
+      where: { id },
+      include: {
+        shift: true,
+        productionOrder: true,
+      },
+    });
+  }
 }

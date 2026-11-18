@@ -1,0 +1,222 @@
+import prisma from '../../../config/prisma';
+import { CreateQCStaffDTO, UpdateQCStaffDTO, QCStaffFilterDTO } from '../dto/qc-staff.dto';
+
+export class QCStaffRepository {
+  async create(data: CreateQCStaffDTO) {
+    return prisma.qCStaff.create({
+      data: {
+        staffId: data.staffId,
+        name: data.name,
+        phone: data.phone || null,
+        email: data.email || null,
+        designation: data.designation || 'QC Inspector',
+        factoryName: data.factoryName || 'Main Factory',
+        unitName: data.unitName || 'Unit 1',
+        hallName: data.hallName || null,
+        floorId: data.floorId ? Number(data.floorId) : null,
+        assignedShiftId: data.assignedShiftId ? Number(data.assignedShiftId) : null,
+        nfcCardId: data.nfcCardId && data.nfcCardId.trim() ? data.nfcCardId.trim() : null,
+        employmentStatus: data.employmentStatus || 'PERMANENT',
+        joiningDate: data.joiningDate ? new Date(data.joiningDate) : new Date(),
+        status: data.status || 'ACTIVE',
+        remarks: data.remarks || null,
+      },
+      include: {
+        assignedShift: true,
+        floor: true,
+        _count: {
+          select: {
+            allocations: { where: { status: 'ACTIVE' } },
+            inspectionSessions: true,
+            defectsDetected: true,
+          },
+        },
+      },
+    });
+  }
+
+  async findAll(filter: QCStaffFilterDTO) {
+    const where: any = {};
+
+    if (filter.status) {
+      where.status = filter.status;
+    }
+
+    if (filter.unitName) {
+      where.unitName = filter.unitName;
+    }
+
+    if (filter.assignedShiftId) {
+      where.assignedShiftId = Number(filter.assignedShiftId);
+    }
+
+    if (filter.floorId) {
+      where.floorId = Number(filter.floorId);
+    }
+
+    if (filter.designation) {
+      where.designation = filter.designation;
+    }
+
+    if (filter.search) {
+      const q = filter.search.trim();
+      where.OR = [
+        { staffId: { contains: q, mode: 'insensitive' } },
+        { name: { contains: q, mode: 'insensitive' } },
+        { designation: { contains: q, mode: 'insensitive' } },
+        { nfcCardId: { contains: q, mode: 'insensitive' } },
+        { phone: { contains: q, mode: 'insensitive' } },
+      ];
+    }
+
+    return prisma.qCStaff.findMany({
+      where,
+      include: {
+        assignedShift: true,
+        floor: true,
+        allocations: {
+          where: { status: 'ACTIVE' },
+          include: {
+            productionOrder: true,
+            shift: true,
+          },
+        },
+        _count: {
+          select: {
+            allocations: { where: { status: 'ACTIVE' } },
+            inspectionSessions: true,
+            defectsDetected: true,
+          },
+        },
+      },
+      orderBy: { staffId: 'asc' },
+    });
+  }
+
+  async findAvailable(shiftId?: number) {
+    // QC Staff who are ACTIVE and currently have 0 ACTIVE allocations
+    const where: any = {
+      status: 'ACTIVE',
+    };
+
+    if (shiftId) {
+      where.OR = [
+        { assignedShiftId: Number(shiftId) },
+        { assignedShiftId: null },
+      ];
+    }
+
+    return prisma.qCStaff.findMany({
+      where,
+      include: {
+        assignedShift: true,
+        floor: true,
+        allocations: {
+          where: { status: 'ACTIVE' },
+          include: {
+            productionOrder: true,
+          },
+        },
+      },
+      orderBy: { staffId: 'asc' },
+    });
+  }
+
+  async findById(id: number) {
+    return prisma.qCStaff.findUnique({
+      where: { id },
+      include: {
+        assignedShift: true,
+        floor: true,
+        allocations: {
+          include: {
+            productionOrder: true,
+            shift: true,
+            floor: true,
+            room: true,
+          },
+          orderBy: { createdAt: 'desc' },
+        },
+        inspectionSessions: {
+          take: 15,
+          orderBy: { firstTapTime: 'desc' },
+          include: {
+            productionOrder: true,
+            bundle: true,
+            operation: true,
+          },
+        },
+        defectsDetected: {
+          take: 15,
+          orderBy: { createdAt: 'desc' },
+        },
+      },
+    });
+  }
+
+  async findByStaffId(staffId: string) {
+    return prisma.qCStaff.findUnique({
+      where: { staffId },
+    });
+  }
+
+  async findByNfcCardId(nfcCardId: string) {
+    return prisma.qCStaff.findUnique({
+      where: { nfcCardId },
+    });
+  }
+
+  async update(id: number, data: UpdateQCStaffDTO) {
+    const updatePayload: any = { ...data };
+    if (data.floorId !== undefined) {
+      updatePayload.floorId = data.floorId ? Number(data.floorId) : null;
+    }
+    if (data.assignedShiftId !== undefined) {
+      updatePayload.assignedShiftId = data.assignedShiftId ? Number(data.assignedShiftId) : null;
+    }
+    if (data.nfcCardId !== undefined) {
+      updatePayload.nfcCardId = data.nfcCardId && data.nfcCardId.trim() ? data.nfcCardId.trim() : null;
+    }
+    if (data.joiningDate) {
+      updatePayload.joiningDate = new Date(data.joiningDate);
+    }
+
+    return prisma.qCStaff.update({
+      where: { id },
+      data: updatePayload,
+      include: {
+        assignedShift: true,
+        floor: true,
+      },
+    });
+  }
+
+  async delete(id: number) {
+    return prisma.qCStaff.delete({
+      where: { id },
+    });
+  }
+
+  async getStats() {
+    const totalStaff = await prisma.qCStaff.count();
+    const activeStaff = await prisma.qCStaff.count({ where: { status: 'ACTIVE' } });
+    const inactiveStaff = await prisma.qCStaff.count({ where: { status: 'INACTIVE' } });
+    
+    // Count distinct QC Staff with active allocations
+    const activeAllocations = await prisma.qCStaffAllocation.findMany({
+      where: { status: 'ACTIVE' },
+      select: { qcStaffId: true },
+      distinct: ['qcStaffId'],
+    });
+    const allocatedCount = activeAllocations.length;
+    const availableCount = Math.max(0, activeStaff - allocatedCount);
+
+    return {
+      totalStaff,
+      activeStaff,
+      inactiveStaff,
+      allocatedCount,
+      availableCount,
+    };
+  }
+}

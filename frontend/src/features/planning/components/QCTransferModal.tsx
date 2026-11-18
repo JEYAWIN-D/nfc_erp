@@ -87,7 +87,7 @@ export function QCTransferModal({
             <div>
               <h3 className="text-base font-extrabold text-white">Transfer QC Location</h3>
               <p className="text-xs text-white/50">
-                Move {allocation.qcStaff ? `${allocation.qcStaff.firstName} ${allocation.qcStaff.lastName}` : 'Inspector'} to another location
+                Move {(allocation.qcStaff as any)?.name || `${(allocation.qcStaff as any)?.firstName || ''} ${(allocation.qcStaff as any)?.lastName || ''}`.trim() || 'Inspector'} to another location
               </p>
             </div>
           </div>
