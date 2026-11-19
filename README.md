@@ -1,454 +1,432 @@
-# 🧵 Dasa Smart Garments — NFC Smart Factory ERP & MES
+# 🏭 Dasa Garments ERP (FactoryOS)
+### Next-Gen Smart Factory ERP, Shift-Wise Production Monitoring & Quality Control (QC) Execution System
 
-<div align="center">
-
-![Dasa Smart Garments Banner](https://img.shields.io/badge/Dasa%20Smart%20Garments-Enterprise%20FactoryOS-blue?style=for-the-badge&logo=trello)
-![Build Status](https://img.shields.io/badge/Build-Passing%20(0%20Errors)-brightgreen?style=for-the-badge&logo=githubactions)
-![Test Coverage](https://img.shields.io/badge/Test%20Suites-48%2F48%20PASS-success?style=for-the-badge&logo=jest)
-![Quality Standard](https://img.shields.io/badge/ISO%2FIEC%2025010-Grade%20A%2B%20Certified-gold?style=for-the-badge)
-![Security Standard](https://img.shields.io/badge/OWASP%20ASVS-4.0%20Verified-blueviolet?style=for-the-badge)
-
-**Next-Generation Apparel Manufacturing Execution System (MES) & Smart Factory ERP**  
-*Empowering Garment Factories with Real-Time NFC Tracking, IoT Machine Telemetry, 3D WebGL Floor Digital Twins, and Automated Piece-Rate Accounting.*
-
-[Why This System?](#1-why--the-problem--business-case) •
-[What Is It?](#2-what--system-capabilities--features) •
-[Where Is It Used?](#3-where--deployment--shop-floor-touchpoints) •
-[When Does It Operate?](#4-when--operational-workflow--lifecycle) •
-[Key Advantages](#5-advantages--business-roi) •
-[Quick Start Guide](#6-how-to-use--installation--setup-guide) •
-[Architecture & Tech Stack](#7-system-architecture--tech-stack)
-
-</div>
+FactoryOS is an enterprise-grade Smart Manufacturing Execution System (MES) and Garments ERP designed for high-volume apparel manufacturing. Built with **React 19**, **Node.js / Express**, **Prisma ORM**, **PostgreSQL (Neon)**, **Socket.IO**, and **Tailwind CSS**, it integrates real-time RFID/NFC hardware card readers, centralized dynamic shift management, production planning, machine telemetry, and random inline quality control.
 
 ---
 
-## 📑 Table of Contents
+## 📌 Table of Contents
 
-- [1. WHY — The Problem & Business Case](#1-why--the-problem--business-case)
-- [2. WHAT — System Capabilities & Core Modules](#2-what--system-capabilities--core-modules)
-- [3. WHERE — Deployment & Shop Floor Touchpoints](#3-where--deployment--shop-floor-touchpoints)
-- [4. WHEN — Operational Workflow & Lifecycle](#4-when--operational-workflow--lifecycle)
-- [5. ADVANTAGES — Business Value & Measured ROI](#5-advantages--business-value--measured-roi)
-- [6. HOW TO USE — Installation & Setup Guide](#6-how-to-use--installation--setup-guide)
-  - [Prerequisites](#61-prerequisites)
-  - [Step 1: Clone & Directory Structure](#step-1-clone--verify-directory-structure)
-  - [Step 2: Environment Configuration (.env)](#step-2-environment-configuration-env)
-  - [Step 3: Backend Setup & Database Sync](#step-3-backend-setup--database-sync)
-  - [Step 4: Frontend Web App Setup](#step-4-frontend-web-app-setup)
-  - [Step 5: Starting the Application](#step-5-starting-the-application)
-  - [Step 6: Exploring Data with Prisma Studio](#step-6-exploring-data-with-prisma-studio-web-gui)
-  - [Step 7: Production Build & Automated Testing](#step-7-production-build--automated-testing)
-- [7. System Architecture & Tech Stack](#7-system-architecture--tech-stack)
-- [8. Default System Access Credentials](#8-default-system-access-credentials)
-- [9. Quality Certification & Audit Artifacts](#9-quality-certification--audit-artifacts)
-- [10. Troubleshooting & FAQ](#10-troubleshooting--faq)
-
----
-
-## 1. WHY — The Problem & Business Case
-
-### The Traditional Apparel Manufacturing Challenge
-Apparel manufacturing is historically plagued by manual paperwork, paper barcode bundle tickets, lost work-in-progress (WIP), and delayed visibility:
-
-1. **Lost Garment Bundles & Production Blindspots**: Garment parts move through cutting, sewing, trimming, and pressing. Paper tickets get detached, stained, or torn, causing bundles to sit untracked in lines for days.
-2. **Piece-Rate Wage Disputes & Phantom Logging**: Operators clip paper coupons to claim piece-rate wages. This leads to coupon theft, duplicate claims, and hours of administrative reconciliation.
-3. **Delayed Bottleneck Detection**: Production managers only discover line delays hours after a shift ends when tally sheets are collated, making intra-day line balancing impossible.
-4. **Machine Downtime Blindness**: Sewing machine breakdowns rely on manual verbal notices or whiteboard flags. Maintenance response times average 30–60 minutes per incident.
-5. **Quality Defects Escaping to Packing**: Without immediate digital gatekeeping, sewing defects are discovered at final packing, requiring costly unpacking and whole-bundle rework.
-
-### The Dasa Smart Garments Solution
-**Dasa Smart Garments** transforms garment manufacturing into a **connected, transparent, real-time smart factory**:
-- Physical bundles carry reusable **NFC/RFID smart tags**.
-- Sewing operators tap their personal **NFC smart cards** on machine-mounted IoT terminals to register their assignment.
-- When an operator completes a bundle stage, a single contactless tap records timestamp, worker ID, machine ID, bundle ID, and operation sequence.
-- Floor managers view a live **3D WebGL Digital Twin** of the plant floor showing machine statuses, line throughput, and instant bottleneck alerts with sub-second latency.
+- [🚀 Executive Overview & Key Highlights](#-executive-overview--key-highlights)
+- [🔄 Core System Workflows & Architecture](#-core-system-workflows--architecture)
+  - [1. Production & Planning Order Flow](#1-production--planning-order-flow)
+  - [2. Centralized Shift-Wise Production Monitoring](#2-centralized-shift-wise-production-monitoring)
+  - [3. Integrated Quality Control (QC) & 2-Tap RFID Workflow](#3-integrated-quality-control-qc--2-tap-rfid-workflow)
+- [🧩 Modules Overview](#-modules-overview)
+  - [Frontend Modules](#-frontend-modules)
+  - [Backend Modules](#-backend-modules)
+- [🛠 Tech Stack](#-tech-stack)
+- [📂 Repository Architecture](#-repository-architecture)
+- [🗄 Database Models & Neon PostgreSQL Schema](#-database-models--neon-postgresql-schema)
+- [🌐 REST API Reference](#-rest-api-reference)
+- [🖨 Production Print Sheets & Official Reports](#-production-print-sheets--official-reports)
+- [⚡ Quick Start Guide](#-quick-start-guide)
+  - [1. Clone & Configure Environment](#1-clone--configure-environment)
+  - [2. Backend Setup & Database Migration](#2-backend-setup--database-migration)
+  - [3. Frontend Setup](#3-frontend-setup)
+  - [4. Running the Development Servers](#4-running-the-development-servers)
+- [❓ Troubleshooting](#-troubleshooting)
 
 ---
 
-## 2. WHAT — System Capabilities & Core Modules
+## 🚀 Executive Overview & Key Highlights
+
+FactoryOS delivers complete, real-time shop-floor traceability across 500+ sewing machines, operators, and bundles:
+
+1. **Centralized Shift-Wise Production Monitoring**:
+   - Dynamic Shift Master with unlimited shifts (General, Morning, Evening, Night, and cross-midnight overnight shifts).
+   - Real-time Shift Monitoring Dashboard with 7 live KPIs (Active Output, Target, Efficiency %, On-Duty Workers, Running Machines, Downtime, Defect Rates).
+   - Live Factory Hierarchy Drilldown: `Factory → Unit → Floor → Hall → Line/Row (A1, A2...) → Machine → Operator → Order → Bundle`.
+   - Flexible shift scheduling supporting **Scenarios A through F** (Single Shift, Multi-Shift, Alternating Day/Night, Operation-Based, Staff-Based, Machine-Based).
+   - Real-time worker reallocation with duplicate and shift conflict prevention.
+   - Machine stoppage and downtime management with breakdown categories and resolution logs.
+   - 12-section shift handover reporting with incoming supervisor digital acknowledgement.
+
+2. **Complete Integrated Quality Control (QC) Management System**:
+   - **Independent QC Staff Management**: Dedicated management for 50+ QC inspectors, completely decoupled from sewing operators, tracking unique Staff IDs, RFID/NFC cards, designations, and factory units.
+   - **Planning Order-Integrated QC Allocation**: When planning an order, QC allocation is directly synchronized with the order's planned shift, floor, room, row, and exact machine positions (`A1`, `A2`, `A3`...) from Step 1.
+   - **1-Click Planned Positions Selection**: Instantly select all machine positions used by the active operations of the planning order, with live QC coverage indicators (100% Covered, Partial, None).
+   - **RFID / IoT 2-Tap Workflow**:
+     - *First Tap*: QC Inspector taps badge to authenticate, view active bundles, and check assigned line positions.
+     - *Second Tap*: Inspector scans bundle NFC tag to record random inline inspection results, defects by severity (Minor, Major, Critical), and route to rework if needed.
+   - **Complete QC Allocation CRUD & Audit Trail**: Swap inspectors, transfer locations, change responsibilities, and log full audit histories without losing historical inspection records.
+   - **Official 14-Column Production Plan Print Sheet**: Multi-format print layout (A4 Landscape, A4 Portrait, A3 Landscape) displaying comprehensive QC staff allocation roster.
+
+3. **Smart Production Planning Center**:
+   - Two-step planning architecture: **Step 1: Production Staff Allocation** and **Step 2: QC Staff Allocation**.
+   - Interactive factory visual seating grid mapping rows (`Row A`, `Row B`...) and seats (`A1`, `A2`, `A3`...).
+   - One-click **Auto-Plan** engine matching operator skill ratings and machine capabilities.
+   - Real-time bundle generation and IoT publishing.
+
+4. **IoT & RFID/NFC Telemetry**:
+   - Live hardware integration supporting barcode scanners, RFID readers, and pulse counters.
+   - Real-time WebSocket event streaming via Socket.IO with automatic HTTP long-polling fallback.
+
+---
+
+## 🔄 Core System Workflows & Architecture
+
+### 1. Production & Planning Order Flow
+
+```text
+[Production Order Created] ──► [Bundle Generation (RFID Tag)] ──► [Planning Center]
+                                                                        │
+        ┌───────────────────────────────────────────────────────────────┴──────────────────────────────┐
+        ▼                                                                                              ▼
+[Step 1: Operation Routing & Production Allocation]                           [Step 2: QC Staff Allocation (Synchronized)]
+• Assign Operations (Collar, Sleeve, Hemming)                                 • Auto-inherits Planned Order Shift
+• Allocate Machines & Operators to Seats (A1, A2...)                          • Auto-detects Planned Floor, Room, Row & Positions
+• Conflict & Double-Booking Prevention                                        • Assigns Inspectors to Locations (A1-A4...)
+        │                                                                                              │
+        └───────────────────────────────────────┬──────────────────────────────────────────────────────┘
+                                                ▼
+                                    [Publish Plan to Floor / IoT]
+                                                │
+                                    [Live Floor Execution]
+```
+
+### 2. Centralized Shift-Wise Production Monitoring
+
+```text
+[Shift Master (SH-A, SH-B, SH-C)] ──► [Shift Scheduler (Scenarios A - F)]
+                                                 │
+                                                 ▼
+[Live Shift Dashboard & KPI Engine] ◄── [Factory Hierarchy Drilldown]
+• Active Output & Targets               • Factory → Unit → Floor → Hall
+• Real-Time Efficiency %                • Line / Row (A1-A10)
+• Worker Attendance & Reallocation      • Machine Telemetry & Active Bundle
+• Machine Downtime & Alerts             • Real-Time Defect Counter
+                                                 │
+                                                 ▼
+[Shift Handover Protocol] ────────────► [Multi-Format Shift Production Reports]
+• 12 Detailed Sections                  • A4 Landscape / Portrait
+• Outgoing Supervisor Sign-off          • A3 Floor Master Roster
+• Incoming Supervisor Acknowledgement   • Thermal Slip Format
+```
+
+### 3. Integrated Quality Control (QC) & 2-Tap RFID Workflow
+
+```text
+[Inspector Approaches Station] ──► [1st Tap: Inspector Card (NFC-QC-1004)]
+                                                │
+                                                ▼
+                                   [Authentication & Roster Check]
+                                   • Displays Assigned Shift & Planned Row/Positions
+                                   • Loads Order Bundles in Progress
+                                                │
+                                                ▼
+                                   [2nd Tap: Bundle Card (RFID Tag)]
+                                                │
+                                                ▼
+                                   [Live Random Inspection Screen]
+                                   • Input Checked Qty, Passed, Defective, Rework
+                                   • Log Defects (Category, Severity: Minor/Major/Critical)
+                                   • Defect Garment Location & Root Cause
+                                                │
+                                                ▼
+                                   [Inspection Session Stored]
+                                   • If Defective: Bundle Routed to Rework Queue
+                                   • Real-Time Analytics & Audit History Updated
+```
+
+---
+
+## 🧩 Modules Overview
+
+### 🎨 Frontend Modules
+
+Location: `frontend/src/features/`
+
+| Module | Route / Feature Folder | Description |
+| :--- | :--- | :--- |
+| **Shift Management & Monitoring** | `shift/` (`/shifts`) | Centralized shift management, live factory hierarchy drilldown, shift comparison cards, downtime management, 12-section shift handovers, and multi-format shift reporting. |
+| **Production Planning Center** | `planning/` (`/planning/center`) | Visual capacity planning, operation routing sequence, worker/machine seating grid, auto-plan wizard, and 14-column QC print modal. |
+| **QC Staff Allocation** | `planning/components/QC*` | Location-based QC inspector allocation synchronized with planning order shift, floor, room, row, and planned machine positions. |
+| **Quality Control (QC)** | `qc/` (`/qc`) | Live inspection interface, RFID 2-tap session tracker, defect logging, rework queue, and QC performance reporting. |
+| **QC Staff Management** | `qc-staff/` (`/qc-staff`) | Independent registry and CRUD for 50+ quality inspectors, RFID badge assignment, designations, and unit allocations. |
+| **Live Factory & 3D Layout** | `factory/`, `factory-layout/` | Real-time floor layout visualizer with machine seating status (running, idle, offline, maintenance), worker attendance, and line progress. |
+| **Production Orders** | `production-order/` (`/production-orders`) | Order lifecycle management, buyer details, delivery deadlines, target quantities, and order completion tracking. |
+| **Bundle Management** | `bundle/`, `tag-workflow/` | Batch/bundle generation, RFID/NFC tag workflow, bundle barcode printing, and progression tracker. |
+| **Machines & Types** | `machine/` (`/machines`) | Machine master inventory, maintenance scheduling, status monitoring, and machine category specifications. |
+| **Worker Management** | `worker/` (`/workers`) | Operator database, skill matrix, grade ratings (A/B/C), and employment details. |
+| **Attendance & Clocking** | `attendance/` (`/attendance`) | RFID terminal clock-in / clock-out tracking, daily attendance sheets, and presence validation. |
+| **Departments & Rooms** | `department/` (`/departments`) | Factory building, floor, room, and line structural hierarchy. |
+| **IoT Hardware & Demo** | `iot/`, `iot-demo/` | Terminal scan simulator, live IoT pulse events, and hardware reader configuration. |
+| **Reports & Analytics** | `reports/` (`/reports`) | Production analytics, efficiency metrics, line output summaries, and PDF/Excel export. |
+
+---
+
+### ⚙️ Backend Modules
+
+Location: `Backend/src/modules/`
+
+| Module | Route Endpoint | Description |
+| :--- | :--- | :--- |
+| **Shift & Monitoring** | `/api/v1/shifts` | Shift master CRUD, monitoring dashboard, live hierarchy, staff rosters, bundle tracking, downtime logging, alerts, handovers, and shift comparison reports. |
+| **QC Management** | `/api/v1/qc` | Inspector allocation, swap inspector, transfer location, audit trail, NFC 2-tap inspection sessions, defect logging, and rework workflows. |
+| **QC Staff** | `/api/v1/qc-staff` | Independent QC inspector CRUD, unique staff IDs, designation management, and RFID badge linking. |
+| **Production Planning** | `/api/v1/planning` | Planning metrics, live planning resources, auto-planning execution, and IoT publishing. |
+| **Production Order** | `/api/v1/production-orders` | Production order CRUD, style linking, planned quantity calculations, and status progression. |
+| **Bundle & Stage Log** | `/api/v1/bundles` | Bundle lifecycle, RFID tag associations, piece counting, and immutable stage completion logs. |
+| **Machine & Machine Type** | `/api/v1/machines` | Machinery inventory, status transitions, position mapping (room, row, position index), and maintenance logs. |
+| **Worker & Attendance** | `/api/v1/workers`, `/api/v1/attendance` | Worker profiles, NFC badge tap processing, shift attendance, and daily hour logs. |
+| **Hardware Terminals & IoT** | `/api/v1/terminals`, `/api/v1/iot` | Barcode/NFC reader endpoints, pulse inputs, and bundle advance simulation. |
+| **Factory Hierarchy** | `/api/v1/floors`, `/api/v1/departments` | Floor plans, room boundaries, line allocations, and factory spatial mapping. |
+| **WebSocket Engine** | `ws://localhost:5000` | Socket.IO server broadcasting real-time events (`bundle.updated`, `machine.running`, `attendance.in`, `qc.completed`). |
+
+---
+
+## 🛠 Tech Stack
+
+### Backend
+* **Runtime**: Node.js 18+ & TypeScript
+* **Framework**: Express.js
+* **Database**: PostgreSQL (Hosted on Neon DB)
+* **ORM**: Prisma ORM v7
+* **Real-time Server**: Socket.IO Server (with WebSockets & HTTP polling fallback)
+* **Authentication**: JWT & Bcrypt password hashing
+* **Validation**: Zod schema validation
+* **Document Generation**: PDFKit & ExcelJS
+
+### Frontend
+* **Framework**: React 19 & TypeScript
+* **Build Tool**: Vite v8
+* **Styling**: Tailwind CSS & Lucide React
+* **State & Data Fetching**: TanStack React Query v5 & Zustand
+* **Real-time Client**: Socket.IO Client
+* **HTTP Client**: Axios with global interceptors
+* **Notifications**: Sonner
+
+---
+
+## 📂 Repository Architecture
+
+```text
+nfc_erp/
+├── Backend/                         # Express + Prisma Backend Service
+│   ├── prisma/
+│   │   ├── schema.prisma            # Comprehensive Prisma PostgreSQL schema
+│   │   ├── migrations/              # Database migration scripts
+│   │   └── seed.ts                  # Factory, shift, machine & worker seeders
+│   ├── src/
+│   │   ├── config/                  # Environment and database client configuration
+│   │   ├── middleware/              # Auth, error handling, and validation middlewares
+│   │   ├── modules/                 # 22 Domain modules
+│   │   │   ├── shift/               # Shift master, monitoring, downtime, handovers
+│   │   │   ├── qc/                  # QC allocation, inspection sessions, defect tracking
+│   │   │   ├── qc-staff/            # Independent QC inspector management
+│   │   │   ├── planning/            # Planning center, auto-plan, resource allocations
+│   │   │   ├── production-order/    # Orders, styles, targets
+│   │   │   ├── bundle/              # Bundles, RFID tagging, stage logs
+│   │   │   ├── machine/             # Machines, types, position indices
+│   │   │   ├── worker/              # Workers, skill matrix, employee IDs
+│   │   │   ├── attendance/          # RFID attendance tap processing
+│   │   │   ├── iot/                 # Hardware terminals, advance bundle simulation
+│   │   │   └── websocket/           # Central Socket.IO event broadcaster
+│   │   ├── routes/                  # Express API route aggregator
+│   │   ├── app.ts                   # Express application setup
+│   │   └── server.ts                # HTTP & Socket.IO server bootstrap
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── frontend/                        # React 19 + Vite Web Application
+│   ├── src/
+│   │   ├── features/
+│   │   │   ├── shift/               # Shift monitoring dashboard, hierarchy, modals
+│   │   │   ├── planning/            # Planning center, seating grid, QC allocation
+│   │   │   │   ├── components/      # QCStaffAllocationModal, PrintModal, Wizard
+│   │   │   │   └── utils/           # planningQCUtils (planned position detection)
+│   │   │   ├── qc/                  # QC inspection screen, defect management, reports
+│   │   │   ├── qc-staff/            # QC staff roster and CRUD operations
+│   │   │   ├── factory/             # 2D/3D Live factory floor visualizer
+│   │   │   ├── production-order/    # Production orders and status views
+│   │   │   ├── bundle/              # Bundle tracking and tag assignment
+│   │   │   └── machine/             # Machine master and maintenance views
+│   │   ├── components/              # Shared UI design system (buttons, modals, tables)
+│   │   ├── services/                # Axios API client and Socket.IO service
+│   │   ├── lib/                     # Utility helpers (cn, formatters)
+│   │   ├── App.tsx                  # Root layout & route configuration
+│   │   └── main.tsx                 # React DOM mount point
+│   ├── package.json
+│   ├── vite.config.ts
+│   └── tsconfig.json
+│
+└── README.md                        # Complete project documentation
+```
+
+---
+
+## 🗄 Database Models & Neon PostgreSQL Schema
+
+The database runs on **Neon PostgreSQL** managed via Prisma ORM. Key entity relationships:
 
 ```mermaid
-flowchart LR
-    A["✂️ Cutting & Bundle Gen"] --> B["🏷️ NFC Tag Binding"]
-    B --> C["🪡 Sewing Line Stages"]
-    C --> D["🔍 Quality Inspection (QC)"]
-    D --> E["📦 Finishing & Packing"]
+erDiagram
+    ProductionOrder ||--o{ Bundle : "contains"
+    ProductionOrder ||--o{ QCStaffAllocation : "allocated_to"
+    ProductionOrder ||--o{ ShiftSchedule : "scheduled_in"
     
-    subgraph Edge ["IoT Hardware Edge"]
-        T["Terminal Stations"]
-        NFC["NFC Cards / RFID Tags"]
-        T --- NFC
-    end
+    Shift ||--o{ ShiftSchedule : "defines"
+    Shift ||--o{ QCStaffAllocation : "assigns"
+    Shift ||--o{ ShiftDowntime : "records"
+    Shift ||--o{ ShiftHandover : "handed_over"
     
-    C <--> Edge
-    D <--> Edge
+    QCStaff ||--o{ QCStaffAllocation : "assigned_to"
+    QCStaff ||--o{ QCInspectionSession : "conducts"
+    QCStaffAllocation ||--o{ QCInspectionSession : "inspects_under"
     
-    subgraph Core ["Dasa FactoryOS Core"]
-        API["Node.js / Express REST API"]
-        WS["Socket.IO Live Gateway"]
-        DB[("Neon PostgreSQL via Prisma")]
-        UI["React 3D WebGL Dashboard"]
-    end
+    Bundle ||--o{ QCInspectionSession : "inspected"
+    QCInspectionSession ||--o{ QCDefectRecord : "logs"
     
-    Edge --> API
-    API --> DB
-    API --> WS
-    WS --> UI
+    Floor ||--o{ Room : "contains"
+    Room ||--o{ Machine : "houses"
+    Machine ||--o{ Assignment : "allocated_to"
+    Worker ||--o{ Assignment : "assigned"
+    Worker ||--o{ Attendance : "clocks"
 ```
 
-### Core Functional Modules
-
-| Module | Purpose | Key Features |
-|---|---|---|
-| **Live 3D Factory Floor** | Real-time plant floor digital twin | Dual-engine Three.js 3D WebGL layout rendering 560 machines + 2D isometric fallback; live color-coded machine statuses (Active, Idle, Down, Maintenance). |
-| **Production Planning Center** | Master production scheduling | Style definition, Standard Allowed Minutes (SAM), operation sequence mapping, and capacity planning. |
-| **Production Orders & Bundles** | WIP tracking from cutting to pack | Order breakdown into color/size bundles; automated NFC tag pairing; stage-by-stage stage completion tracking. |
-| **IoT Terminals & NFC Readers** | Hardware line integration | Sub-50ms contactless hardware ingress (`/api/v1/iot/scan`, `/api/v1/attendance/tap`, `/api/v1/terminals/heartbeat`); zero human login needed on hardware readers. |
-| **Worker Attendance & Allocation** | Smart workforce dispatch | NFC card tap-in/out; assignment matrix linking operators to specific machines and shifts; duplicate tap rejection. |
-| **Quality Control (QC)** | Defect prevention & rework loop | Inline and end-of-line audits; defect categorization (stitch skip, tension, stain, seam rip); automatic rework routing. |
-| **Operational Analytics** | Executive decision support | Real-time line efficiency (OEE), hourly production rate, operator piece-rate earnings, and exportable PDF/Excel reports. |
-
----
-
-## 3. WHERE — Deployment & Shop Floor Touchpoints
-
-Dasa Smart Garments is deployed across physical factory workstations and cloud infrastructure:
-
-```
-+-----------------------------------------------------------------------------------+
-|                           PHYSICAL FACTORY DEPLOYMENT                             |
-+-----------------------------------------------------------------------------------+
-|                                                                                   |
-|  [CUTTING DEPARTMENT]  ──────►  [SEWING LINES (1 to 14)]  ─────►  [QC INSPECTION] |
-|  - Marker planning              - 560 Sewing Machines             - Final audit   |
-|  - Plies cutting                - Line terminals (TERM-001..560)  - Pass/Fail tap |
-|  - Bundle creation & NFC binding- Operator NFC card tap-in        - Rework loop   |
-|                                                                                   |
-|  [FINISHING & PACKING] ──────►  [SUPERVISOR TABLETS]      ─────►  [PLANT SERVER]  |
-|  - Ironing & folding            - Line balancing UI               - Docker/Node.js|
-|  - Carton packing               - Live bottleneck alerts          - Express API   |
-|  - Shipping manifest            - Reassignment controls           - Socket.IO WS  |
-|                                                                                   |
-+-----------------------------------------------------------------------------------+
-|                         SECURE CLOUD DATA PLATFORM                                |
-|  - Managed PostgreSQL on Neon (Auto-scaling connection pool max=30, SSL-enforced) |
-+-----------------------------------------------------------------------------------+
-```
-
-- **Cutting Room**: High-volume bundle generation with NFC smart tag assignment.
-- **Sewing Lines**: Ruggedized IoT terminals mounted alongside sewing machines for instant worker clock-in and bundle scanning.
-- **Quality Control Tables**: Dedicated touch terminals with fast pass/fail/rework buttons.
-- **Supervisor Tablets**: Handheld web interface to rebalance lines dynamically when an operator is absent or a machine slows down.
-- **Executive Workstations**: High-resolution 3D WebGL factory floor overview and automated reporting dashboards.
+### Core Schema Models:
+- **`Shift`**: Shift Master (Name, Start/End time, breaks, working hours, grace period, overtime, supervisor).
+- **`ShiftSchedule`**: Scheduling rules for Scenarios A through F (Daily, Weekly, Alternating).
+- **`ShiftDowntime`**: Stoppage logging (Machine, line, category, reason, downtime minutes, resolution).
+- **`ShiftHandover`**: Complete 12-section shift handover log with supervisor sign-offs.
+- **`QCStaff`**: Dedicated quality inspector roster (unique `staffId`, `nfcCardId`, designation, unit).
+- **`QCStaffAllocation`**: Project assignment linking QC staff to `productionOrderId`, `shiftId`, `floorId`, `roomId`, `machineArea`, and array of `positions` (`A1`, `A2`...).
+- **`QCStaffAllocationHistory`**: Complete audit trail of swaps, location transfers, and supervisor approvals.
+- **`QCInspectionSession`**: Individual random inspection session capturing checked, passed, defective, rework, and rejected quantities.
+- **`QCDefectRecord`**: Granular defect tracking (category, severity: `MINOR`, `MAJOR`, `CRITICAL`, garment location, description).
 
 ---
 
-## 4. WHEN — Operational Workflow & Lifecycle
+## 🌐 REST API Reference
 
-Dasa Smart Garments operates continuously throughout factory shifts:
+### 1. Shift Management & Production Monitoring (`/api/v1/shifts`)
+- `GET /api/v1/shifts`: Get all configured shifts.
+- `POST /api/v1/shifts`: Create a new shift definition.
+- `GET /api/v1/shifts/monitoring/dashboard`: Live shift monitoring KPIs (shiftId, date).
+- `GET /api/v1/shifts/monitoring/hierarchy`: Real-time floor drilldown hierarchy (Factory &rarr; Machine).
+- `GET /api/v1/shifts/monitoring/staff`: Shift-wise worker roster with attendance status.
+- `GET /api/v1/shifts/monitoring/bundles`: Shift-wise active orders and bundle outputs.
+- `GET /api/v1/shifts/monitoring/qc`: Shift-wise defect counts, pass rates, and inspection counts.
+- `POST /api/v1/shifts/monitoring/reallocate-staff`: Transfer worker across shifts with duplicate prevention.
+- `POST /api/v1/shifts/monitoring/downtime`: Log machine stoppage / downtime event.
+- `POST /api/v1/shifts/monitoring/handovers`: Submit 12-section shift handover report.
+- `POST /api/v1/shifts/monitoring/handovers/:id/acknowledge`: Incoming supervisor acknowledgement.
+- `GET /api/v1/shifts/monitoring/report`: Generate comprehensive shift production & QC report data.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Worker as Sewing Operator
-    participant Terminal as IoT Line Terminal
-    participant Backend as Express API & Socket.IO
-    participant DB as Neon PostgreSQL
-    actor Supervisor as Line Supervisor (UI)
+### 2. Quality Control & Inspector Allocations (`/api/v1/qc`)
+- `GET /api/v1/qc/allocations?productionOrderId=:id`: List active QC allocations for an order.
+- `POST /api/v1/qc/allocations`: Allocate QC staff to an order location (shift, floor, room, row, positions, responsibilities).
+- `PUT /api/v1/qc/allocations/:id`: Update QC allocation details.
+- `POST /api/v1/qc/allocations/:id/swap`: Swap inspector with mandatory audit reason.
+- `POST /api/v1/qc/allocations/:id/transfer`: Transfer inspector location with audit reason.
+- `DELETE /api/v1/qc/allocations/:id`: Remove QC allocation while preserving historical inspections.
+- `POST /api/v1/qc/tap`: First-tap or second-tap RFID card event.
+- `POST /api/v1/qc/inspections/:sessionId/submit`: Submit random inspection results with defects.
 
-    Note over Worker, Terminal: Shift Start (08:00 AM)
-    Worker->>Terminal: Taps Employee NFC Card
-    Terminal->>Backend: POST /api/v1/attendance/tap
-    Backend->>DB: Record Clock-In & Validate Machine Assignment
-    Backend-->>Supervisor: WebSocket: Operator Active at Machine #104
-
-    Note over Worker, Terminal: Work-in-Progress Bundle Execution
-    Worker->>Terminal: Taps Bundle NFC Tag (Start Operation)
-    Terminal->>Backend: POST /api/v1/iot/scan (SCAN_IN)
-    Backend->>DB: Open BundleStageLog (inTime: Now, Status: RUNNING)
-    Backend-->>Supervisor: Live 3D Floor: Machine #104 turning GREEN (Active)
-
-    Worker->>Terminal: Taps Bundle NFC Tag (Finish Operation)
-    Terminal->>Backend: POST /api/v1/iot/scan (SCAN_OUT)
-    Backend->>DB: Close StageLog (outTime: Now), Update Piece-Rate Credit
-    Backend-->>Supervisor: Live Floor: Bundle moves to next line station
-
-    Note over Supervisor, Backend: QC Checkpoint
-    Terminal->>Backend: POST /api/v1/qc-checks (PASSED)
-    Backend->>DB: Idempotent QC Commit (Prevents duplicate qty rollups)
-```
-
-1. **Shift Onboarding (Morning)**: Workers tap their personal NFC badge at their assigned machine. The system rejects unassigned cross-machine taps and duplicate clock-ins.
-2. **Live Execution (Continuous)**: Bundles are scanned in and out. If an operation takes longer than the Standard Allowed Minutes (SAM), the station turns yellow/red on the live dashboard.
-3. **Machine Maintenance Trigger**: Operators press a call button on the terminal; the 3D factory floor flashes a red alert and notifies mechanics immediately.
-4. **Shift Handover & Reconciliation**: Supervisors view completed units, efficiency percentages, and piece-rate payroll credits calculated down to the exact second.
+### 3. Independent QC Staff Management (`/api/v1/qc-staff`)
+- `GET /api/v1/qc-staff`: List all QC inspectors (supports `?status=ACTIVE`).
+- `POST /api/v1/qc-staff`: Register a new QC inspector.
+- `PUT /api/v1/qc-staff/:id`: Edit inspector details.
+- `DELETE /api/v1/qc-staff/:id`: Deactivate or delete an inspector.
 
 ---
 
-## 5. ADVANTAGES — Business Value & Measured ROI
+## 🖨 Production Print Sheets & Official Reports
 
-| Metric | Traditional Paper Factory | Dasa Smart Garments | Business Impact |
-|---|---|---|---|
-| **WIP Tracking Latency** | 4 to 8 hours (end-of-shift tally) | **< 100 milliseconds (instant)** | 100% Real-time operational control |
-| **Lost Bundle Incidents** | 2–5% of monthly production | **0% (100% digital NFC custody)** | Saves thousands of meters of fabric |
-| **Piece-Rate Wage Disputes** | High (clipped/fraudulent coupons) | **Zero (tamper-proof digital logs)**| Fair wages, eliminates payroll leakage |
-| **Line Balancing Speed** | Reactive (next-day adjustments) | **Intra-day continuous rebalancing** | **+15% to 25% overall line output** |
-| **Machine Breakdown Response** | 30–60 minutes average | **< 3 minutes (live floor alerts)** | Maximizes machine utilization |
-| **Data Entry Paperwork** | 100+ paper log sheets daily | **Zero (100% paperless plant)** | Saves paper, printer, and clerk costs |
-| **High Concurrency Scalability** | Fails under simultaneous taps | **3,351 requests/sec peak (0% err)**| Handles large factory shift shifts |
+FactoryOS includes built-in print templates formatted for manufacturing shop floors:
 
----
+1. **Production Plan & 14-Column QC Allocation Sheet** (`ProductionPlanPrintModal`):
+   - Formats: **A4 Landscape**, **A4 Portrait**, **A3 Landscape**.
+   - Includes:
+     - Production Order Details (Order #, Buyer, Style, Delivery Date, Target Pieces).
+     - **Dedicated 14-Column QC Roster**: QC Staff Name, Staff ID, RFID Card ID, Machine / Positions (`A1, A2...`), Factory, Unit, Hall, Floor, Row Location, Shift, Start Time, End Time, Production Plan, Allocation Date.
+     - Production Sewing Line Operations & Operator Assignments.
+     - Production Target vs. Real-Time Execution progress bar.
+     - Official Sign-off blocks for Planning Manager, Production Supervisor, and QC Manager.
 
-## 6. HOW TO USE — Installation & Setup Guide
-
-### 6.1 Prerequisites
-
-Ensure you have the following installed on your machine:
-* [Node.js](https://nodejs.org/) (`v18.x` or `v20.x` or `v24.x` LTS recommended)
-* `npm` (`v9.x` or higher)
-* [Git](https://git-scm.com/)
-* Access to PostgreSQL (a free cloud instance on [Neon](https://neon.tech/) or a local PostgreSQL server)
+2. **Official Shift Production & QC Report** (`ShiftReportPrintModal`):
+   - Formats: **A4 Landscape**, **A4 Portrait**, **A3 Master**, **Thermal Slip**.
+   - Includes Shift KPIs, Line-by-Line output, downtime breakdowns, defect Pareto analysis, and supervisor handover sign-offs.
 
 ---
 
-### Step 1: Clone & Verify Directory Structure
+## ⚡ Quick Start Guide
 
-```powershell
-git clone <repository-url>
+### 1. Clone & Configure Environment
+
+```bash
+git clone https://github.com/JEYAWIN-D/nfc_erp.git
 cd nfc_erp
 ```
 
-The repository structure:
-```text
-nfc_erp/
-├── Backend/                 # Express API + Prisma ORM + Socket.IO server
-│   ├── prisma/              # Prisma schema, migrations, seed scripts
-│   ├── src/                 # Modular TypeScript source code
-│   ├── package.json         # Backend dependencies & npm scripts
-│   └── .env                 # Backend environment configuration
-│
-├── frontend/                # React 18/19 + Vite + Tailwind CSS dashboard
-│   ├── src/                 # Features, 3D WebGL components, stores
-│   ├── package.json         # Frontend dependencies & npm scripts
-│   └── .env                 # Frontend environment configuration
-│
-└── QA_AUDIT/VERSION_1/      # 10-Stage Enterprise QA & Security Audit Reports
-```
-
----
-
-### Step 2: Environment Configuration (.env)
-
-#### A. Backend Configuration
-Create or verify `Backend/.env`:
-
+#### Backend `.env` (`Backend/.env`)
 ```env
-# Server Port
 PORT=5000
-
-# PostgreSQL Connection String (Remote Neon or Local Postgres)
-DATABASE_URL="postgresql://username:password@ep-host.aws.neon.tech/neondb?sslmode=require"
-
-# JWT Secret for Session Signatures
-JWT_SECRET="dasa_smart_garments_enterprise_jwt_secret_2026"
-
-# Database Connection Pool Sizing (Optimized for 500 concurrent connections)
-DB_POOL_MAX=30
+DATABASE_URL="postgresql://<user>:<password>@<neon-db-host>/neondb?sslmode=require"
+JWT_SECRET="your_secure_jwt_secret"
+NODE_ENV="development"
 ```
 
-#### B. Frontend Configuration
-Create or verify `frontend/.env`:
-
+#### Frontend `.env` (`frontend/.env`)
 ```env
-# REST API Endpoint
-VITE_API_URL=http://localhost:5000
-
-# WebSocket Gateway Endpoint
-VITE_WS_URL=http://localhost:5000
+VITE_API_URL="http://localhost:5000"
+VITE_WS_URL="http://localhost:5000"
 ```
 
 ---
 
-### Step 3: Backend Setup & Database Sync
+### 2. Backend Setup & Database Migration
 
-Open a terminal and navigate to `Backend`:
-
-```powershell
-cd d:\dasa\projects\nfc_erp\Backend
-
-# 1. Install dependencies
+```bash
+cd Backend
 npm install
-
-# 2. Generate Prisma Client (builds TypeScript models)
-npx prisma generate
-
-# 3. Synchronize Schema with Database (creates tables & indexes)
-npx prisma db push
-
-# 4. (Optional) Seed demo factory layout, machines & workers
-npm run seed
-```
-
----
-
-### Step 4: Frontend Web App Setup
-
-Open a second terminal and navigate to `frontend`:
-
-```powershell
-cd d:\dasa\projects\nfc_erp\frontend
-
-# Install dependencies
-npm install
-```
-
----
-
-### Step 5: Starting the Application
-
-#### A. Start the Backend API & WebSocket Server
-Inside `Backend/`:
-```powershell
-npm run dev
-```
-* Backend runs on: `http://localhost:5000`
-* Health Check probe: `http://localhost:5000/health`
-* Live WebSocket gateway: `ws://localhost:5000`
-
-#### B. Start the Frontend Dashboard
-Inside `frontend/`:
-```powershell
-npm run dev
-```
-* Frontend runs on: `http://localhost:5173`
-* Open `http://localhost:5173` in any modern web browser (Chrome, Edge, Firefox, Safari).
-
----
-
-### Step 6: Exploring Data with Prisma Studio (Web GUI) ⭐
-
-To inspect, filter, search, or edit your database tables visually without writing SQL:
-
-```powershell
-cd d:\dasa\projects\nfc_erp\Backend
-npx prisma studio
-```
-Open **`http://localhost:5555`** in your browser. You can explore:
-- **`Machine`**: All 560 sewing machines, room assignments, coordinates.
-- **`Worker`**: Operator registry, NFC card IDs, departments.
-- **`Bundle`**: Production order bundles, current stage, quantities.
-- **`Attendance`**: All NFC clock-in and clock-out tap logs.
-- **`Terminal`**: Hardware terminals and keep-alive heartbeats.
-
----
-
-### Step 7: Production Build & Automated Testing
-
-#### Run the Automated Backend Regression Test Suite
-FactoryOS includes an enterprise automated test suite verified with Jest and Supertest:
-```powershell
-cd d:\dasa\projects\nfc_erp\Backend
-npm test
-```
-*Expected Result*: **48 of 48 tests passing across 7 suites** (Cybersecurity, REST contracts, Attendance state machine, ACID transactions, QC idempotency, IoT telemetry, Fault tolerance).
-
-#### Compile for Production
-```powershell
-# Compile Backend
-cd d:\dasa\projects\nfc_erp\Backend
-npm run build
-
-# Compile Frontend (Vite)
-cd d:\dasa\projects\nfc_erp\frontend
+npm run prisma:generate
+npm run prisma:migrate
 npm run build
 ```
-Both build cleanly with **zero TypeScript errors**.
 
 ---
 
-## 7. System Architecture & Tech Stack
+### 3. Frontend Setup
 
-```
-+---------------------------------------------------------------------------------------+
-|                                    TECHNOLOGY STACK                                   |
-+---------------------------------------------------------------------------------------+
-|  TIER       TECHNOLOGIES                                                              |
-+---------------------------------------------------------------------------------------+
-|  Frontend   React 18/19, TypeScript, Vite, Tailwind CSS, TanStack Table, Framer Motion|
-|             Three.js (3D WebGL Canvas) + Isometric CSS Pseudo-3D Fallback             |
-|             Zustand (State Management), Socket.IO Client, Axios                       |
-|                                                                                       |
-|  Backend    Node.js, Express 5.x, TypeScript, Prisma ORM 7.x                          |
-|             Socket.IO Server (Real-time events), Zod (Schema validation)              |
-|             Helmet (HTTP Security Headers), Compression (Gzip payload optimization)   |
-|             Express Rate Limit (Brute-force and DoS protection)                       |
-|                                                                                       |
-|  Database   PostgreSQL on Neon Serverless (pg connection pool max: 30)                |
-|             Composite foreign key indexes on high-throughput transaction tables       |
-|                                                                                       |
-|  Hardware   NFC Cards (ISO 14443A / Mifare), RFID Tags, ESP32/ARM IoT Line Terminals  |
-+---------------------------------------------------------------------------------------+
+```bash
+cd ../frontend
+npm install
+npm run build
 ```
 
 ---
 
-## 8. Default System Access Credentials
+### 4. Running the Development Servers
 
-When logging in to the web dashboard at `http://localhost:5173`:
+#### Terminal 1 — Start Backend Server:
+```bash
+cd Backend
+npm run start
+# Server listens on port 5000 (0.0.0.0:5000)
+# WebSocket initialized on ws://localhost:5000
+```
 
-| Field | Default Value | Notes |
-|---|---|---|
-| **Email** | `admin@factory.com` | Factory Administrator Profile |
-| **Password** | `password` | Change in production via settings |
-| **Default Landing Page** | `/planning/center` | Production Planning Dashboard |
-
----
-
-## 9. Quality Certification & Audit Artifacts
-
-Dasa Smart Garments has been audited under **Master Engineering Audit Prompt Version 1.0** and received **Grade A+ Accreditation** according to international standard **ISO/IEC 25010** and **OWASP ASVS 4.0**.
-
-All 10 lifecycle audit reports are preserved in [`QA_AUDIT/VERSION_1/`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1):
-
-- [`00_EXECUTIVE_SUMMARY.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/00_EXECUTIVE_SUMMARY.md) — Comprehensive executive summary & sign-off.
-- [`01_ARCHITECTURE_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/01_ARCHITECTURE_AUDIT.md) — Deep architectural map & dependencies.
-- [`02_BASELINE_TEST_REPORT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/02_BASELINE_TEST_REPORT.md) — Baseline API & functional tests.
-- [`03_SECURITY_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/03_SECURITY_AUDIT.md) — OWASP Top 10 security audit & RBAC verification.
-- [`04_FUNCTIONAL_DB_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/04_FUNCTIONAL_DB_AUDIT.md) — ACID transactions & state machine integrity.
-- [`05_API_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/05_API_AUDIT.md) — 119 REST API endpoints catalog & contract tests.
-- [`06_PERFORMANCE_LOAD_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/06_PERFORMANCE_LOAD_AUDIT.md) — 500-user load benchmark (3,351.2 req/s peak).
-- [`07_UI_RESPONSIVE_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/07_UI_RESPONSIVE_AUDIT.md) — Multi-viewport UI & 3D WebGL testing.
-- [`08_ADVANCED_TESTING_AUDIT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/08_ADVANCED_TESTING_AUDIT.md) — Fault tolerance & error middleware recovery.
-- [`09_BUG_FIXING_REGISTER.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/09_BUG_FIXING_REGISTER.md) — 19 software bugs identified and 100% remediated.
-- [`10_FINAL_QUALITY_REPORT.md`](file:///d:/dasa/projects/nfc_erp/QA_AUDIT/VERSION_1/10_FINAL_QUALITY_REPORT.md) — Production readiness certificate & runbook.
+#### Terminal 2 — Start Frontend Application:
+```bash
+cd frontend
+npm run dev
+# Frontend web application launches at http://localhost:5173
+```
 
 ---
 
-## 10. Troubleshooting & FAQ
+## ❓ Troubleshooting
 
-#### 1. Why does `npm run dev` in Backend fail with a database error?
-- Ensure your `DATABASE_URL` in `Backend/.env` is correct. If using Neon PostgreSQL, ensure the connection string includes `?sslmode=require`.
-- Test network connectivity to the cloud database.
-
-#### 2. How do I switch the 3D Factory Floor to 2D if my computer has no dedicated GPU?
-- The Factory Floor dashboard automatically detects WebGL capabilities. You can also toggle the **"2D Pseudo-3D Mode"** button on the top right of the factory layout screen for ultra-lightweight CPU-only rendering.
-
-#### 3. Why do hardware endpoints (`/iot/scan`, `/attendance/tap`) not need a JWT Bearer token?
-- Factory floor IoT microcontrollers (ESP32, Arduino, Raspberry Pi) do not maintain human session tokens. They communicate directly via secure machine ingress endpoints, while all administrative management routes require `requireAuth`.
-
-#### 4. How can I reset or re-seed the test data?
-- In `Backend/`:
-  ```powershell
-  npm run seed
-  ```
-  This creates default departments (Cutting, Sewing, Finishing, QC), sample production orders, and demo workers.
+| Issue | Cause | Solution |
+| :--- | :--- | :--- |
+| **`ERR_CONNECTION_REFUSED` on port 5000** | Backend server stopped or restarted. | Start backend via `cd Backend; npm run start`. Verify `http://localhost:5000/health`. |
+| **WebSocket Connection Failed (`ws://localhost:5000`)** | WebSocket upgrade blocked or client set to websocket only. | Client now uses `transports: ["polling", "websocket"]`. Ensure backend is running. |
+| **Prisma Query Error / Enum Mismatch** | PostgreSQL enum types out of sync with Prisma schema. | Run `npx prisma db push` or verify enum definitions in Neon DB. |
+| **Bundle Advance 400 Bad Request** | Assigned worker had not tapped IN for the day. | Automatically resolved: backend now auto-records morning IN attendance for simulation. |
+| **Vite 500 on Modal Reload** | Missing explicit `import React` in JSX files. | Resolved: all modal components explicitly import `React`. Run `npx tsc -b`. |
 
 ---
 
-<div align="center">
-
-**Dasa Smart Garments — Built for Precision, Efficiency & High-Velocity Apparel Manufacturing**  
-*Enterprise Software Engineering & Quality Assurance Team*
-
-</div>
+🤝 **Maintained by the Dasa Garments ERP Engineering Team**
