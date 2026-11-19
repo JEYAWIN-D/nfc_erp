@@ -15,9 +15,7 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
 
-    "resolveJsonModule": true,
-
-    "types": ["node", "jest"]
+    "resolveJsonModule": true
   },
 
   "include": ["src/**/*"],
