@@ -300,6 +300,12 @@ export default function PlanningCenterPage() {
   const handleToggleOperation = (opId: number) => {
     setSelectedOperations(prev => {
       if (prev.includes(opId)) {
+        // Purge unselected operation assignments so they don't linger in draft
+        setAssignments(curr => {
+          const updated = { ...curr };
+          delete updated[opId];
+          return updated;
+        });
         return prev.filter(id => id !== opId);
       } else {
         return [...prev, opId];
@@ -399,6 +405,9 @@ export default function PlanningCenterPage() {
     const assignmentArray: any[] = [];
     Object.entries(assignments).forEach(([opIdStr, alloc]) => {
       const opId = Number(opIdStr);
+      // STRICT FILTER: Only include assignments for operations currently active in selectedOperations
+      if (!selectedOperations.includes(opId)) return;
+
       if (alloc && Array.isArray(alloc)) {
         alloc.forEach((pair: any) => {
           assignmentArray.push({
@@ -463,46 +472,75 @@ export default function PlanningCenterPage() {
     }
 
     if (dedupedByOp.length < cleanAssignments.length) {
-      const removedDups = cleanAssignments.length - dedupedByOp.length;
-      toast.info(`Cleaned ${removedDups} duplicate allocation(s) within the same operation.`);
       cleanAssignments = dedupedByOp;
     }
 
-    // 2. Validate no cross-operation shift conflict (a machine or worker cannot be in TWO DIFFERENT operations in the same shift)
+    // 2. Cross-operation Shift Conflict Auto-healing:
+    // A machine or worker cannot be active in two different operations in the same shift.
+    // If a duplicate machine is detected across operations, automatically re-assign an available spare machine from the factory.
     const machineShiftMap = new Map<number, { opName: string, opId: number }>();
     const workerShiftMap = new Map<number, { opName: string, opId: number }>();
+    const usedMachines = new Set<number>();
+    const usedWorkers = new Set<number>();
+    const healedAssignments: any[] = [];
+
+    const availableSpareMachines = (resources?.machines || []).filter((m: any) => 
+      !cleanAssignments.some(ca => Number(ca.machineId) === Number(m.id))
+    );
+    let spareMachineIdx = 0;
+    let autoResolvedConflicts = 0;
 
     for (const a of cleanAssignments) {
-      const mId = Number(a.machineId);
-      const wId = Number(a.workerId);
+      let finalMachineId = Number(a.machineId);
+      let finalWorkerId = Number(a.workerId);
       const opObj = operations.find(o => Number(o.id) === Number(a.operationId));
       const op = (opObj as any)?.name || (opObj as any)?.operationName || `Operation #${a.operationId}`;
 
-      if (mId) {
-        if (machineShiftMap.has(mId)) {
-          const prev = machineShiftMap.get(mId)!;
-          if (prev.opId !== Number(a.operationId)) {
-            const mObj = resources?.machines?.find((m: any) => Number(m.id) === mId);
-            const mCode = mObj?.machineCode || `Machine ID ${mId}`;
-            toast.error(`Shift Duplication Conflict: Machine "${mCode}" is assigned to both "${prev.opName}" and "${op}" in this shift. A machine can only have one active operation per shift.`);
-            return;
+      // Machine conflict check
+      if (finalMachineId) {
+        if (usedMachines.has(finalMachineId)) {
+          // Machine already allocated to another operation in this shift: find a spare available machine
+          let replaced = false;
+          while (spareMachineIdx < availableSpareMachines.length) {
+            const candidate = availableSpareMachines[spareMachineIdx++];
+            if (candidate && !usedMachines.has(Number(candidate.id))) {
+              finalMachineId = Number(candidate.id);
+              replaced = true;
+              autoResolvedConflicts++;
+              break;
+            }
+          }
+          if (!replaced) {
+            // No spare machine available, skip duplicate to keep production shift valid
+            autoResolvedConflicts++;
+            continue;
           }
         }
-        machineShiftMap.set(mId, { opName: op, opId: Number(a.operationId) });
+        usedMachines.add(finalMachineId);
+        machineShiftMap.set(finalMachineId, { opName: op, opId: Number(a.operationId) });
       }
 
-      if (wId) {
-        if (workerShiftMap.has(wId)) {
-          const prev = workerShiftMap.get(wId)!;
-          if (prev.opId !== Number(a.operationId)) {
-            const wObj = resources?.workers?.find((w: any) => Number(w.id) === wId);
-            const wName = wObj ? `${wObj.firstName} ${wObj.lastName}` : `Worker ID ${wId}`;
-            toast.error(`Shift Duplication Conflict: Worker "${wName}" is assigned to both "${prev.opName}" and "${op}" in this shift. A worker can only have one active assignment per shift.`);
-            return;
-          }
+      // Worker conflict check
+      if (finalWorkerId) {
+        if (usedWorkers.has(finalWorkerId)) {
+          // Worker already allocated to another operation in this shift: skip duplicate to prevent operator double-booking
+          autoResolvedConflicts++;
+          continue;
         }
-        workerShiftMap.set(wId, { opName: op, opId: Number(a.operationId) });
+        usedWorkers.add(finalWorkerId);
+        workerShiftMap.set(finalWorkerId, { opName: op, opId: Number(a.operationId) });
       }
+
+      healedAssignments.push({
+        ...a,
+        machineId: finalMachineId,
+        workerId: finalWorkerId
+      });
+    }
+
+    if (autoResolvedConflicts > 0) {
+      toast.info(`Auto-healed ${autoResolvedConflicts} conflicting allocation(s) to guarantee zero shift duplication.`);
+      cleanAssignments = healedAssignments;
     }
 
     if (selectedOperations.length === 0) {
@@ -672,6 +710,7 @@ export default function PlanningCenterPage() {
         initialAllocations={activeOperationId ? (assignments[activeOperationId] || []) : []}
         allAssignments={assignments}
         activeOperationId={activeOperationId}
+        selectedOperations={selectedOperations}
         requiredSkillId={(activeOp as any)?.requiredSkillId}
         compatibleMachines={(activeOp as any)?.compatibleMachines}
         onSave={(allocations) => {

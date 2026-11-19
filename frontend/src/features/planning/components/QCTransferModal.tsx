@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { X, MapPin, AlertCircle, FileText, Check, Plus, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { useFactoryData } from '../../factory/hooks/useFactoryData';
-import { extractPlannedOrderLocations } from '../utils/planningQCUtils';
+import { extractPlannedOrderLocations, normalizeFloorId, normalizeRoomId } from '../utils/planningQCUtils';
 import type { QCStaffAllocation } from '../../qc/types/qc.types';
 
 interface QCTransferModalProps {
@@ -39,11 +39,17 @@ export function QCTransferModal({
   }, [assignments, operations, allMachines, floors]);
 
   const [unitName, setUnitName] = useState<string>(allocation?.unitName || 'Unit 1');
-  const [floorId, setFloorId] = useState<number | undefined>(allocation?.floorId || undefined);
-  const [roomId, setRoomId] = useState<number | undefined>(allocation?.roomId || undefined);
-  const [machineArea, setMachineArea] = useState<string>(allocation?.machineArea || 'Row A');
+  const [floorId, setFloorId] = useState<number | undefined>(
+    allocation?.floorId ? normalizeFloorId(allocation.floorId) : (locationSummary.dominantFloorId || 1)
+  );
+  const [roomId, setRoomId] = useState<number | undefined>(
+    allocation?.roomId ? normalizeRoomId(allocation.roomId) : (locationSummary.dominantRoomId || 1)
+  );
+  const [machineArea, setMachineArea] = useState<string>(allocation?.machineArea || locationSummary.dominantArea || 'Row A');
   const [positions, setPositions] = useState<string[]>(
-    Array.isArray(allocation?.positions) && allocation!.positions.length > 0 ? allocation!.positions : ['A1']
+    Array.isArray(allocation?.positions) && allocation!.positions.length > 0 
+      ? allocation!.positions 
+      : (locationSummary.uniquePositionLabels.length > 0 ? locationSummary.uniquePositionLabels : ['A1'])
   );
   const [customPos, setCustomPos] = useState<string>('');
   const [reason, setReason] = useState<string>('');
@@ -51,7 +57,7 @@ export function QCTransferModal({
 
   if (!isOpen || !allocation) return null;
 
-  const currentFloor = floors.find((f: any) => Number(f.id) === floorId) || floors[0];
+  const currentFloor = floors.find((f: any) => normalizeFloorId(f.id) === floorId) || floors[0];
   const availableRooms = currentFloor?.rooms || [];
 
   const staff = allocation.qcStaff as any;
@@ -168,37 +174,43 @@ export function QCTransferModal({
               <div>
                 <label className="text-[11px] text-white/50 block mb-1">Target Floor</label>
                 <select
-                  value={floorId || ''}
+                  value={floorId ?? ''}
                   onChange={(e) => {
-                    const fid = Number(e.target.value);
+                    const fid = normalizeFloorId(e.target.value);
                     setFloorId(fid);
-                    const fl = floors.find((f: any) => Number(f.id) === fid);
-                    if (fl?.rooms?.length) setRoomId(Number(fl.rooms[0].id));
+                    const fl = floors.find((f: any) => normalizeFloorId(f.id) === fid);
+                    if (fl?.rooms?.length) setRoomId(normalizeRoomId(fl.rooms[0].id));
                   }}
                   className="w-full bg-zinc-950 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                 >
                   <option value="">-- Select Floor --</option>
-                  {floors.map((f: any) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name || `Floor ${f.floorNumber || f.id}`}
-                    </option>
-                  ))}
+                  {floors.map((f: any) => {
+                    const fid = normalizeFloorId(f.id);
+                    return (
+                      <option key={f.id} value={fid}>
+                        {f.name || `Floor ${f.floorNumber || fid}`}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
               <div>
                 <label className="text-[11px] text-white/50 block mb-1">Target Room</label>
                 <select
-                  value={roomId || ''}
-                  onChange={(e) => setRoomId(Number(e.target.value))}
+                  value={roomId ?? ''}
+                  onChange={(e) => setRoomId(normalizeRoomId(e.target.value))}
                   className="w-full bg-zinc-950 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                 >
                   <option value="">-- Select Room --</option>
-                  {availableRooms.map((r: any) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name}
-                    </option>
-                  ))}
+                  {availableRooms.map((r: any) => {
+                    const rid = normalizeRoomId(r.id);
+                    return (
+                      <option key={r.id} value={rid}>
+                        {r.name}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 

@@ -29,6 +29,20 @@ export interface PlannedOrderLocationSummary {
   totalPlannedMachines: number;
 }
 
+export const normalizeFloorId = (id: any): number => {
+  if (id === null || id === undefined || id === '') return 1;
+  if (typeof id === 'number' && !isNaN(id)) return id;
+  const num = parseInt(String(id).replace(/^(floor-|room-)/i, ''), 10);
+  return isNaN(num) ? 1 : num;
+};
+
+export const normalizeRoomId = (id: any): number => {
+  if (id === null || id === undefined || id === '') return 1;
+  if (typeof id === 'number' && !isNaN(id)) return id;
+  const num = parseInt(String(id).replace(/^(floor-|room-)/i, ''), 10);
+  return isNaN(num) ? 1 : num;
+};
+
 export function extractPlannedOrderLocations({
   assignments = {},
   operations = [],
@@ -71,13 +85,16 @@ export function extractPlannedOrderLocations({
         const rowLetter = String.fromCharCode(65 + safeRowIdx); // 'A', 'B', 'C'...
         const posLabel = `${rowLetter}${pIdx + 1}`; // e.g. A1, A2, B3
 
-        const roomId = a.roomId || mObj?.roomId;
+        const rawRoomId = a.roomId || mObj?.roomId;
         let floorObj: any = null;
         let roomObj: any = null;
 
         if (floors && floors.length > 0) {
           for (const f of floors) {
-            const r = f.rooms?.find((rm: any) => String(rm.id) === String(roomId));
+            const r = f.rooms?.find((rm: any) => 
+              normalizeRoomId(rm.id) === normalizeRoomId(rawRoomId) || 
+              String(rm.id) === String(rawRoomId)
+            );
             if (r) {
               floorObj = f;
               roomObj = r;
@@ -87,6 +104,8 @@ export function extractPlannedOrderLocations({
         }
 
         const machineCode = mObj?.machineNumber || mObj?.machineCode || `MCH-${String(mId).padStart(3, '0')}`;
+        const resolvedFloorId = floorObj ? normalizeFloorId(floorObj.id) : (floors[0] ? normalizeFloorId(floors[0].id) : 1);
+        const resolvedRoomId = roomObj ? normalizeRoomId(roomObj.id) : (rawRoomId ? normalizeRoomId(rawRoomId) : (floors[0]?.rooms?.[0] ? normalizeRoomId(floors[0].rooms[0].id) : 1));
 
         result.push({
           posLabel,
@@ -97,9 +116,9 @@ export function extractPlannedOrderLocations({
           machineName: mObj?.machineType || mObj?.name || 'Sewing Machine',
           operationId: opId,
           operationName: opName,
-          roomId: roomId ? (isNaN(Number(roomId)) ? roomId : Number(roomId)) : (roomObj ? Number(roomObj.id) : undefined),
-          roomName: roomObj?.name || (roomId ? `Room ${roomId}` : undefined),
-          floorId: floorObj ? Number(floorObj.id) : (floors[0] ? Number(floors[0].id) : undefined),
+          roomId: resolvedRoomId,
+          roomName: roomObj?.name || (resolvedRoomId ? `Room ${resolvedRoomId}` : 'Sewing Room 1'),
+          floorId: resolvedFloorId,
           floorName: floorObj?.name || (floors[0]?.name ?? 'Floor 1'),
         });
       });
@@ -115,16 +134,14 @@ export function extractPlannedOrderLocations({
   const uniqueLabels = Array.from(new Set(result.map((p) => p.posLabel)));
 
   // Determine dominant floor and room
-  const dominantFloor = result.find((p) => p.floorId)?.floorId || (floors[0] ? Number(floors[0].id) : undefined);
+  const dominantFloor = result.find((p) => p.floorId)?.floorId || (floors[0] ? normalizeFloorId(floors[0].id) : 1);
   const dominantFloorName = result.find((p) => p.floorName)?.floorName || floors[0]?.name || 'Floor 1';
 
   const dominantRoom = result.find((p) => p.roomId)?.roomId
-    ? Number(result.find((p) => p.roomId)?.roomId)
-    : floors[0]?.rooms?.[0]
-    ? Number(floors[0].rooms[0].id)
-    : undefined;
+    ? normalizeRoomId(result.find((p) => p.roomId)?.roomId)
+    : (floors[0]?.rooms?.[0] ? normalizeRoomId(floors[0].rooms[0].id) : 1);
   const dominantRoomName =
-    result.find((p) => p.roomName)?.roomName || floors[0]?.rooms?.[0]?.name || 'Room 1';
+    result.find((p) => p.roomName)?.roomName || floors[0]?.rooms?.[0]?.name || 'Sewing Room 1';
 
   const dominantRowIdx = result[0]?.rowIndex ?? 0;
   const dominantArea = `Row ${String.fromCharCode(65 + dominantRowIdx)}`;

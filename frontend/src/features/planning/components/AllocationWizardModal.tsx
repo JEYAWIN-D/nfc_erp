@@ -14,6 +14,7 @@ interface AllocationWizardModalProps {
   initialAllocations?: { machineId: number, workerId: number, roomId?: string | number, rowIndex?: number, positionIndex?: number }[];
   allAssignments?: Record<number, { machineId: number, workerId: number, roomId?: string | number, rowIndex?: number, positionIndex?: number }[]>;
   activeOperationId?: number | null;
+  selectedOperations?: number[];
   requiredSkillId?: number | null;
   compatibleMachines?: string[];
   onSave: (allocations: { machineId: number, workerId: number, roomId: string | number, rowIndex: number, positionIndex: number }[]) => void;
@@ -28,6 +29,7 @@ export function AllocationWizardModal({
   initialAllocations = [],
   allAssignments = {},
   activeOperationId = null,
+  selectedOperations = [],
   requiredSkillId = null,
   compatibleMachines = [],
   onSave,
@@ -51,7 +53,11 @@ export function AllocationWizardModal({
   const usedMachineIds = React.useMemo(() => {
     const ids = new Set<number>();
     Object.entries(allAssignments).forEach(([opIdStr, allocs]) => {
-      if (Number(opIdStr) !== Number(activeOperationId)) {
+      const opId = Number(opIdStr);
+      if (selectedOperations && selectedOperations.length > 0 && !selectedOperations.includes(opId)) {
+        return; // Ignore deselected / removed operations
+      }
+      if (opId !== Number(activeOperationId)) {
         (allocs || []).forEach(a => {
           if (a.machineId) ids.add(Number(a.machineId));
         });
@@ -61,12 +67,16 @@ export function AllocationWizardModal({
       if (a.machineId) ids.add(Number(a.machineId));
     });
     return ids;
-  }, [allAssignments, activeOperationId, allocations]);
+  }, [allAssignments, activeOperationId, allocations, selectedOperations]);
 
   const usedWorkerIds = React.useMemo(() => {
     const ids = new Set<number>();
     Object.entries(allAssignments).forEach(([opIdStr, allocs]) => {
-      if (Number(opIdStr) !== Number(activeOperationId)) {
+      const opId = Number(opIdStr);
+      if (selectedOperations && selectedOperations.length > 0 && !selectedOperations.includes(opId)) {
+        return; // Ignore deselected / removed operations
+      }
+      if (opId !== Number(activeOperationId)) {
         (allocs || []).forEach(a => {
           if (a.workerId) ids.add(Number(a.workerId));
         });
@@ -76,7 +86,7 @@ export function AllocationWizardModal({
       if (a.workerId) ids.add(Number(a.workerId));
     });
     return ids;
-  }, [allAssignments, activeOperationId, allocations]);
+  }, [allAssignments, activeOperationId, allocations, selectedOperations]);
 
   const [machineSearchQuery, setMachineSearchQuery] = useState("");
   const [selectedMachineCategory, setSelectedMachineCategory] = useState<string>("All");

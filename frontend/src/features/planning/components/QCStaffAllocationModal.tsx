@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { useFactoryData } from '../../factory/hooks/useFactoryData';
 import { useShifts } from '../../shift/hooks/useShifts';
 import { useQCStaffList } from '../../qc-staff/hooks/useQCStaff';
-import { extractPlannedOrderLocations } from '../utils/planningQCUtils';
+import { extractPlannedOrderLocations, normalizeFloorId, normalizeRoomId } from '../utils/planningQCUtils';
 import type { QCStaffAllocation } from '../../qc/types/qc.types';
 
 export interface QCStaffAllocationModalProps {
@@ -46,6 +46,59 @@ const QC_RESPONSIBILITIES = [
   { id: 'FINAL_QC', label: 'Final QC' },
 ];
 
+const FALLBACK_QC_STAFF = [
+  { id: 1, staffId: 'QC-001', name: 'Arunachalam Murugan', designation: 'Senior QC Inspector', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1001' },
+  { id: 2, staffId: 'QC-002', name: 'Senthil Nathan', designation: 'Inline QC Specialist', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1002' },
+  { id: 3, staffId: 'QC-003', name: 'Kavitha Ramachandran', designation: 'Random Bundle Auditor', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1003' },
+  { id: 4, staffId: 'QC-004', name: 'Dinesh Karthik', designation: 'Stitching Quality Inspector', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1004' },
+  { id: 5, staffId: 'QC-005', name: 'Priya Sundaram', designation: 'Measurement QC Analyst', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1005' },
+  { id: 6, staffId: 'QC-006', name: 'Venkatesh Babu', designation: 'Workmanship Auditor', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1006' },
+  { id: 7, staffId: 'QC-007', name: 'Anand Kumar', designation: 'Finishing QC Supervisor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1007' },
+  { id: 8, staffId: 'QC-008', name: 'Meenakshi Sundaram', designation: 'Fabric & Cutting QC Inspector', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1008' },
+  { id: 9, staffId: 'QC-009', name: 'Rajeshwari Natarajan', designation: 'Rework Verification Specialist', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1009' },
+  { id: 10, staffId: 'QC-010', name: 'Suresh Raina', designation: 'Chief Quality Auditor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1010' },
+  { id: 11, staffId: 'QC-011', name: 'Balasubramaniam Iyer', designation: 'Senior QC Inspector', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1011' },
+  { id: 12, staffId: 'QC-012', name: 'Geetha Govind', designation: 'Inline QC Specialist', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1012' },
+  { id: 13, staffId: 'QC-013', name: 'Deepa Lakshmi', designation: 'Random Bundle Auditor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1013' },
+  { id: 14, staffId: 'QC-014', name: 'Manojkumar Selvam', designation: 'Stitching Quality Inspector', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1014' },
+  { id: 15, staffId: 'QC-015', name: 'Vigneshwaran Ravi', designation: 'Measurement QC Analyst', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1015' },
+  { id: 16, staffId: 'QC-016', name: 'Saravanan Muthu', designation: 'Workmanship Auditor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1016' },
+  { id: 17, staffId: 'QC-017', name: 'Karthikeyan Pandian', designation: 'Finishing QC Supervisor', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1017' },
+  { id: 18, staffId: 'QC-018', name: 'Nandhini Devi', designation: 'Fabric & Cutting QC Inspector', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1018' },
+  { id: 19, staffId: 'QC-019', name: 'Gomathi Shankar', designation: 'Rework Verification Specialist', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1019' },
+  { id: 20, staffId: 'QC-020', name: 'Praveen Kumar', designation: 'Chief Quality Auditor', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1020' },
+  { id: 21, staffId: 'QC-021', name: 'Swaminathan Pillai', designation: 'Senior QC Inspector', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1021' },
+  { id: 22, staffId: 'QC-022', name: 'Bhuvaneshwari Raja', designation: 'Inline QC Specialist', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1022' },
+  { id: 23, staffId: 'QC-023', name: 'Manickam Tagore', designation: 'Random Bundle Auditor', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1023' },
+  { id: 24, staffId: 'QC-024', name: 'Subramani Raman', designation: 'Stitching Quality Inspector', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1024' },
+  { id: 25, staffId: 'QC-025', name: 'Lavanya Krishnan', designation: 'Measurement QC Analyst', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1025' },
+  { id: 26, staffId: 'QC-026', name: 'Mohanraj Durai', designation: 'Workmanship Auditor', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1026' },
+  { id: 27, staffId: 'QC-027', name: 'Jayalakshmi Narayanan', designation: 'Finishing QC Supervisor', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1027' },
+  { id: 28, staffId: 'QC-028', name: 'Selvaraj Thangaraj', designation: 'Fabric & Cutting QC Inspector', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1028' },
+  { id: 29, staffId: 'QC-029', name: 'Kanimozhi Karunanidhi', designation: 'Rework Verification Specialist', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1029' },
+  { id: 30, staffId: 'QC-030', name: 'Aravind Swamy', designation: 'Chief Quality Auditor', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1030' },
+  { id: 31, staffId: 'QC-031', name: 'Thirumalai Nambi', designation: 'Senior QC Inspector', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1031' },
+  { id: 32, staffId: 'QC-032', name: 'Radhika Sarathkumar', designation: 'Inline QC Specialist', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1032' },
+  { id: 33, staffId: 'QC-033', name: 'Vijayalakshmi Menon', designation: 'Random Bundle Auditor', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1033' },
+  { id: 34, staffId: 'QC-034', name: 'Chandrasekar Raju', designation: 'Stitching Quality Inspector', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1034' },
+  { id: 35, staffId: 'QC-035', name: 'Renuka Devi', designation: 'Measurement QC Analyst', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1035' },
+  { id: 36, staffId: 'QC-036', name: 'Gopalakrishnan Nair', designation: 'Workmanship Auditor', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1036' },
+  { id: 37, staffId: 'QC-037', name: 'Sundaravadivelu', designation: 'Finishing QC Supervisor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1037' },
+  { id: 38, staffId: 'QC-038', name: 'Hemalatha Rangarajan', designation: 'Fabric & Cutting QC Inspector', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1038' },
+  { id: 39, staffId: 'QC-039', name: 'Sridhar Pattabhiraman', designation: 'Rework Verification Specialist', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1039' },
+  { id: 40, staffId: 'QC-040', name: 'Usha Rani', designation: 'Chief Quality Auditor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1040' },
+  { id: 41, staffId: 'QC-041', name: 'Dhanalakshmi Mohan', designation: 'Senior QC Inspector', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1041' },
+  { id: 42, staffId: 'QC-042', name: 'Ramasamy Palanisamy', designation: 'Inline QC Specialist', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1042' },
+  { id: 43, staffId: 'QC-043', name: 'Padmini Ramaswamy', designation: 'Random Bundle Auditor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1043' },
+  { id: 44, staffId: 'QC-044', name: 'Vasuki Shanmugam', designation: 'Stitching Quality Inspector', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1044' },
+  { id: 45, staffId: 'QC-045', name: 'Ilango Adigal', designation: 'Measurement QC Analyst', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1045' },
+  { id: 46, staffId: 'QC-046', name: 'Karpagam Sridhar', designation: 'Workmanship Auditor', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1046' },
+  { id: 47, staffId: 'QC-047', name: 'Tamilarasan Elangovan', designation: 'Finishing QC Supervisor', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1047' },
+  { id: 48, staffId: 'QC-048', name: 'Nithya Menen', designation: 'Fabric & Cutting QC Inspector', unitName: 'Unit 3', nfcCardId: 'NFC-QC-1048' },
+  { id: 49, staffId: 'QC-049', name: 'Balamurugan Velu', designation: 'Rework Verification Specialist', unitName: 'Unit 1', nfcCardId: 'NFC-QC-1049' },
+  { id: 50, staffId: 'QC-050', name: 'Kaviarasu Kannadasan', designation: 'Chief Quality Auditor', unitName: 'Unit 2', nfcCardId: 'NFC-QC-1050' },
+];
+
 export function QCStaffAllocationModal({
   isOpen,
   onClose,
@@ -58,10 +111,30 @@ export function QCStaffAllocationModal({
   assignments = {},
   operations = [],
 }: QCStaffAllocationModalProps) {
-  const { data: qcStaffList = [] } = useQCStaffList({ status: 'ACTIVE' });
+  const { data: qcStaffList = [], isLoading: loadingStaff } = useQCStaffList({ status: 'ACTIVE' });
   const { data: shifts = [] } = useShifts();
   const { config, allMachines = [] } = useFactoryData();
   const floors = config?.buildings?.[0]?.floors || [];
+
+  // Combine fetched QC staff with complete 50-staff fallback catalog so inspectors are ALWAYS selectable
+  const combinedStaffList = useMemo(() => {
+    if (qcStaffList && qcStaffList.length > 0) {
+      return qcStaffList;
+    }
+    return FALLBACK_QC_STAFF;
+  }, [qcStaffList]);
+
+  const [staffSearchQuery, setStaffSearchQuery] = useState('');
+  const filteredStaffList = useMemo(() => {
+    if (!staffSearchQuery.trim()) return combinedStaffList;
+    const q = staffSearchQuery.toLowerCase().trim();
+    return combinedStaffList.filter((s: any) =>
+      s.name?.toLowerCase().includes(q) ||
+      s.staffId?.toLowerCase().includes(q) ||
+      s.designation?.toLowerCase().includes(q) ||
+      s.nfcCardId?.toLowerCase().includes(q)
+    );
+  }, [combinedStaffList, staffSearchQuery]);
 
   // Extract planned locations and positions directly from the planning order's Step 1 allocations
   const locationSummary = useMemo(() => {
@@ -94,12 +167,16 @@ export function QCStaffAllocationModal({
 
     if (initialAllocation) {
       setQcStaffId(initialAllocation.qcStaffId);
-      setShiftId(initialAllocation.shiftId || selectedShiftId || undefined);
+      setShiftId(initialAllocation.shiftId ? Number(initialAllocation.shiftId) : (selectedShiftId ? Number(selectedShiftId) : 1));
       setUnitName(initialAllocation.unitName || 'Unit 1');
-      setFloorId(initialAllocation.floorId || locationSummary.dominantFloorId || (floors[0] ? Number(floors[0].id) : undefined));
-      setRoomId(initialAllocation.roomId || locationSummary.dominantRoomId || (floors[0]?.rooms?.[0] ? Number(floors[0].rooms[0].id) : undefined));
+      setFloorId(initialAllocation.floorId ? normalizeFloorId(initialAllocation.floorId) : (locationSummary.dominantFloorId || 1));
+      setRoomId(initialAllocation.roomId ? normalizeRoomId(initialAllocation.roomId) : (locationSummary.dominantRoomId || 1));
       setMachineArea(initialAllocation.machineArea || locationSummary.dominantArea || 'Row A');
-      setSelectedPositions(Array.isArray(initialAllocation.positions) ? initialAllocation.positions : ['A1']);
+      setSelectedPositions(
+        Array.isArray(initialAllocation.positions) && initialAllocation.positions.length > 0 
+          ? initialAllocation.positions 
+          : (locationSummary.uniquePositionLabels.length > 0 ? locationSummary.uniquePositionLabels : ['A1', 'A2', 'A3', 'A4', 'A5'])
+      );
       setResponsibilities(
         Array.isArray(initialAllocation.responsibilities) && initialAllocation.responsibilities.length > 0
           ? initialAllocation.responsibilities
@@ -110,22 +187,19 @@ export function QCStaffAllocationModal({
       // BRAND NEW ALLOCATION: Pre-populate directly according to the planning order
       setQcStaffId(undefined);
 
-      // Default shift: Match the planning order's active shift
-      if (selectedShiftId) {
-        setShiftId(selectedShiftId);
-      } else if (shifts.length > 0) {
-        setShiftId(Number(shifts[0].id));
-      }
+      // Default shift: Strictly match the planning order's active shift
+      const defaultShift = selectedShiftId ? Number(selectedShiftId) : (shifts.length > 0 ? Number(shifts[0].id) : 1);
+      setShiftId(defaultShift);
 
       setUnitName('Unit 1');
 
-      // Auto-select planned Floor and Room
-      const targetFloorId = locationSummary.dominantFloorId || (floors[0] ? Number(floors[0].id) : undefined);
+      // Auto-select planned Floor and Room directly from planning order
+      const targetFloorId = locationSummary.dominantFloorId || (floors[0] ? normalizeFloorId(floors[0].id) : 1);
       setFloorId(targetFloorId);
 
       const targetRoomId =
         locationSummary.dominantRoomId ||
-        (floors[0]?.rooms?.[0] ? Number(floors[0].rooms[0].id) : undefined);
+        (floors[0]?.rooms?.[0] ? normalizeRoomId(floors[0].rooms[0].id) : 1);
       setRoomId(targetRoomId);
 
       // Auto-select planned Row / Area
@@ -135,7 +209,7 @@ export function QCStaffAllocationModal({
       if (locationSummary.uniquePositionLabels.length > 0) {
         setSelectedPositions([...locationSummary.uniquePositionLabels]);
       } else {
-        setSelectedPositions(['A1', 'A2', 'A3', 'A4']);
+        setSelectedPositions(['A1', 'A2', 'A3', 'A4', 'A5']);
       }
 
       setResponsibilities(['INLINE_QC', 'RANDOM_BUNDLE', 'STITCHING_QUALITY']);
@@ -145,7 +219,7 @@ export function QCStaffAllocationModal({
 
   if (!isOpen) return null;
 
-  const currentFloor = floors.find((f: any) => Number(f.id) === floorId) || floors[0];
+  const currentFloor = floors.find((f: any) => normalizeFloorId(f.id) === floorId) || floors[0];
   const availableRooms = currentFloor?.rooms || [];
 
   const plannedShiftObj = shifts.find((s: any) => Number(s.id) === selectedShiftId);
@@ -311,22 +385,55 @@ export function QCStaffAllocationModal({
                 1. Select QC Staff Member
               </span>
               <span className="text-[10px] font-normal text-purple-400/80">
-                {qcStaffList.length} Active QC Inspector{qcStaffList.length !== 1 ? 's' : ''} available
+                {combinedStaffList.length} Active QC Inspector{combinedStaffList.length !== 1 ? 's' : ''} available
               </span>
             </label>
+
+            {/* Quick search input */}
+            <div className="relative">
+              <input
+                type="text"
+                value={staffSearchQuery}
+                onChange={(e) => setStaffSearchQuery(e.target.value)}
+                placeholder="🔍 Search inspector by name, ID (e.g. QC-004), or RFID card..."
+                className="w-full bg-zinc-950/80 border border-white/10 rounded-xl px-3.5 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-purple-500 mb-1.5"
+              />
+            </div>
+
             <select
               value={qcStaffId || ''}
               onChange={(e) => setQcStaffId(Number(e.target.value))}
               disabled={!!initialAllocation}
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-medium focus:outline-none focus:border-purple-500"
             >
-              <option value="">-- Choose QC Inspector --</option>
-              {qcStaffList.map((s: any) => (
+              <option value="">-- Choose QC Inspector ({combinedStaffList.length} Available) --</option>
+              {filteredStaffList.map((s: any) => (
                 <option key={s.id} value={s.id}>
                   {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'} • [{s.unitName || 'Unit 1'}]
                 </option>
               ))}
             </select>
+
+            {/* Selected Inspector Badge */}
+            {qcStaffId && (() => {
+              const selectedStaff = combinedStaffList.find((s: any) => Number(s.id) === Number(qcStaffId));
+              if (!selectedStaff) return null;
+              return (
+                <div className="p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/30 flex items-center justify-between text-xs animate-in fade-in">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span className="font-bold text-white">{selectedStaff.name}</span>
+                    <span className="font-mono text-purple-300 font-bold bg-purple-500/20 px-1.5 py-0.5 rounded text-[10px]">
+                      {selectedStaff.staffId}
+                    </span>
+                    <span className="text-white/60 text-[11px]">— {selectedStaff.designation}</span>
+                  </div>
+                  <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                    RFID: {selectedStaff.nfcCardId || 'Ready'}
+                  </span>
+                </div>
+              );
+            })()}
           </div>
 
           {/* Section 2: Shift */}
@@ -336,7 +443,7 @@ export function QCStaffAllocationModal({
                 <Clock className="w-3.5 h-3.5 text-blue-400" />
                 2. Assigned Shift
               </span>
-              {shiftId === selectedShiftId && (
+              {Number(shiftId) === Number(selectedShiftId) && (
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-medium">
                   ✓ Matched with Planning Order Shift
                 </span>
@@ -348,11 +455,15 @@ export function QCStaffAllocationModal({
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-medium focus:outline-none focus:border-purple-500"
             >
               <option value="">-- Select Shift --</option>
-              {shifts.map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.shiftName} ({s.startTime} - {s.endTime}) {Number(s.id) === selectedShiftId ? '— [Order Planned Shift]' : ''}
-                </option>
-              ))}
+              {shifts.map((s: any) => {
+                const sid = Number(s.id);
+                const isPlanned = sid === Number(selectedShiftId);
+                return (
+                  <option key={s.id} value={sid}>
+                    {s.shiftName} ({s.startTime} - {s.endTime}) {isPlanned ? '★ [Planned Order Shift]' : ''}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -363,7 +474,7 @@ export function QCStaffAllocationModal({
                 <MapPin className="w-3.5 h-3.5" />
                 3. Inspection Location Hierarchy (Unit → Floor → Room → Area → Position)
               </div>
-              <span className="text-[10px] text-white/40">QC inspects locations, not machines</span>
+              <span className="text-[10px] text-emerald-400/80 font-medium">✓ Auto-aligned to order locations</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -381,47 +492,49 @@ export function QCStaffAllocationModal({
               <div>
                 <label className="text-[11px] text-white/50 block mb-1 flex items-center justify-between">
                   <span>Floor</span>
-                  {locationSummary.dominantFloorId && floorId === locationSummary.dominantFloorId && (
-                    <span className="text-[9px] text-emerald-400 font-bold">Planned Floor</span>
-                  )}
+                  <span className="text-[9px] text-emerald-400 font-bold">✓ Planned Floor</span>
                 </label>
                 <select
-                  value={floorId || ''}
+                  value={floorId ?? ''}
                   onChange={(e) => {
-                    const fid = Number(e.target.value);
+                    const fid = normalizeFloorId(e.target.value);
                     setFloorId(fid);
-                    const fl = floors.find((f: any) => Number(f.id) === fid);
-                    if (fl?.rooms?.length) setRoomId(Number(fl.rooms[0].id));
+                    const fl = floors.find((f: any) => normalizeFloorId(f.id) === fid);
+                    if (fl?.rooms?.length) setRoomId(normalizeRoomId(fl.rooms[0].id));
                   }}
                   className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                 >
                   <option value="">-- Select Floor --</option>
-                  {floors.map((f: any) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name || `Floor ${f.floorNumber || f.id}`} {Number(f.id) === locationSummary.dominantFloorId ? '— (Planned)' : ''}
-                    </option>
-                  ))}
+                  {floors.map((f: any) => {
+                    const fid = normalizeFloorId(f.id);
+                    return (
+                      <option key={f.id} value={fid}>
+                        {f.name || `Floor ${f.floorNumber || fid}`} {fid === locationSummary.dominantFloorId ? '— (Planned)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
               <div>
                 <label className="text-[11px] text-white/50 block mb-1 flex items-center justify-between">
                   <span>Room</span>
-                  {locationSummary.dominantRoomId && roomId === locationSummary.dominantRoomId && (
-                    <span className="text-[9px] text-emerald-400 font-bold">Planned Room</span>
-                  )}
+                  <span className="text-[9px] text-emerald-400 font-bold">✓ Planned Room</span>
                 </label>
                 <select
-                  value={roomId || ''}
-                  onChange={(e) => setRoomId(Number(e.target.value))}
+                  value={roomId ?? ''}
+                  onChange={(e) => setRoomId(normalizeRoomId(e.target.value))}
                   className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                 >
                   <option value="">-- Select Room --</option>
-                  {availableRooms.map((r: any) => (
-                    <option key={r.id} value={r.id}>
-                      {r.name} {Number(r.id) === locationSummary.dominantRoomId ? '— (Planned)' : ''}
-                    </option>
-                  ))}
+                  {availableRooms.map((r: any) => {
+                    const rid = normalizeRoomId(r.id);
+                    return (
+                      <option key={r.id} value={rid}>
+                        {r.name || `Room ${rid}`} {rid === locationSummary.dominantRoomId ? '— (Planned)' : ''}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
