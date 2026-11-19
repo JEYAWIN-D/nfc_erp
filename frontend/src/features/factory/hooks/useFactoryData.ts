@@ -17,9 +17,13 @@ export function useFactoryData(): {
   getMachineById: (id: string) => Machine | undefined;
   getMachineContext: (id: string) => MachineContext | undefined;
   loading: boolean;
+  hasRunningOrder: boolean;
+  activeRunningOrders: any[];
 } {
   const [loading, setLoading] = useState(true);
   const [config, setConfig] = useState<FactoryConfig>(FACTORY_CONFIG);
+  const [hasRunningOrder, setHasRunningOrder] = useState<boolean>(false);
+  const [activeRunningOrders, setActiveRunningOrders] = useState<any[]>([]);
   const refreshTrigger = useMachineStore(state => state.refreshTrigger);
 
   useEffect(() => {
@@ -27,10 +31,11 @@ export function useFactoryData(): {
 
     async function loadData() {
       try {
-        const [machinesRes, floorsRes, attendanceRes] = await Promise.all([
+        const [machinesRes, floorsRes, attendanceRes, ordersRes] = await Promise.all([
           api.get('/machines?limit=2000'),
           api.get('/floors'),
           api.get('/attendance/today').catch(() => ({ data: { data: [] } })),
+          api.get('/production-orders').catch(() => ({ data: { data: [] } })),
         ]);
 
         if (!mounted) return;
@@ -38,6 +43,15 @@ export function useFactoryData(): {
         const rawMachines = machinesRes.data.data?.data || machinesRes.data.data || [];
         const rawFloors = floorsRes.data.data || [];
         const rawAttendances = attendanceRes.data?.data || [];
+        const rawOrders = ordersRes.data?.data?.data || ordersRes.data?.data || [];
+
+        // Fundamental ERP Rule: Check if any production order is actively running
+        const runningOrders = rawOrders.filter(
+          (o: any) => o.status === 'RUNNING' || o.status === 'IN_PROGRESS' || o.status === 'running' || o.status === 'in_progress'
+        );
+        const orderIsActive = runningOrders.length > 0;
+        setHasRunningOrder(orderIsActive);
+        setActiveRunningOrders(runningOrders);
 
         // Build latest attendance maps per workerId AND per workerId+machineId
         const latestAttendanceByWorkerMachine = new Map<string, any>();
@@ -62,6 +76,36 @@ export function useFactoryData(): {
 
         const mappedMachines = rawMachines.map((m: any, index: number) => {
           const uiMachine = mapMachineAPIToUI(m);
+
+          // If there is NO active running order, entire app & factory is strictly IDLE!
+          // Staff, machines, seats, bundles, QC do not do any work until there is an order.
+          if (!orderIsActive) {
+            return {
+              id: String(uiMachine.id),
+              machineNumber: uiMachine.machineId || m.machineCode || `M-${m.id}`,
+              machineType: String(uiMachine.type),
+              status: 'no_worker' as MachineStatus,
+              department: uiMachine.department || 'General',
+              worker: null,
+              assignment: null,
+              bundle: null,
+              healthScore: uiMachine.healthScore || 100,
+              uptimePercent: 99,
+              efficiency: 0,
+              lastMaintenance: new Date().toISOString().split('T')[0],
+              nextMaintenanceDate: new Date(Date.now() + 30*24*60*60*1000).toISOString().split('T')[0],
+              temperatureC: 30,
+              powerStatus: 'on' as const,
+              networkStatus: 'online' as const,
+              todayTimeline: [],
+              isWorking: false,
+              position: { row: m.rowIndex % 2 === 0 ? 'top' : 'bottom', index: m.positionIndex != null ? m.positionIndex : index },
+              roomId: m.roomId ? String(m.roomId) : undefined,
+              rowIndex: m.rowIndex != null ? Number(m.rowIndex) : undefined,
+              positionIndex: m.positionIndex != null ? Number(m.positionIndex) : undefined,
+              attendanceState: 'assigned_not_present' as const,
+            };
+          }
 
           let worker: any = null;
           let assignment: any = null;
@@ -369,5 +413,14 @@ export function useFactoryData(): {
     [config]
   );
 
-  return { config, stats, allMachines, getMachineById, getMachineContext, loading };
+  return { 
+    config, 
+    stats, 
+    allMachines, 
+    getMachineById, 
+    getMachineContext, 
+    loading, 
+    hasRunningOrder, 
+    activeRunningOrders 
+  };
 }

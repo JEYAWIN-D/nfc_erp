@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { useFactoryData } from './hooks/useFactoryData';
-import { LayoutList, Map as MapIcon, Search, ChevronRight, Layers, Box, Cpu, Server, User, Plus, Settings, Trash2 } from 'lucide-react';
+import { LayoutList, Map as MapIcon, Search, ChevronRight, Layers, Box, Cpu, Server, User, Plus, Settings, Trash2, Clock, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useMachineStore } from "../machine/store/machine.store";
@@ -14,7 +15,7 @@ import { toast } from "sonner";
 import type { FactoryFloorLevel, FactoryRoom, Machine } from './types/factory.types';
 
 export default function LiveFactoryPage() {
-  const { config, allMachines, loading } = useFactoryData();
+  const { config, allMachines, loading, hasRunningOrder, activeRunningOrders } = useFactoryData();
   const [selectedFloorId, setSelectedFloorId] = useState<string | null>(null);
   const [selectedRoomId, setSelectedRoomId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -169,6 +170,52 @@ export default function LiveFactoryPage() {
           </div>
         )}
 
+        {/* Factory Operating Order Status Banner */}
+        {!hasRunningOrder ? (
+          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
+                <Clock className="w-5 h-5 animate-pulse" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-amber-300 flex items-center gap-2">
+                  <span>Factory Status: IDLE</span>
+                  <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/40 uppercase font-bold tracking-wider">
+                    No Active Production Order
+                  </span>
+                </div>
+                <p className="text-xs text-white/60 mt-0.5">
+                  All machines, operators, seats, bundles, and QC monitors are on standby. No operations run until an order is active.
+                </p>
+              </div>
+            </div>
+            <Link to="/planning/center">
+              <button className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition-all shadow-md shrink-0">
+                Go to Production Planning →
+              </button>
+            </Link>
+          </div>
+        ) : (
+          <div className="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-4 shadow-lg">
+            <div className="flex items-center gap-3">
+              <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+                <CheckCircle2 className="w-5 h-5 animate-pulse" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-emerald-300 flex items-center gap-2">
+                  <span>Factory Status: RUNNING</span>
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/40 uppercase font-bold tracking-wider">
+                    {activeRunningOrders.length} Order(s) Running
+                  </span>
+                </div>
+                <p className="text-xs text-white/60 mt-0.5">
+                  Live Orders: {activeRunningOrders.map((o: any) => o.orderNumber || `PO-${o.id}`).join(', ')}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Legend */}
         <div className="flex items-center gap-6 mb-6 px-4 py-3 bg-white/5 border border-white/10 rounded-xl w-max shadow-inner flex-wrap">
           <div className="flex items-center gap-2">
@@ -199,7 +246,7 @@ export default function LiveFactoryPage() {
             onAddRoom={() => setIsAddRoomOpen(true)}
           />
         ) : selectedRoom ? (
-          <RoomLayout room={selectedRoom} search={search} />
+          <RoomLayout room={selectedRoom} search={search} hasRunningOrder={hasRunningOrder} />
         ) : (
           <div className="text-center text-white/40 py-20">Room layout not found.</div>
         )}
@@ -466,7 +513,7 @@ function RoomSelection({
 // ─── Room Layout (Machines Grid) ─────────────────────────────────────────────
 
 const ROW_PREFIXES = ['A', 'B', 'C', 'D'];
-function RoomLayout({ room, search }: { room: FactoryRoom, search: string }) {
+function RoomLayout({ room, search, hasRunningOrder }: { room: FactoryRoom, search: string, hasRunningOrder: boolean }) {
 
   const numRows = room.rowsCount || 4;
   const machinesPerRow = room.machinesPerRow || 35;
@@ -476,12 +523,15 @@ function RoomLayout({ room, search }: { room: FactoryRoom, search: string }) {
     const lineName = `Line ${prefix}`;
     const roomLine = room.lines.find(l => l.lineNumber === i + 1);
     const rowMachines = roomLine?.machines || [];
+    const activeCountInRow = hasRunningOrder 
+      ? rowMachines.filter(m => (m.status === 'running' || m.status === 'idle') && !!m.worker).length 
+      : 0;
 
     return (
       <div key={i} className="mb-16 last:mb-0">
         <div className="flex items-center gap-3 mb-6">
           <div className="text-sm font-medium text-white/40 bg-white/5 px-3 py-1 rounded-full border border-white/10 shadow-sm">
-            {rowMachines.length} / {machinesPerRow} Machines Active
+            {activeCountInRow} / {machinesPerRow} Machines Active
           </div>
         </div>
 

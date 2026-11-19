@@ -36,6 +36,21 @@ export class MachineRepository {
     // Only full includes when limit <= 100 (detail/paginated views).
     const isSlimRequest = Number(limit) > 100;
 
+    // Check if there are any actively running production orders.
+    // If there is NO running order, entire app is IDLE (no active machine allocations, tasks, or bundles).
+    const runningOrdersCount = await prisma.productionOrder.count({
+      where: { status: { in: ['RUNNING', 'IN_PROGRESS'] } }
+    });
+    const hasRunningOrder = runningOrdersCount > 0;
+
+    const assignmentFilter: any = hasRunningOrder ? { status: 'ACTIVE' } : { id: -1 };
+    const taskFilter: any = hasRunningOrder 
+      ? { status: { in: ['ASSIGNED', 'RUNNING'] }, productionOrder: { status: { in: ['RUNNING', 'IN_PROGRESS'] } } }
+      : { id: -1 };
+    const bundleFilter: any = hasRunningOrder 
+      ? { status: { in: ['IN_PROGRESS', 'CREATED', 'WAITING'] } } 
+      : { id: -1 };
+
     const [total, data] = await Promise.all([
       prisma.machine.count({ where }),
       isSlimRequest
@@ -59,12 +74,12 @@ export class MachineRepository {
               terminal: { select: { id: true, terminalCode: true, status: true, lastHeartbeat: true } },
               room: { select: { id: true, name: true, floor: { select: { id: true, floorNumber: true } } } },
               bundles: {
-                where: { status: { in: ["IN_PROGRESS", "CREATED", "WAITING"] } },
+                where: bundleFilter,
                 take: 1,
                 select: { id: true, bundleNumber: true, quantity: true, completedQuantity: true, status: true }
               },
               assignments: {
-                where: { status: "ACTIVE" },
+                where: assignmentFilter,
                 take: 1,
                 select: {
                   id: true,
@@ -79,7 +94,7 @@ export class MachineRepository {
                 }
               },
               productionTasks: {
-                where: { status: { in: ["ASSIGNED", "RUNNING"] } },
+                where: taskFilter,
                 take: 1,
                 select: {
                   id: true, targetQuantity: true, completedQuantity: true, bundleId: true, createdAt: true,
@@ -102,16 +117,16 @@ export class MachineRepository {
               terminal: true,
               room: true,
               assignments: {
-                where: { status: "ACTIVE" },
+                where: assignmentFilter,
                 include: { worker: true, operation: true, shift: true }
               },
               bundles: {
-                where: { status: { in: ["IN_PROGRESS", "CREATED", "WAITING"] } },
+                where: bundleFilter,
                 orderBy: { updatedAt: "desc" },
                 take: 1
               },
               productionTasks: {
-                where: { status: { in: ["ASSIGNED", "RUNNING"] } },
+                where: taskFilter,
                 include: { productionOrder: true, department: true, operation: true, worker: true },
                 take: 1
               }
@@ -128,6 +143,19 @@ export class MachineRepository {
   }
 
   async findById(id: number) {
+    const runningOrdersCount = await prisma.productionOrder.count({
+      where: { status: { in: ['RUNNING', 'IN_PROGRESS'] } }
+    });
+    const hasRunningOrder = runningOrdersCount > 0;
+
+    const assignmentFilter: any = hasRunningOrder ? { status: 'ACTIVE' } : { id: -1 };
+    const taskFilter: any = hasRunningOrder 
+      ? { status: { in: ['ASSIGNED', 'RUNNING'] }, productionOrder: { status: { in: ['RUNNING', 'IN_PROGRESS'] } } }
+      : { id: -1 };
+    const bundleFilter: any = hasRunningOrder 
+      ? { status: { in: ['IN_PROGRESS', 'CREATED', 'WAITING'] } } 
+      : { id: -1 };
+
     return prisma.machine.findUnique({
       where: { id },
       include: {
@@ -136,16 +164,16 @@ export class MachineRepository {
         terminal: true,
         room: true,
         assignments: {
-          where: { status: "ACTIVE" },
+          where: assignmentFilter,
           include: { worker: true, operation: true, shift: true }
         },
         bundles: {
-          where: { status: { in: ["IN_PROGRESS", "CREATED", "WAITING"] } },
+          where: bundleFilter,
           orderBy: { updatedAt: "desc" },
           take: 1
         },
         productionTasks: {
-          where: { status: { in: ["ASSIGNED", "RUNNING"] } },
+          where: taskFilter,
           include: {
             productionOrder: true,
             department: true,

@@ -57,9 +57,9 @@ export class DashboardRepository {
         }
       }),
 
-      // Production summary metrics
+      // Production summary metrics (only actively running / in progress orders)
       prisma.productionOrder.findMany({
-        where: { status: { in: ['PLANNED', 'IN_PROGRESS'] } }
+        where: { status: { in: ['RUNNING', 'IN_PROGRESS'] } }
       }),
       prisma.bundleStageLog.count({
         where: { outTime: { gte: startOfToday } }
