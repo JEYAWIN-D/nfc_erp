@@ -75,6 +75,7 @@ export const assignmentService = {
   },
 
   async getAssignmentById(id: string) {
+    if (!id || id === 'null' || id === 'undefined') return null;
     const { data } = await apiClient.get<{ success: boolean; data: AssignmentAPIResponse }>(`/assignments/${id}`);
     return mapAssignmentAPIToUI(data.data);
   },

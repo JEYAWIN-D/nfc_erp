@@ -110,6 +110,8 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
 
   return {
     id: data.employeeCode, // UI uses employeeCode as ID in many places
+    rawId: data.id,
+    dbId: data.id,
     employeeCode: data.employeeCode,
     firstName: data.firstName,
     lastName: data.lastName,

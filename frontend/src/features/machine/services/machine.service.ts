@@ -113,6 +113,8 @@ export const mapMachineAPIToUI = (data: MachineAPIResponse, latestAttendance?: a
 
   return {
     id: data.machineCode,
+    rawId: data.id,
+    dbId: data.id,
     machineId: data.machineCode,
     name: data.machineName,
     department: data.department?.name || 'Unknown',

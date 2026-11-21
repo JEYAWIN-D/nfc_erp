@@ -1,13 +1,19 @@
 import { z } from "zod";
 import { AssignmentStatus } from "@prisma/client";
 
+const idField = (name: string) =>
+  z.union([
+    z.number().int().positive(`${name} must be a positive number`),
+    z.string().min(1, `${name} is required`),
+  ]);
+
 export const createAssignmentSchema = z.object({
-  workerId: z.number().int().positive("Worker ID is required"),
-  machineId: z.number().int().positive("Machine ID is required"),
-  operationId: z.number().int().positive("Operation ID is required"),
-  shiftId: z.number().int().positive("Shift ID is required"),
-  assignedBy: z.string().optional(),
-  remarks: z.string().optional(),
+  workerId: idField("Worker ID"),
+  machineId: idField("Machine ID"),
+  operationId: idField("Operation ID"),
+  shiftId: idField("Shift ID"),
+  assignedBy: z.string().optional().nullable(),
+  remarks: z.string().optional().nullable(),
 });
 
 export const updateAssignmentSchema = z.object({

@@ -66,13 +66,54 @@ export function AddAssignmentDialog() {
   });
 
   function onSubmit(data: AssignmentFormData) {
+    let resolvedWorkerId = parseInt(data.workerId, 10);
+    if (isNaN(resolvedWorkerId)) {
+      const found = workers.find(w => w.employeeCode === data.workerId || w.id === data.workerId);
+      if (found?.rawId != null) resolvedWorkerId = found.rawId;
+    }
+
+    let resolvedMachineId = parseInt(data.machineId, 10);
+    if (isNaN(resolvedMachineId)) {
+      const found = machines.find(m => m.machineId === data.machineId || m.id === data.machineId);
+      if (found?.rawId != null) resolvedMachineId = found.rawId;
+    }
+
+    let resolvedOpId = parseInt(data.operation, 10);
+    if (isNaN(resolvedOpId)) {
+      const found = operations.find(o => o.name === data.operation || (o as any).operationCode === data.operation);
+      if (found) resolvedOpId = Number(found.id);
+    }
+
+    let resolvedShiftId = parseInt(data.shift, 10);
+    if (isNaN(resolvedShiftId)) {
+      const found = shifts.find((s: any) => s.shiftName === data.shift || s.shiftCode === data.shift);
+      if (found) resolvedShiftId = Number(found.id);
+    }
+
+    if (!resolvedWorkerId || isNaN(resolvedWorkerId)) {
+      form.setError("workerId", { message: "Please select a valid worker" });
+      return;
+    }
+    if (!resolvedMachineId || isNaN(resolvedMachineId)) {
+      form.setError("machineId", { message: "Please select a valid machine" });
+      return;
+    }
+    if (!resolvedOpId || isNaN(resolvedOpId)) {
+      form.setError("operation", { message: "Please select a valid operation" });
+      return;
+    }
+    if (!resolvedShiftId || isNaN(resolvedShiftId)) {
+      form.setError("shift", { message: "Please select a valid shift" });
+      return;
+    }
+
     createMutation.mutate({
-      workerId: parseInt(data.workerId),
-      machineId: parseInt(data.machineId),
-      operationId: parseInt(data.operation),
-      shiftId: parseInt(data.shift),
-      assignedBy: data.supervisor,
-      remarks: data.remarks
+      workerId: resolvedWorkerId,
+      machineId: resolvedMachineId,
+      operationId: resolvedOpId,
+      shiftId: resolvedShiftId,
+      assignedBy: data.supervisor || undefined,
+      remarks: data.remarks || undefined
     }, {
       onSuccess: () => {
         store.setAddDialogOpen(false);
@@ -109,16 +150,21 @@ export function AddAssignmentDialog() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Worker</FormLabel>
-                        <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
                           <FormControl>
                             <SelectTrigger className="bg-zinc-900/50 border-white/10 h-10 text-white">
                               <SelectValue placeholder="Select Worker" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {workers.map(w => (
-                              <SelectItem key={w.id} value={String(w.id)}>{w.employeeCode} ({w.firstName} {w.lastName})</SelectItem>
-                            ))}
+                            {workers.map(w => {
+                              const val = String(w.rawId ?? w.id);
+                              return (
+                                <SelectItem key={val} value={val}>
+                                  {w.employeeCode} ({w.firstName} {w.lastName})
+                                </SelectItem>
+                              );
+                            })}
                           </SelectContent>
                         </Select>
                         <FormMessage className="text-[10px] text-rose-400" />
@@ -132,16 +178,21 @@ export function AddAssignmentDialog() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Machine</FormLabel>
-                        <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
                           <FormControl>
                             <SelectTrigger className="bg-zinc-900/50 border-white/10 h-10 text-white">
                               <SelectValue placeholder="Select Machine" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            {machines.map(m => (
-                              <SelectItem key={m.id} value={String(m.id)}>{m.machineId} ({m.name})</SelectItem>
-                            ))}
+                            {machines.map(m => {
+                              const val = String(m.rawId ?? m.id);
+                              return (
+                                <SelectItem key={val} value={val}>
+                                  {m.machineId} ({m.name})
+                                </SelectItem>
+                              );
+                            })}
                           </SelectContent>
                         </Select>
                         <FormMessage className="text-[10px] text-rose-400" />
@@ -160,7 +211,7 @@ export function AddAssignmentDialog() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Department</FormLabel>
-                        <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
                           <FormControl>
                             <SelectTrigger className="bg-zinc-900/50 border-white/10 h-10 text-white">
                               <SelectValue placeholder="Select Department" />
@@ -182,7 +233,7 @@ export function AddAssignmentDialog() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Operation</FormLabel>
-                        <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
                           <FormControl>
                             <SelectTrigger className="bg-zinc-900/50 border-white/10 h-10 text-white">
                               <SelectValue placeholder="Select Operation" />
@@ -204,7 +255,7 @@ export function AddAssignmentDialog() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Shift</FormLabel>
-                        <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
                           <FormControl>
                             <SelectTrigger className="bg-zinc-900/50 border-white/10 h-10 text-white">
                               <SelectValue placeholder="Select Shift" />
@@ -272,7 +323,16 @@ export function AddAssignmentDialog() {
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Target Quantity</FormLabel>
                         <FormControl>
-                          <Input type="number" className="bg-zinc-900/50 border-white/10 h-10 text-white" {...field} onChange={e => field.onChange(parseInt(e.target.value))} />
+                          <Input
+                            type="number"
+                            className="bg-zinc-900/50 border-white/10 h-10 text-white"
+                            {...field}
+                            value={field.value ?? ""}
+                            onChange={e => {
+                              const v = parseInt(e.target.value, 10);
+                              field.onChange(isNaN(v) ? "" : v);
+                            }}
+                          />
                         </FormControl>
                         <FormMessage className="text-[10px] text-rose-400" />
                       </FormItem>
@@ -284,7 +344,7 @@ export function AddAssignmentDialog() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel className="text-white/70 text-xs">Priority</FormLabel>
-                        <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value || "medium"}>
                           <FormControl>
                             <SelectTrigger className="bg-zinc-900/50 border-white/10 h-10 text-white">
                               <SelectValue placeholder="Select Priority" />

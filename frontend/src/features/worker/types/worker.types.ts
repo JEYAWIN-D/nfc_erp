@@ -28,6 +28,8 @@ export type WorkerFormData = z.infer<typeof workerFormSchema>;
 // Types for the UI Table and Drawer
 export interface WorkerProfile extends WorkerFormData {
   id: string;
+  rawId?: number;
+  dbId?: number;
   photoUrl?: string;
   createdAt: Date;
   updatedAt: Date;

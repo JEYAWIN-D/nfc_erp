@@ -16,11 +16,13 @@ interface AttendanceStore {
 
   // Layout
   isLivePanelOpen: boolean;
+  isManualModalOpen: boolean;
 
   // Actions
   setSelectedWorker: (id: string | null) => void;
   setDrawerOpen: (open: boolean) => void;
   setDrawerTab: (tab: string) => void;
+  setManualModalOpen: (open: boolean) => void;
 
   setSearchQuery: (q: string) => void;
   setDepartmentFilter: (v: string) => void;
@@ -47,6 +49,7 @@ export const useAttendanceStore = create<AttendanceStore>((set) => ({
   isDrawerOpen: false,
   drawerTab: "overview",
   isLivePanelOpen: true,
+  isManualModalOpen: false,
 
   ...FILTER_DEFAULTS,
 
@@ -58,6 +61,7 @@ export const useAttendanceStore = create<AttendanceStore>((set) => ({
       selectedWorkerId: open ? s.selectedWorkerId : null,
     })),
   setDrawerTab: (tab) => set({ drawerTab: tab }),
+  setManualModalOpen: (open) => set({ isManualModalOpen: open }),
 
   setSearchQuery: (q) => set({ searchQuery: q }),
   setDepartmentFilter: (v) => set({ departmentFilter: v }),

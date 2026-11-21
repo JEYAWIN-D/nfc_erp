@@ -149,10 +149,72 @@ class AssignmentService {
     }
     async createAssignment(data) {
         return prisma_1.default.$transaction(async (tx) => {
-            await validateAssignmentInput(tx, data);
+            // 1. Resolve Worker ID
+            let workerIdNum = typeof data.workerId === "number" ? data.workerId : parseInt(String(data.workerId), 10);
+            if (isNaN(workerIdNum) || (typeof data.workerId === "string" && isNaN(Number(data.workerId)))) {
+                const found = await tx.worker.findUnique({ where: { employeeCode: String(data.workerId) } });
+                if (found)
+                    workerIdNum = found.id;
+            }
+            // 2. Resolve Machine ID
+            let machineIdNum = typeof data.machineId === "number" ? data.machineId : parseInt(String(data.machineId), 10);
+            if (isNaN(machineIdNum) || (typeof data.machineId === "string" && isNaN(Number(data.machineId)))) {
+                const found = await tx.machine.findUnique({ where: { machineCode: String(data.machineId) } });
+                if (found)
+                    machineIdNum = found.id;
+            }
+            // 3. Resolve Operation ID
+            let operationIdNum = typeof data.operationId === "number" ? data.operationId : parseInt(String(data.operationId), 10);
+            if (isNaN(operationIdNum) || (typeof data.operationId === "string" && isNaN(Number(data.operationId)))) {
+                const found = await tx.operation.findFirst({
+                    where: {
+                        OR: [
+                            { operationCode: String(data.operationId) },
+                            { operationName: String(data.operationId) }
+                        ]
+                    }
+                });
+                if (found)
+                    operationIdNum = found.id;
+            }
+            // 4. Resolve Shift ID
+            let shiftIdNum = typeof data.shiftId === "number" ? data.shiftId : parseInt(String(data.shiftId), 10);
+            if (isNaN(shiftIdNum) || (typeof data.shiftId === "string" && isNaN(Number(data.shiftId)))) {
+                const found = await tx.shift.findFirst({
+                    where: {
+                        OR: [
+                            { shiftCode: String(data.shiftId) },
+                            { shiftName: String(data.shiftId) }
+                        ]
+                    }
+                });
+                if (found)
+                    shiftIdNum = found.id;
+            }
+            if (!workerIdNum || isNaN(workerIdNum)) {
+                throw new Error(`Worker ID "${data.workerId}" is invalid or could not be found.`);
+            }
+            if (!machineIdNum || isNaN(machineIdNum)) {
+                throw new Error(`Machine ID "${data.machineId}" is invalid or could not be found.`);
+            }
+            if (!operationIdNum || isNaN(operationIdNum)) {
+                throw new Error(`Operation ID "${data.operationId}" is invalid or could not be found.`);
+            }
+            if (!shiftIdNum || isNaN(shiftIdNum)) {
+                throw new Error(`Shift ID "${data.shiftId}" is invalid or could not be found.`);
+            }
+            const numericData = {
+                workerId: workerIdNum,
+                machineId: machineIdNum,
+                operationId: operationIdNum,
+                shiftId: shiftIdNum,
+                assignedBy: data.assignedBy,
+                remarks: data.remarks,
+            };
+            await validateAssignmentInput(tx, numericData);
             // reject if machine already occupied THIS shift — locked inside the same tx
             const machineBusy = await tx.assignment.findFirst({
-                where: { machineId: data.machineId, shiftId: data.shiftId, status: client_1.AssignmentStatus.ACTIVE }
+                where: { machineId: numericData.machineId, shiftId: numericData.shiftId, status: client_1.AssignmentStatus.ACTIVE }
             });
             if (machineBusy)
                 throw new Error("Machine is already assigned in this shift");
@@ -160,17 +222,17 @@ class AssignmentService {
             // Note: Worker assignments are released globally across ALL shifts (not per-shift like machines)
             // This enforces a strict "one active assignment total" rule for workers, regardless of shift.
             await tx.assignment.updateMany({
-                where: { workerId: data.workerId, status: client_1.AssignmentStatus.ACTIVE },
+                where: { workerId: numericData.workerId, status: client_1.AssignmentStatus.ACTIVE },
                 data: { status: client_1.AssignmentStatus.COMPLETED, releasedAt: new Date() }
             });
             const assignment = await tx.assignment.create({
                 data: {
-                    workerId: data.workerId,
-                    machineId: data.machineId,
-                    operationId: data.operationId,
-                    shiftId: data.shiftId,
-                    assignedBy: data.assignedBy,
-                    remarks: data.remarks,
+                    workerId: numericData.workerId,
+                    machineId: numericData.machineId,
+                    operationId: numericData.operationId,
+                    shiftId: numericData.shiftId,
+                    assignedBy: numericData.assignedBy || null,
+                    remarks: numericData.remarks || null,
                     status: client_1.AssignmentStatus.ACTIVE,
                 }
             });

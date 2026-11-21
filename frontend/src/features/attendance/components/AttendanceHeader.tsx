@@ -44,7 +44,10 @@ export function AttendanceHeader() {
           <Upload className="w-4 h-4 text-white/60" />
           Import
         </button>
-        <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-md shadow-lg shadow-blue-900/20 transition-colors">
+        <button
+          onClick={() => store.setManualModalOpen(true)}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-md shadow-lg shadow-blue-900/20 transition-colors cursor-pointer"
+        >
           <UserPlus className="w-4 h-4" />
           Manual Entry
         </button>

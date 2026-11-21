@@ -16,9 +16,13 @@ class AssignmentController {
             });
         }
         catch (error) {
+            let message = error.message || "Failed to create assignment";
+            if (error.issues && Array.isArray(error.issues)) {
+                message = error.issues.map((i) => i.message).join(", ");
+            }
             return res.status(400).json({
                 success: false,
-                message: error.message || "Failed to create assignment",
+                message,
             });
         }
     }

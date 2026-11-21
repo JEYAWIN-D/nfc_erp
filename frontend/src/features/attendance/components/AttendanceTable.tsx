@@ -138,8 +138,14 @@ export function AttendanceTable() {
               >
                 <Eye className="w-4 h-4 text-blue-400" /> View Details
               </DropdownMenuItem>
-              <DropdownMenuItem className="text-white/80 focus:text-white focus:bg-white/5 cursor-pointer gap-2">
-                <Pencil className="w-4 h-4 text-amber-400" /> Edit Entry
+              <DropdownMenuItem
+                className="text-white/80 focus:text-white focus:bg-white/5 cursor-pointer gap-2"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  store.setManualModalOpen(true);
+                }}
+              >
+                <Pencil className="w-4 h-4 text-amber-400" /> Mark Attendance
               </DropdownMenuItem>
               <DropdownMenuSeparator className="bg-white/10" />
               <DropdownMenuItem className="text-white/80 focus:text-white focus:bg-white/5 cursor-pointer gap-2">

@@ -1,11 +1,63 @@
 import { useMemo } from "react";
 import { useTodayAttendances } from "./useAttendances";
+import { useWorkersData } from "@/features/worker/hooks/useWorkersData";
 import type { AttendanceRecord, NFCEvent, AttendanceStats } from "../types/attendance.types";
 
 export function useAttendanceRecords() {
-  const { data: queryData, isLoading, refetch, isRefetching } = useTodayAttendances();
+  const { data: queryData, isLoading: isAttendanceLoading, refetch, isRefetching } = useTodayAttendances();
+  const { workers, isLoading: isWorkersLoading } = useWorkersData();
   
-  const records = queryData?.data || [];
+  const records = useMemo<AttendanceRecord[]>(() => {
+    const todayStr = new Date().toISOString().split("T")[0];
+    const tapMap = new Map<string, AttendanceRecord>();
+
+    (queryData?.data || []).forEach(record => {
+      tapMap.set(String(record.workerId), record);
+      if (record.employeeCode) tapMap.set(record.employeeCode, record);
+    });
+
+    if (workers && workers.length > 0) {
+      return workers
+        .filter(w => w.status !== "terminated" && w.status !== "inactive")
+        .map(w => {
+          const workerKey = String(w.rawId ?? w.id);
+          const existing = tapMap.get(workerKey) || tapMap.get(w.employeeCode);
+
+          if (existing) {
+            return {
+              ...existing,
+              workerName: existing.workerName !== 'Unknown' ? existing.workerName : `${w.firstName} ${w.lastName}`,
+              employeeCode: w.employeeCode || existing.employeeCode,
+              department: w.department || existing.department,
+              shift: w.shift || existing.shift,
+              nfcCardId: w.nfcCardId || existing.nfcCardId,
+              machineId: existing.machineId || w.currentAssignment?.machineId,
+              machineName: existing.machineName || w.currentAssignment?.machineId || '—',
+            };
+          }
+
+          const isLeave = w.status === "on_leave";
+          return {
+            id: `att_${workerKey}_${todayStr}`,
+            workerId: workerKey,
+            employeeCode: w.employeeCode,
+            workerName: `${w.firstName} ${w.lastName}`,
+            department: w.department || "Sewing",
+            shift: w.shift || "Morning Shift",
+            machineId: w.currentAssignment?.machineId,
+            machineName: w.currentAssignment?.machineId || "—",
+            date: todayStr,
+            status: isLeave ? "on_leave" : ("absent" as const),
+            isLate: false,
+            nfcCardId: w.nfcCardId || "NFC-000000",
+            workingHours: 0,
+            overtimeHours: 0,
+          } as AttendanceRecord;
+        });
+    }
+
+    return queryData?.data || [];
+  }, [queryData?.data, workers]);
 
   const stats = useMemo<AttendanceStats>(() => {
     const total = records.length;
@@ -33,7 +85,7 @@ export function useAttendanceRecords() {
   return {
     records,
     stats,
-    isLoading,
+    isLoading: isAttendanceLoading || isWorkersLoading,
     refetch,
     isRefetching
   };

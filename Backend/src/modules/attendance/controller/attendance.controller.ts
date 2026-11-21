@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { AttendanceService } from "../service/attendance.service";
-import { tapAttendanceSchema } from "../validation/attendance.validation";
+import { tapAttendanceSchema, manualAttendanceSchema } from "../validation/attendance.validation";
 
 const attendanceService = new AttendanceService();
 
@@ -18,6 +18,26 @@ export class AttendanceController {
       return res.status(400).json({
         success: false,
         message: error.message || "Failed to record attendance",
+      });
+    }
+  }
+
+  async recordManualAttendance(req: Request, res: Response) {
+    try {
+      const validatedData = manualAttendanceSchema.parse(req.body);
+      const attendance = await attendanceService.recordManualAttendance(validatedData as any);
+      return res.status(201).json({
+        success: true,
+        message: "Manual attendance recorded successfully",
+        data: attendance,
+      });
+    } catch (error: any) {
+      const message = error.issues
+        ? error.issues.map((i: any) => i.message).join(", ")
+        : error.message || "Failed to record manual attendance";
+      return res.status(400).json({
+        success: false,
+        message,
       });
     }
   }

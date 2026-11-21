@@ -5,6 +5,7 @@ import { TerminalRepository } from "../../terminal/repository/terminal.repositor
 import { AssignmentRepository } from "../../assignment/repository/assignment.repository";
 import { AttendanceType, RecordStatus } from "@prisma/client";
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
+import prisma from "../../../config/prisma";
 
 export class AttendanceService {
   private attendanceRepo: AttendanceRepository;
@@ -96,5 +97,71 @@ export class AttendanceService {
 
   async getWorkerAttendances(workerId: number) {
     return this.attendanceRepo.findByWorker(workerId);
+  }
+
+  async recordManualAttendance(data: {
+    workerId: number | string;
+    attendanceType: "IN" | "OUT";
+    tapTime?: string;
+    shiftId?: number | string;
+    machineId?: number | string;
+    remarks?: string;
+  }) {
+    // 1. Resolve Worker
+    let targetWorker = null;
+    const workerIdNum = typeof data.workerId === "number" ? data.workerId : parseInt(String(data.workerId), 10);
+    if (!isNaN(workerIdNum)) {
+      targetWorker = await prisma.worker.findUnique({ where: { id: workerIdNum } });
+    }
+    if (!targetWorker) {
+      targetWorker = await prisma.worker.findUnique({ where: { employeeCode: String(data.workerId) } });
+    }
+    if (!targetWorker) {
+      throw new Error(`Worker "${data.workerId}" not found`);
+    }
+
+    // 2. Resolve Active Assignment or fallback
+    const activeAssignment = await prisma.assignment.findFirst({
+      where: { workerId: targetWorker.id, status: RecordStatus.ACTIVE },
+      include: { machine: true, shift: true }
+    }) || await prisma.assignment.findFirst({
+      where: { status: RecordStatus.ACTIVE },
+      include: { machine: true, shift: true }
+    }) || await prisma.assignment.findFirst({
+      include: { machine: true, shift: true }
+    });
+
+    const firstTerminal = (await prisma.terminal.findFirst({ where: { status: RecordStatus.ACTIVE } })) || { id: 1 };
+    const firstShift = activeAssignment?.shift || (await prisma.shift.findFirst({ where: { status: RecordStatus.ACTIVE } })) || { id: 1 };
+    const targetMachine = activeAssignment?.machine || (await prisma.machine.findFirst({ where: { status: RecordStatus.ACTIVE } })) || { id: 1 };
+
+    const tapTime = data.tapTime ? new Date(data.tapTime) : new Date();
+
+    const record = await prisma.attendance.create({
+      data: {
+        workerId: targetWorker.id,
+        assignmentId: activeAssignment?.id || 1,
+        terminalId: firstTerminal.id,
+        machineId: targetMachine.id,
+        shiftId: firstShift.id,
+        attendanceType: data.attendanceType === "OUT" ? AttendanceType.OUT : AttendanceType.IN,
+        tapTime,
+      },
+      include: {
+        worker: { include: { department: true } },
+        terminal: true,
+        machine: true,
+        shift: true,
+      }
+    });
+
+    const eventName = data.attendanceType === "IN" 
+      ? WEBSOCKET_EVENTS.ATTENDANCE_IN 
+      : WEBSOCKET_EVENTS.ATTENDANCE_OUT;
+      
+    websocketService.publish(eventName, record);
+    websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, record);
+
+    return record;
   }
 }

@@ -106,5 +106,17 @@ export const attendanceService = {
   async tapAttendance(payload: { nfcCardId: string; terminalId: number; machineId?: number; attendanceType: string }) {
     const { data } = await apiClient.post<{ success: boolean; data: AttendanceAPIResponse }>('/attendance/tap', payload);
     return data.data;
+  },
+
+  async recordManualAttendance(payload: {
+    workerId: number | string;
+    attendanceType: "IN" | "OUT";
+    tapTime?: string;
+    shiftId?: number | string;
+    machineId?: number | string;
+    remarks?: string;
+  }) {
+    const { data } = await apiClient.post<{ success: boolean; message: string; data: AttendanceAPIResponse }>('/attendance/manual', payload);
+    return data.data;
   }
 };

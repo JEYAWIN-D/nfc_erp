@@ -22,6 +22,26 @@ class AttendanceController {
             });
         }
     }
+    async recordManualAttendance(req, res) {
+        try {
+            const validatedData = attendance_validation_1.manualAttendanceSchema.parse(req.body);
+            const attendance = await attendanceService.recordManualAttendance(validatedData);
+            return res.status(201).json({
+                success: true,
+                message: "Manual attendance recorded successfully",
+                data: attendance,
+            });
+        }
+        catch (error) {
+            const message = error.issues
+                ? error.issues.map((i) => i.message).join(", ")
+                : error.message || "Failed to record manual attendance";
+            return res.status(400).json({
+                success: false,
+                message,
+            });
+        }
+    }
     async getAllAttendances(req, res) {
         try {
             const result = await attendanceService.getAllAttendances(req.query);

@@ -85,6 +85,8 @@ export interface MachineTimelineEvent {
 
 export interface MachineData {
   id: string;
+  rawId?: number;
+  dbId?: number;
   machineId: string;
   name: string;
   department: string;

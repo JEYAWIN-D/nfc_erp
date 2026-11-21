@@ -4,6 +4,7 @@ import { AttendanceFilter } from "./components/AttendanceFilter";
 import { AttendanceTable } from "./components/AttendanceTable";
 import { LiveAttendancePanel } from "./components/LiveAttendancePanel";
 import { AttendanceDetailsDrawer } from "./components/AttendanceDetailsDrawer";
+import { ManualAttendanceDialog } from "./components/ManualAttendanceDialog";
 import { useAttendanceStore } from "./store/attendance.store";
 import { AnimatePresence, motion } from "framer-motion";
 
@@ -34,6 +35,7 @@ export default function AttendancePage() {
       </AnimatePresence>
 
       <AttendanceDetailsDrawer />
+      <ManualAttendanceDialog />
     </div>
   );
 }
