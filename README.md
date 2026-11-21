@@ -17,6 +17,8 @@
 ## 📌 Table of Contents
 
 - [🌟 Executive Summary & Industrial Scope](#-executive-summary--industrial-scope)
+- [📚 Enterprise Architectural Documentation](#-enterprise-architectural-documentation)
+- [🗂️ Enterprise Standard Directory Tree](#-enterprise-standard-directory-tree)
 - [🧠 Core Manufacturing Concepts & Industry Principles](#-core-manufacturing-concepts--industry-principles)
   - [1. Progressive Bundle System (PBS) & NFC Tagging](#1-progressive-bundle-system-pbs--nfc-tagging)
   - [2. Standard Minute Value (SMV) & Line Balancing](#2-standard-minute-value-smv--line-balancing)
@@ -35,6 +37,64 @@
 - [🖨 Production Print Sheets & Manufacturing Travel Documents](#-production-print-sheets--manufacturing-travel-documents)
 - [⚡ Developer Setup & Quick Start](#-developer-setup--quick-start)
 - [🛠 Troubleshooting & Maintenance FAQ](#-troubleshooting--maintenance-faq)
+
+---
+
+## 📚 Enterprise Architectural Documentation
+
+The TEXNEX codebase is organized according to enterprise software engineering standards. Complete architectural specifications, dependency matrices, and migration audit logs are documented in the following root technical documents:
+
+| Specification Document | Scope & Contents |
+| :--- | :--- |
+| **[`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md)** | Multi-tier topology, layer breakdown, real-time WebSocket telemetry, security & RBAC, zero-ghost idle governance, and manufacturing workflows. |
+| **[`FOLDER_STRUCTURE.md`](./FOLDER_STRUCTURE.md)** | Standardized directory tree for Backend (`modules/`, `shared/`, `scripts/`, `tests/`) and Frontend (`app/`, `features/*/pages/`, `components/`, `stores/`), naming conventions, and file placement rules. |
+| **[`MODULE_DEPENDENCIES.md`](./MODULE_DEPENDENCIES.md)** | Detailed dependency matrices across all 25 Backend domain modules, 22 Frontend feature slices, database relations, and isolation barriers. |
+| **[`CODING_STANDARDS.md`](./CODING_STANDARDS.md)** | Corporate TypeScript rules, React 19 component standards, Express domain architecture, error handling conventions, and design system tokens. |
+| **[`REFACTORING_CHANGELOG.md`](./REFACTORING_CHANGELOG.md)** | Full audit trail of file relocations, barrel re-exports, test suite isolation, and zero-regression verification checkpoints. |
+
+---
+
+## 🗂️ Enterprise Standard Directory Tree
+
+```text
+TEXNEX/
+├── Backend/                       # Express + Prisma Enterprise Application Core
+│   ├── prisma/                    # Relational Schema, Migrations & Database Seeding
+│   ├── scripts/                   # Standalone Database & Maintenance Scripts
+│   ├── tests/                     # Automated Contract, Resilience & Security Tests
+│   └── src/
+│       ├── config/                # Environment Schema & Prisma Client Singleton
+│       ├── constants/             # Error Codes & Manufacturing Constants
+│       ├── middleware/            # Auth, Error Handling, Logger & Validation
+│       ├── modules/               # 25 Autonomous Domain Modules with Barrels
+│       │   └── <domain>/          # controller, service, repository, routes, dto, index.ts
+│       ├── routes/                # Versioned Gateway Route Aggregator (/api/v1/*)
+│       ├── shared/                # ApiResponse, ApiError & Shared Types
+│       ├── app.ts                 # Express Middleware & Application Pipeline
+│       └── server.ts              # HTTP & Socket.IO Real-Time Server
+│
+├── frontend/                      # React 19 + Vite 8 Corporate Frontend
+│   ├── public/                    # Static Assets (Logos, Icons, Audio)
+│   └── src/
+│       ├── app/                   # Root App Layer (providers/, router/, layouts/)
+│       ├── assets/                # Corporate Branding & Vector Marks
+│       ├── components/            # ui/, common/, forms/, tables/, dialogs/
+│       ├── features/              # 22 Domain Feature Slices with pages/ & index.ts
+│       ├── hooks/                 # Reusable Global React Hooks
+│       ├── lib/                   # Utility Wrappers (Tailwind cn())
+│       ├── services/              # API Client (api/), WebSockets (websocket/), React Query
+│       ├── stores/                # Centralized Zustand Reactive State Stores
+│       ├── types/                 # Shared TypeScript Type Declarations
+│       ├── App.tsx                # App Root with AppProviders & Loading Screen
+│       └── main.tsx               # React DOM Entry Point
+│
+├── PROJECT_ARCHITECTURE.md        # System Architecture Specification
+├── FOLDER_STRUCTURE.md            # Standardized Directory Layout Guide
+├── MODULE_DEPENDENCIES.md         # Domain & Feature Dependency Matrices
+├── CODING_STANDARDS.md            # Corporate Coding & Quality Guidelines
+├── REFACTORING_CHANGELOG.md       # Architecture Refactoring Audit Trail
+└── README.md                      # Primary Application Manual
+```
 
 ---
 
