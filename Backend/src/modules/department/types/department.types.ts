@@ -1,4 +1,8 @@
-// TODO: Define shared TypeScript types for the department module
+export type DepartmentStatus = "ACTIVE" | "INACTIVE";
 
-// Example:
-// export type DepartmentStatus = "ACTIVE" | "INACTIVE";
+export interface DepartmentSummary {
+  id: string;
+  name: string;
+  workerCount: number;
+  activeOrderCount: number;
+}

@@ -1,8 +1,8 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import app from "./app";
-import prisma from "./config/prisma";
-import { websocketService } from "./modules/websocket/service/websocket.service";
+import app from "../src/app";
+import prisma from "../src/config/prisma";
+import { websocketService } from "../src/modules/websocket/service/websocket.service";
 
 const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
 

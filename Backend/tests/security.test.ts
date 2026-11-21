@@ -1,6 +1,6 @@
 import request from "supertest";
 import jwt from "jsonwebtoken";
-import app from "./app";
+import app from "../src/app";
 
 const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
 

@@ -1,15 +1,11 @@
-// TODO: Define Data Transfer Objects (Interfaces/Types) for Request and Response payloads
+export type { CreateDepartmentDTO, UpdateDepartmentDTO } from "../validation/department.validation";
 
-// Example:
-// export interface CreateDepartmentDTO {
-//   name: string;
-//   description?: string;
-// }
-
-// export interface DepartmentResponseDTO {
-//   id: string;
-//   name: string;
-//   description: string | null;
-//   createdAt: Date;
-//   updatedAt: Date;
-// }
+export interface DepartmentResponseDTO {
+  id: string;
+  name: string;
+  code?: string;
+  description: string | null;
+  status?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}

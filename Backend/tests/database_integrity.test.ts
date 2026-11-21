@@ -1,6 +1,6 @@
-import prisma from "./config/prisma";
-import { QCCheckService } from "./modules/qc-check/service/qc-check.service";
-import { IotService } from "./modules/iot/service/iot.service";
+import prisma from "../src/config/prisma";
+import { QCCheckService } from "../src/modules/qc-check/service/qc-check.service";
+import { IotService } from "../src/modules/iot/service/iot.service";
 
 jest.mock("./config/prisma", () => {
   const mPrisma: any = {

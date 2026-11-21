@@ -1,4 +1,4 @@
-import prisma from './config/prisma';
+import prisma from "../src/config/prisma";
 
 async function main() {
   const unassignedMachines = await prisma.machine.findMany({ where: { roomId: null } });

@@ -1,5 +1,5 @@
 import http from "http";
-import app from "./app";
+import app from "../src/app";
 import jwt from "jsonwebtoken";
 
 const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
