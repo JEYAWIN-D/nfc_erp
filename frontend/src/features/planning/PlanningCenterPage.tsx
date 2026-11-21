@@ -940,97 +940,59 @@ export default function PlanningCenterPage() {
         {selectedOrder ? (
           <>
             {/* Order Header & Action Bar */}
-            <div className="border-b border-slate-800 bg-slate-900/60 flex-shrink-0 backdrop-blur-sm">
-              {/* Top Row: Order Title & Action Buttons */}
-              <div className="p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 border-b border-slate-800/60">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-3 flex-wrap">
-                    <span className="font-mono font-bold text-base bg-blue-500/10 text-blue-400 px-3 py-1 rounded-lg border border-blue-500/20 tracking-wide">
-                      {selectedOrder.orderNumber}
-                    </span>
-                    <h1 className="text-lg sm:text-xl font-bold text-slate-100 truncate">
-                      {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Production Plan'}
-                    </h1>
-                    <OrderStatusBadge status={selectedOrder.status} />
-                  </div>
-                  <div className="flex items-center gap-2 mt-1.5 text-xs text-slate-400 flex-wrap">
+            <div className="border-b border-slate-800 bg-slate-900/80 flex-shrink-0 backdrop-blur-md">
+              {/* Row 1: Order Identity Banner (Full Width, Zero Hyphen-Wrapping, Zero Truncation) */}
+              <div className="px-5 py-3.5 border-b border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap min-w-0">
+                  <span className="font-mono font-bold text-sm bg-blue-500/15 text-blue-400 px-3 py-1 rounded-md border border-blue-500/30 whitespace-nowrap shadow-sm">
+                    {selectedOrder.orderNumber}
+                  </span>
+                  <h1 className="text-base sm:text-lg font-bold text-slate-100 whitespace-nowrap">
+                    {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Production Plan'}
+                  </h1>
+                  <OrderStatusBadge status={selectedOrder.status} />
+                  <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
+                    <span className="text-slate-600 hidden sm:inline">•</span>
                     <span className="font-semibold text-slate-200">{selectedOrder.customerName}</span>
-                    <span>•</span>
+                    <span className="text-slate-600">•</span>
                     <span className="text-slate-300">Style: {selectedOrder.styleNumber}</span>
-                    <span>•</span>
-                    <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300">Dept: {selectedOrder.department}</span>
+                    <span className="text-slate-600">•</span>
+                    <span className="bg-slate-800/90 border border-slate-700/60 px-2 py-0.5 rounded text-slate-300 text-[11px]">
+                      Dept: {selectedOrder.department}
+                    </span>
                     {isRunningOrPlanned && (
-                      <span className="text-emerald-400 font-medium flex items-center gap-1 ml-1">
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                        Live plan loaded (shift-isolated)
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full ml-1 whitespace-nowrap">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        Live Plan Active
                       </span>
                     )}
                   </div>
                 </div>
 
-                {/* Actions Toolbar */}
-                <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
-                  <div className="flex items-center gap-2 bg-slate-800/90 border border-slate-700/60 px-3 py-2 rounded-lg text-xs">
-                    <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    <span className="text-slate-400 font-medium">Shift:</span>
-                    <select
-                      value={selectedShiftId}
-                      onChange={(e) => handleSelectShift(Number(e.target.value))}
-                      className="bg-transparent text-slate-200 font-semibold outline-none cursor-pointer"
-                    >
-                      {activeShifts.map((s: any) => (
-                        <option key={s.id} value={Number(s.id)} className="bg-slate-900 text-slate-200">
-                          {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName} ({s.startTime} - {s.endTime})
-                        </option>
-                      ))}
-                      {activeShifts.length === 0 && (
-                        <option value={1} className="bg-slate-900 text-slate-200">Shift A (Default)</option>
-                      )}
-                    </select>
+                {/* Quick Target & Priority Indicator */}
+                <div className="flex items-center gap-2.5 text-xs text-slate-400 shrink-0 self-start lg:self-auto">
+                  <div className="bg-slate-800/70 border border-slate-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
+                    <span className="text-slate-400 text-[11px]">Target:</span>
+                    <span className="font-mono font-bold text-slate-100 text-xs">{(selectedOrder.targetQuantity || 0).toLocaleString()} Pcs</span>
                   </div>
-
-                  <button 
-                    onClick={() => {
-                      setAssignments({});
-                      toast.info("Assignments reset.");
-                    }}
-                    className="flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-slate-700/60 cursor-pointer"
-                    title="Reset all assignments for this order"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reset
-                  </button>
-
-                  <button 
-                    onClick={handleAutoPlan}
-                    className="flex items-center gap-1.5 bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer shadow-sm"
-                  >
-                    <Wand2 className="w-3.5 h-3.5" /> Auto-Plan
-                  </button>
-
-                  <button
-                    onClick={() => setIsPrintModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer shadow-sm"
-                    title="Print Production Plan with 14-Column QC Staff Allocation"
-                  >
-                    <Printer className="w-3.5 h-3.5 text-purple-400" />
-                    Print Plan
-                  </button>
-
-                  <button 
-                    onClick={handlePublish}
-                    disabled={isPublishing}
-                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-md shadow-emerald-950/40 transition-all cursor-pointer"
-                  >
-                    {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                    {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
-                  </button>
+                  <div className="bg-slate-800/70 border border-slate-700/50 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                    <span className="text-slate-400 text-[11px]">Priority:</span>
+                    <span className={cn(
+                      "font-semibold uppercase tracking-wider text-[11px]",
+                      selectedOrder.priority === 'high' || selectedOrder.priority === 'urgent' ? 'text-rose-400' :
+                      selectedOrder.priority === 'medium' ? 'text-amber-400' : 'text-blue-400'
+                    )}>
+                      {selectedOrder.priority || 'Normal'}
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Full-Width Dedicated Shift Ribbon */}
-              <div className="px-4 sm:px-6 py-2.5 bg-slate-950/50 flex items-center justify-between gap-3 overflow-x-auto custom-scrollbar">
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mr-1">
+              {/* Row 2: Shift Control Bar & Action Buttons Toolbar */}
+              <div className="px-5 py-2.5 bg-slate-950/60 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-x-auto custom-scrollbar">
+                {/* Shift Selector Tabs */}
+                <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar py-0.5 min-w-0">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 shrink-0 mr-1">
                     <Clock className="w-3.5 h-3.5 text-emerald-400" /> Shifts:
                   </span>
                   {activeShifts.map((s: any) => {
@@ -1047,7 +1009,7 @@ export default function PlanningCenterPage() {
                         type="button"
                         onClick={() => handleSelectShift(Number(s.id))}
                         className={cn(
-                          "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 shrink-0 border cursor-pointer",
+                          "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 shrink-0 border cursor-pointer whitespace-nowrap",
                           isSelected
                             ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-sm ring-1 ring-emerald-500/20"
                             : "bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-800"
@@ -1059,7 +1021,7 @@ export default function PlanningCenterPage() {
                         </span>
                         <span className="text-[10px] font-mono opacity-60">({s.startTime}-{s.endTime})</span>
                         <span className={cn(
-                          "text-[10px] px-1.5 py-0.5 rounded-md font-semibold",
+                          "text-[10px] px-1.5 py-0.2 rounded-md font-semibold",
                           opCount > 0 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-slate-800 text-slate-400"
                         )}>
                           {opCount} {opCount === 1 ? 'op' : 'ops'}
@@ -1067,24 +1029,63 @@ export default function PlanningCenterPage() {
                       </button>
                     );
                   })}
+
+                  {/* Copy helper if current shift is empty */}
+                  {selectedOperations.length === 0 && activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs text-amber-400 shrink-0 ml-1">
+                      <span className="text-[11px] font-medium hidden lg:inline">Empty shift:</span>
+                      {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).map((s: any) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handleCopyOperationsFromShift(Number(s.id))}
+                          className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                        >
+                          Copy from {s.shiftName}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
 
-                {/* Quick copy indicator */}
-                {selectedOperations.length === 0 && activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
-                  <div className="flex items-center gap-1.5 text-xs text-amber-400 shrink-0">
-                    <span className="text-[11px] font-medium hidden sm:inline">No operations in this shift:</span>
-                    {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).map((s: any) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => handleCopyOperationsFromShift(Number(s.id))}
-                        className="px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold transition-all cursor-pointer"
-                      >
-                        Copy from {s.shiftName}
-                      </button>
-                    ))}
-                  </div>
-                )}
+                {/* Actions Toolbar */}
+                <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
+                  <button 
+                    onClick={() => {
+                      setAssignments({});
+                      toast.info("Assignments reset.");
+                    }}
+                    className="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-slate-700/60 cursor-pointer"
+                    title="Reset all assignments for this order"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset
+                  </button>
+
+                  <button 
+                    onClick={handleAutoPlan}
+                    className="flex items-center gap-1.5 bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer shadow-sm"
+                  >
+                    <Wand2 className="w-3.5 h-3.5" /> Auto-Plan
+                  </button>
+
+                  <button
+                    onClick={() => setIsPrintModalOpen(true)}
+                    className="flex items-center gap-1.5 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer shadow-sm"
+                    title="Print Production Plan with 14-Column QC Staff Allocation"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-purple-400" />
+                    Print Plan
+                  </button>
+
+                  <button 
+                    onClick={handlePublish}
+                    disabled={isPublishing}
+                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-md shadow-emerald-950/40 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
+                  </button>
+                </div>
               </div>
             </div>
 

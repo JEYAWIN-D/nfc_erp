@@ -113,11 +113,17 @@ export function useFactoryData(): {
           let checkInTimeStr: string | undefined = undefined;
           let checkOutTimeStr: string | undefined = undefined;
 
-          // Resolve assigned worker from Assignment OR ProductionTask
-          const activeAssignment = m.assignments && m.assignments.length > 0 ? m.assignments[0] : null;
-          const activeTask = m.productionTasks && m.productionTasks.length > 0 ? m.productionTasks[0] : null;
+          // Fundamental ERP Rule: Tasks and assignments are ONLY active if an order is actively running
+          const runningOrderIds = new Set(runningOrders.map((o: any) => Number(o.id)));
+          const activeTask = orderIsActive && m.productionTasks && m.productionTasks.length > 0
+            ? (m.productionTasks.find((t: any) => runningOrderIds.has(Number(t.productionOrderId))) || null)
+            : null;
 
-          const assignedWorkerData = activeAssignment?.worker || activeTask?.worker;
+          const activeAssignment = orderIsActive && m.assignments && m.assignments.length > 0
+            ? (activeTask ? (m.assignments.find((a: any) => Number(a.operationId) === Number(activeTask.operationId)) || m.assignments[0]) : m.assignments[0])
+            : null;
+
+          const assignedWorkerData = orderIsActive ? (activeAssignment?.worker || activeTask?.worker) : null;
 
           if (assignedWorkerData) {
             // Priority 1: Exact worker + machine attendance record
@@ -166,9 +172,9 @@ export function useFactoryData(): {
             };
           }
 
-          // Resolve active bundle from machine or task
-          const activeRawBundle = (m.bundles && m.bundles.length > 0) ? m.bundles[0] : null;
-          const bundleObj: Bundle | null = activeRawBundle ? {
+          // Resolve active bundle from machine or task (only if an order is active)
+          const activeRawBundle = (orderIsActive && m.bundles && m.bundles.length > 0) ? m.bundles[0] : null;
+          const bundleObj: Bundle | null = (orderIsActive && activeRawBundle) ? {
             id: String(activeRawBundle.id),
             bundleNumber: activeRawBundle.bundleNumber,
             styleCode: activeTask?.productionOrder?.styleName || activeTask?.productionOrder?.styleNumber || 'Garment Style',

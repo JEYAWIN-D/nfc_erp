@@ -555,14 +555,14 @@ function RoomLayout({ room, search, hasRunningOrder }: { room: FactoryRoom, sear
               {Array.from({ length: Math.ceil(machinesPerRow / 2) }, (_, slotIdx) => {
                 const absoluteIndex = slotIdx * 2;
                 const machine = rowMachines.find(m => (m.positionIndex ?? m.position?.index) === absoluteIndex);
-                return <MachineNode key={absoluteIndex} label={`${prefix}${absoluteIndex + 1}`} number={absoluteIndex + 1} machine={machine} search={search} isTopRow={true} />;
+                return <MachineNode key={absoluteIndex} label={`${prefix}${absoluteIndex + 1}`} number={absoluteIndex + 1} machine={machine} search={search} isTopRow={true} hasRunningOrder={hasRunningOrder} />;
               })}
             </div>
             <div className="flex gap-4 pl-10">
               {Array.from({ length: Math.floor(machinesPerRow / 2) }, (_, slotIdx) => {
                 const absoluteIndex = slotIdx * 2 + 1;
                 const machine = rowMachines.find(m => (m.positionIndex ?? m.position?.index) === absoluteIndex);
-                return <MachineNode key={absoluteIndex} label={`${prefix}${absoluteIndex + 1}`} number={absoluteIndex + 1} machine={machine} search={search} isTopRow={false} />;
+                return <MachineNode key={absoluteIndex} label={`${prefix}${absoluteIndex + 1}`} number={absoluteIndex + 1} machine={machine} search={search} isTopRow={false} hasRunningOrder={hasRunningOrder} />;
               })}
             </div>
           </div>
@@ -577,7 +577,7 @@ function RoomLayout({ room, search, hasRunningOrder }: { room: FactoryRoom, sear
     </div>
   );
 }
-function MachineNode({ label, number, machine, search, isTopRow }: { label: string, number: number, machine?: Machine, search: string, isTopRow?: boolean }) {
+function MachineNode({ label, number, machine, search, isTopRow, hasRunningOrder }: { label: string, number: number, machine?: Machine, search: string, isTopRow?: boolean, hasRunningOrder?: boolean }) {
 
   const query = (search || '').toLowerCase().trim();
   const isMatch = !!query && !!machine && (
@@ -601,8 +601,8 @@ function MachineNode({ label, number, machine, search, isTopRow }: { label: stri
   const isCheckedOut = hasWorker && attendanceState === 'checked_out';
   const isAssignedNotStarted = hasWorker && attendanceState === 'assigned_not_present';
 
-  // Only render machine node if an active assignment or task was created for this seat in Planning
-  const isSeatAssignedInPlanning = !!machine && (!!machine.assignment || !!machine.worker);
+  // Fundamental ERP Rule: A seat is only active if the factory has a running order AND has an active task/worker
+  const isSeatAssignedInPlanning = Boolean(hasRunningOrder) && !!machine && (!!machine.assignment || !!machine.worker);
 
   if (!isSeatAssignedInPlanning) {
     return (
@@ -614,8 +614,13 @@ function MachineNode({ label, number, machine, search, isTopRow }: { label: stri
             </div>
           </TooltipTrigger>
           <TooltipContent className="bg-zinc-900 border-white/10 text-white text-xs">
-            <p className="font-bold text-emerald-400">Seat {label}</p>
-            <p className="text-white/60 text-[10px]">Unassigned Seat — Allocate machine & worker in Production Planning</p>
+            <p className="font-bold text-amber-400">Seat {label}</p>
+            <p className="text-white/60 text-[10px]">
+              {!hasRunningOrder 
+                ? 'Standby — Factory Idle (No active production order running)'
+                : 'Unassigned Seat — Allocate machine & worker in Production Planning'
+              }
+            </p>
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
