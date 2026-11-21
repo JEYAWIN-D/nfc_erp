@@ -753,72 +753,72 @@ export default function PlanningCenterPage() {
   const filteredMachines = (resources?.machines || []) as any[];
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-white overflow-hidden relative">
+    <div className="flex flex-col h-full bg-slate-950 text-slate-100 overflow-hidden relative">
       
       {/* Dashboard Section */}
       {metrics && (
-        <div className="flex-shrink-0 p-4 border-b border-white/10 bg-zinc-900/30">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="flex-shrink-0 px-4 sm:px-6 py-3 border-b border-slate-800 bg-slate-900/40">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {/* Orders */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Orders</h3>
-                <Package className="w-4 h-4 text-blue-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Orders</span>
+                <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400"><Package className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.orders.active}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Active</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.orders.active}</span>
+                <span className="text-[10px] font-medium text-emerald-400 uppercase bg-emerald-500/10 px-1.5 py-0.5 rounded">Active</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span>Tot: {metrics.orders.total}</span>
-                <span className="text-emerald-500">Done: {metrics.orders.completed}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span>Total: {metrics.orders.total}</span>
+                <span className="text-emerald-400 font-medium">Done: {metrics.orders.completed}</span>
               </div>
             </motion.div>
 
             {/* Bundles */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Bundles</h3>
-                <Layers className="w-4 h-4 text-purple-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Bundles</span>
+                <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400"><Layers className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.bundles.active}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Running</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.bundles.active}</span>
+                <span className="text-[10px] font-medium text-purple-400 uppercase bg-purple-500/10 px-1.5 py-0.5 rounded">Running</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span className="text-amber-500 flex items-center"><Clock className="w-3 h-3 mr-1" /> Wait: {metrics.bundles.waiting}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span className="text-amber-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waiting: {metrics.bundles.waiting}</span>
               </div>
             </motion.div>
 
             {/* Workers */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Workers</h3>
-                <Users className="w-4 h-4 text-emerald-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Workers</span>
+                <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400"><Users className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.workers.available}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Avail</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.workers.available}</span>
+                <span className="text-[10px] font-medium text-emerald-400 uppercase bg-emerald-500/10 px-1.5 py-0.5 rounded">Avail</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span>Tot: {metrics.workers.total}</span>
-                <span className="text-amber-500">Busy: {metrics.workers.busy}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span>Total: {metrics.workers.total}</span>
+                <span className="text-amber-400 font-medium">Busy: {metrics.workers.busy}</span>
               </div>
             </motion.div>
 
             {/* Machines */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Machines</h3>
-                <Cpu className="w-4 h-4 text-rose-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Machines</span>
+                <span className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400"><Cpu className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.machines.available}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Avail</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.machines.available}</span>
+                <span className="text-[10px] font-medium text-blue-400 uppercase bg-blue-500/10 px-1.5 py-0.5 rounded">Avail</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span>Tot: {metrics.machines.total}</span>
-                <span className="text-amber-500">Busy: {metrics.machines.busy}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span>Total: {metrics.machines.total}</span>
+                <span className="text-amber-400 font-medium">Busy: {metrics.machines.busy}</span>
               </div>
             </motion.div>
           </div>
@@ -939,40 +939,52 @@ export default function PlanningCenterPage() {
       <div className="flex-1 flex flex-col overflow-hidden relative">
         {selectedOrder ? (
           <>
-            <div className="p-4 sm:p-6 border-b border-white/10 flex-shrink-0 bg-zinc-900/50">
-              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h1 className="text-xl sm:text-2xl font-bold">
-                      {selectedOrder.orderNumber} - {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Plan'}
+            {/* Order Header & Action Bar */}
+            <div className="border-b border-slate-800 bg-slate-900/60 flex-shrink-0 backdrop-blur-sm">
+              {/* Top Row: Order Title & Action Buttons */}
+              <div className="p-4 sm:px-6 sm:py-4 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 border-b border-slate-800/60">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <span className="font-mono font-bold text-base bg-blue-500/10 text-blue-400 px-3 py-1 rounded-lg border border-blue-500/20 tracking-wide">
+                      {selectedOrder.orderNumber}
+                    </span>
+                    <h1 className="text-lg sm:text-xl font-bold text-slate-100 truncate">
+                      {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Production Plan'}
                     </h1>
                     <OrderStatusBadge status={selectedOrder.status} />
                   </div>
-                  <p className="text-xs sm:text-sm text-white/60 mt-1">
-                    {selectedOrder.customerName} | {selectedOrder.styleNumber} | Dept: {selectedOrder.department}
+                  <div className="flex items-center gap-2 mt-1.5 text-xs text-slate-400 flex-wrap">
+                    <span className="font-semibold text-slate-200">{selectedOrder.customerName}</span>
+                    <span>•</span>
+                    <span className="text-slate-300">Style: {selectedOrder.styleNumber}</span>
+                    <span>•</span>
+                    <span className="bg-slate-800 px-2 py-0.5 rounded text-slate-300">Dept: {selectedOrder.department}</span>
                     {isRunningOrPlanned && (
-                      <span className="ml-2 text-emerald-400 text-xs font-semibold">
-                        • Live plan loaded (edit operations & allocations below)
+                      <span className="text-emerald-400 font-medium flex items-center gap-1 ml-1">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                        Live plan loaded (shift-isolated)
                       </span>
                     )}
-                  </p>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full lg:w-auto">
-                  <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 px-3 py-2 rounded-lg text-xs">
-                    <Clock className="w-4 h-4 text-emerald-400" />
-                    <span className="text-white/60 font-semibold">Shift:</span>
+
+                {/* Actions Toolbar */}
+                <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap shrink-0">
+                  <div className="flex items-center gap-2 bg-slate-800/90 border border-slate-700/60 px-3 py-2 rounded-lg text-xs">
+                    <Clock className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    <span className="text-slate-400 font-medium">Shift:</span>
                     <select
                       value={selectedShiftId}
                       onChange={(e) => handleSelectShift(Number(e.target.value))}
-                      className="bg-transparent text-white font-bold outline-none cursor-pointer"
+                      className="bg-transparent text-slate-200 font-semibold outline-none cursor-pointer"
                     >
                       {activeShifts.map((s: any) => (
-                        <option key={s.id} value={Number(s.id)} className="bg-zinc-900 text-white">
+                        <option key={s.id} value={Number(s.id)} className="bg-slate-900 text-slate-200">
                           {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName} ({s.startTime} - {s.endTime})
                         </option>
                       ))}
                       {activeShifts.length === 0 && (
-                        <option value={1} className="bg-zinc-900 text-white">Shift A (Default)</option>
+                        <option value={1} className="bg-slate-900 text-slate-200">Shift A (Default)</option>
                       )}
                     </select>
                   </div>
@@ -982,7 +994,7 @@ export default function PlanningCenterPage() {
                       setAssignments({});
                       toast.info("Assignments reset.");
                     }}
-                    className="flex items-center gap-1.5 bg-zinc-800 text-white/70 hover:text-white hover:bg-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-white/10 cursor-pointer"
+                    className="flex items-center gap-1.5 bg-slate-800/80 hover:bg-slate-700 text-slate-300 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-slate-700/60 cursor-pointer"
                     title="Reset all assignments for this order"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Reset
@@ -990,31 +1002,35 @@ export default function PlanningCenterPage() {
 
                   <button 
                     onClick={handleAutoPlan}
-                    className="flex items-center gap-2 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer"
+                    className="flex items-center gap-1.5 bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer shadow-sm"
                   >
-                    <Wand2 className="w-4 h-4" /> Auto-Plan
+                    <Wand2 className="w-3.5 h-3.5" /> Auto-Plan
                   </button>
+
                   <button
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer"
+                    className="flex items-center gap-1.5 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer shadow-sm"
                     title="Print Production Plan with 14-Column QC Staff Allocation"
                   >
-                    <Printer className="w-4 h-4 text-purple-400" />
+                    <Printer className="w-3.5 h-3.5 text-purple-400" />
                     Print Plan
                   </button>
+
                   <button 
                     onClick={handlePublish}
                     disabled={isPublishing}
-                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-lg shadow-emerald-900/20 transition-all ml-auto sm:ml-0 cursor-pointer"
+                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-md shadow-emerald-950/40 transition-all cursor-pointer"
                   >
                     {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
                   </button>
                 </div>
+              </div>
 
-                {/* Shift Quick Switch Tabs */}
-                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-white/10 w-full overflow-x-auto pb-1 custom-scrollbar">
-                  <span className="text-[11px] font-bold text-white/50 uppercase tracking-wider shrink-0 flex items-center gap-1.5 mr-1">
+              {/* Full-Width Dedicated Shift Ribbon */}
+              <div className="px-4 sm:px-6 py-2.5 bg-slate-950/50 flex items-center justify-between gap-3 overflow-x-auto custom-scrollbar">
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 mr-1">
                     <Clock className="w-3.5 h-3.5 text-emerald-400" /> Shifts:
                   </span>
                   {activeShifts.map((s: any) => {
@@ -1031,27 +1047,44 @@ export default function PlanningCenterPage() {
                         type="button"
                         onClick={() => handleSelectShift(Number(s.id))}
                         className={cn(
-                          "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 border cursor-pointer",
+                          "px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 shrink-0 border cursor-pointer",
                           isSelected
-                            ? "bg-emerald-500/25 text-emerald-300 border-emerald-500/60 shadow-lg shadow-emerald-950/40 ring-1 ring-emerald-500/30"
-                            : "bg-zinc-800/80 hover:bg-zinc-800 text-white/70 hover:text-white border-white/10"
+                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-sm ring-1 ring-emerald-500/20"
+                            : "bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-800"
                         )}
                       >
                         <span className="flex items-center gap-1.5">
                           {isSelected && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />}
                           <span>{s.shiftName}</span>
                         </span>
-                        <span className="text-[10px] font-mono text-white/40">({s.startTime}-{s.endTime})</span>
+                        <span className="text-[10px] font-mono opacity-60">({s.startTime}-{s.endTime})</span>
                         <span className={cn(
-                          "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                          opCount > 0 ? "bg-emerald-500/30 text-emerald-200 border border-emerald-500/40" : "bg-white/10 text-white/40"
+                          "text-[10px] px-1.5 py-0.5 rounded-md font-semibold",
+                          opCount > 0 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-slate-800 text-slate-400"
                         )}>
-                          {opCount} {opCount === 1 ? 'operation' : 'operations'}
+                          {opCount} {opCount === 1 ? 'op' : 'ops'}
                         </span>
                       </button>
                     );
                   })}
                 </div>
+
+                {/* Quick copy indicator */}
+                {selectedOperations.length === 0 && activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
+                  <div className="flex items-center gap-1.5 text-xs text-amber-400 shrink-0">
+                    <span className="text-[11px] font-medium hidden sm:inline">No operations in this shift:</span>
+                    {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).map((s: any) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => handleCopyOperationsFromShift(Number(s.id))}
+                        className="px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold transition-all cursor-pointer"
+                      >
+                        Copy from {s.shiftName}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

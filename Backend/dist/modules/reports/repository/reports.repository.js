@@ -155,5 +155,55 @@ class ReportsRepository {
             orderBy: { createdAt: 'desc' }
         });
     }
+    async getProjectWiseReport(params) {
+        const where = {};
+        if (params.orderId)
+            where.id = Number(params.orderId);
+        if (params.status && params.status !== 'all' && params.status !== 'ALL') {
+            where.status = params.status;
+        }
+        if (params.search) {
+            where.OR = [
+                { orderNumber: { contains: params.search, mode: 'insensitive' } },
+                { buyerName: { contains: params.search, mode: 'insensitive' } },
+                { styleNumber: { contains: params.search, mode: 'insensitive' } },
+                { styleName: { contains: params.search, mode: 'insensitive' } },
+            ];
+        }
+        if (params.startDate || params.endDate) {
+            where.createdAt = this.buildDateFilter(params.startDate, params.endDate);
+        }
+        return prisma_1.default.productionOrder.findMany({
+            where,
+            include: {
+                bundles: {
+                    select: { id: true, bundleNumber: true, quantity: true, completedQuantity: true, status: true }
+                },
+                productionTasks: {
+                    include: {
+                        operation: true,
+                        machine: true,
+                        worker: true,
+                        shift: true
+                    },
+                    orderBy: { sequenceOrder: 'asc' }
+                },
+                shiftHandovers: {
+                    include: { shift: true }
+                },
+                qcStaffAllocations: {
+                    include: { qcStaff: true, shift: true }
+                },
+                qcInspectionSessions: {
+                    select: { id: true, totalChecked: true, verifiedQty: true, defectiveQty: true, reworkQty: true, rejectedQty: true, status: true, overallResult: true }
+                },
+                qcDefectRecords: {
+                    select: { id: true, defectCode: true, categoryName: true, severity: true, garmentLocation: true, description: true }
+                },
+                shiftDowntimes: true
+            },
+            orderBy: { createdAt: 'desc' }
+        });
+    }
 }
 exports.ReportsRepository = ReportsRepository;
