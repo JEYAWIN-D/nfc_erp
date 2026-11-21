@@ -12,6 +12,7 @@ export const createWorkerSchema = z.object({
   gender: z.string().optional(),
   phone: z.string().optional(),
   email: z.string().email("Invalid email").optional().or(z.literal("")),
+  designation: z.string().optional(),
   dateOfBirth: z.string().optional().transform(val => val ? new Date(val) : undefined),
   joiningDate: z.string().optional().transform(val => val ? new Date(val) : undefined),
   remarks: z.string().optional()
@@ -28,6 +29,7 @@ export const updateWorkerSchema = z.object({
   gender: z.string().optional(),
   phone: z.string().optional(),
   email: z.string().email("Invalid email").optional().or(z.literal("")),
+  designation: z.string().optional(),
   dateOfBirth: z.string().optional().transform(val => val ? new Date(val) : undefined),
   joiningDate: z.string().optional().transform(val => val ? new Date(val) : undefined),
   remarks: z.string().optional(),

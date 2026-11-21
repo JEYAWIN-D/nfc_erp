@@ -6,6 +6,7 @@ export interface WorkerSearchParams {
   departmentId?: number;
   gradeId?: number;
   status?: RecordStatus;
+  designation?: string;
   page?: number;
   limit?: number;
   sortBy?: string;

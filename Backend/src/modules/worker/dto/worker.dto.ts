@@ -6,6 +6,7 @@ export interface CreateWorkerDto {
   gender?: string;
   phone?: string;
   email?: string;
+  designation?: string;
   dateOfBirth?: string | Date;
   joiningDate?: string | Date;
   departmentId: number;
@@ -21,6 +22,7 @@ export interface UpdateWorkerDto {
   gender?: string;
   phone?: string;
   email?: string;
+  designation?: string;
   dateOfBirth?: string | Date;
   joiningDate?: string | Date;
   departmentId?: number;

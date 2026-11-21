@@ -3,6 +3,7 @@ import { CreateWorkerDto, UpdateWorkerDto } from "../dto/worker.dto";
 import { WorkerSearchParams } from "../types/worker.types";
 import { RecordStatus } from "@prisma/client";
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
+import prisma from "../../../config/prisma";
 
 export class WorkerService {
   private repository: WorkerRepository;
@@ -36,7 +37,39 @@ export class WorkerService {
       throw new Error("Grade does not exist");
     }
 
-    const worker = await this.repository.create(data);
+    const worker = await this.repository.create({
+      ...data,
+      designation: data.designation || "Operator",
+    });
+
+    // Auto-sync QC staff if designation is related to QC
+    if (data.designation && (data.designation.toLowerCase().includes('qc') || data.designation.toLowerCase().includes('quality'))) {
+      try {
+        await prisma.qCStaff.upsert({
+          where: { staffId: data.employeeCode },
+          update: {
+            name: `${data.firstName} ${data.lastName}`,
+            phone: data.phone || null,
+            email: data.email || null,
+            designation: data.designation,
+            nfcCardId: data.nfcCardId || null,
+            status: 'ACTIVE',
+          },
+          create: {
+            staffId: data.employeeCode,
+            name: `${data.firstName} ${data.lastName}`,
+            phone: data.phone || null,
+            email: data.email || null,
+            designation: data.designation,
+            nfcCardId: data.nfcCardId || null,
+            status: 'ACTIVE',
+          }
+        });
+      } catch (err) {
+        console.warn('Could not auto-sync worker to qc_staff:', err);
+      }
+    }
+
     websocketService.publish(WEBSOCKET_EVENTS.WORKER_CREATED, worker);
     return worker;
   }
@@ -89,6 +122,34 @@ export class WorkerService {
     }
 
     const updatedWorker = await this.repository.update(id, data);
+
+    const activeDesignation = data.designation || worker.designation;
+    if (activeDesignation && (activeDesignation.toLowerCase().includes('qc') || activeDesignation.toLowerCase().includes('quality'))) {
+      try {
+        await prisma.qCStaff.upsert({
+          where: { staffId: worker.employeeCode },
+          update: {
+            name: `${data.firstName || worker.firstName} ${data.lastName || worker.lastName}`,
+            phone: data.phone ?? worker.phone,
+            email: data.email ?? worker.email,
+            designation: activeDesignation,
+            nfcCardId: data.nfcCardId ?? worker.nfcCardId,
+          },
+          create: {
+            staffId: worker.employeeCode,
+            name: `${data.firstName || worker.firstName} ${data.lastName || worker.lastName}`,
+            phone: data.phone ?? worker.phone,
+            email: data.email ?? worker.email,
+            designation: activeDesignation,
+            nfcCardId: data.nfcCardId ?? worker.nfcCardId,
+            status: 'ACTIVE',
+          }
+        });
+      } catch (err) {
+        console.warn('Could not auto-sync worker update to qc_staff:', err);
+      }
+    }
+
     websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, updatedWorker);
     return updatedWorker;
   }

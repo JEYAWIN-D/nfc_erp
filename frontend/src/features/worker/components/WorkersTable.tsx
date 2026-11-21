@@ -20,11 +20,17 @@ export function WorkersTable() {
     if (store.departmentFilter !== 'all' && w.department !== store.departmentFilter) return false;
     if (store.gradeFilter !== 'all' && w.grade !== store.gradeFilter) return false;
     if (store.statusFilter !== 'all' && w.status !== store.statusFilter) return false;
+    if (store.designationFilter && store.designationFilter !== 'all') {
+      const wDes = (w.designation || 'Operator').toLowerCase();
+      const filterVal = store.designationFilter.toLowerCase();
+      if (!wDes.includes(filterVal)) return false;
+    }
     if (store.searchQuery) {
       const q = store.searchQuery.toLowerCase();
       if (!w.firstName.toLowerCase().includes(q) && 
           !w.lastName.toLowerCase().includes(q) &&
-          !w.employeeCode.toLowerCase().includes(q)) {
+          !w.employeeCode.toLowerCase().includes(q) &&
+          !(w.designation || '').toLowerCase().includes(q)) {
         return false;
       }
     }
@@ -34,6 +40,7 @@ export function WorkersTable() {
     store.departmentFilter,
     store.gradeFilter,
     store.statusFilter,
+    store.designationFilter,
     store.searchQuery
   ]);
 
@@ -53,6 +60,30 @@ export function WorkersTable() {
               <p className="text-[10px] text-white/40">{worker.employeeCode}</p>
             </div>
           </div>
+        );
+      }
+    }),
+    columnHelper.accessor('designation', {
+      header: 'Role / Designation',
+      cell: (info) => {
+        const val = info.getValue() || 'Operator';
+        const lower = val.toLowerCase();
+        let badgeClass = 'bg-zinc-800 text-zinc-300 border-zinc-700';
+        if (lower.includes('qc') || lower.includes('quality')) {
+          badgeClass = 'bg-purple-500/10 text-purple-300 border-purple-500/30';
+        } else if (lower.includes('supervisor')) {
+          badgeClass = 'bg-amber-500/10 text-amber-300 border-amber-500/30';
+        } else if (lower.includes('leader')) {
+          badgeClass = 'bg-blue-500/10 text-blue-300 border-blue-500/30';
+        } else if (lower.includes('tech') || lower.includes('mechanic')) {
+          badgeClass = 'bg-cyan-500/10 text-cyan-300 border-cyan-500/30';
+        } else if (lower.includes('cutter')) {
+          badgeClass = 'bg-rose-500/10 text-rose-300 border-rose-500/30';
+        }
+        return (
+          <Badge variant="outline" className={`text-xs font-medium ${badgeClass}`}>
+            {val}
+          </Badge>
         );
       }
     }),

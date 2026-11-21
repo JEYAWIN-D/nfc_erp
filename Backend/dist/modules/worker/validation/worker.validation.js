@@ -13,6 +13,7 @@ exports.createWorkerSchema = zod_1.z.object({
     gender: zod_1.z.string().optional(),
     phone: zod_1.z.string().optional(),
     email: zod_1.z.string().email("Invalid email").optional().or(zod_1.z.literal("")),
+    designation: zod_1.z.string().optional(),
     dateOfBirth: zod_1.z.string().optional().transform(val => val ? new Date(val) : undefined),
     joiningDate: zod_1.z.string().optional().transform(val => val ? new Date(val) : undefined),
     remarks: zod_1.z.string().optional()
@@ -27,6 +28,7 @@ exports.updateWorkerSchema = zod_1.z.object({
     gender: zod_1.z.string().optional(),
     phone: zod_1.z.string().optional(),
     email: zod_1.z.string().email("Invalid email").optional().or(zod_1.z.literal("")),
+    designation: zod_1.z.string().optional(),
     dateOfBirth: zod_1.z.string().optional().transform(val => val ? new Date(val) : undefined),
     joiningDate: zod_1.z.string().optional().transform(val => val ? new Date(val) : undefined),
     remarks: zod_1.z.string().optional(),

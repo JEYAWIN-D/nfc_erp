@@ -1,9 +1,10 @@
+import * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useWorkerStore } from '../store/worker.store';
-
 import { useCreateWorker } from '../hooks/useCreateWorker';
 import { workerFormSchema, type WorkerFormData } from '../types/worker.types';
+import { useDepartments } from '@/features/department/hooks/useDepartments';
 import {
   Dialog,
   DialogContent,
@@ -27,57 +28,180 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Save, UserPlus, Loader2 } from 'lucide-react';
+import { Save, UserPlus, Loader2, ShieldCheck, UserCheck, Wrench, Scissors, Sparkles } from 'lucide-react';
 
 // Base UI Select passes `string | null` — coerce null → "" for react-hook-form
 function sv(setter: (v: string) => void) {
   return (v: string | null) => setter(v ?? "");
 }
 
+const PRESET_ROLES = [
+  { value: 'Operator', label: 'Operator (Sewing / Machine)', icon: UserCheck, defaultDept: 'Sewing', defaultSkill: 'Single Needle Stitching' },
+  { value: 'QC Inspector', label: 'QC Inspector (Quality Control)', icon: ShieldCheck, defaultDept: 'Quality Control', defaultSkill: 'Defect & Measurement Inspection' },
+  { value: 'QC Supervisor', label: 'QC Supervisor / Auditor', icon: ShieldCheck, defaultDept: 'Quality Control', defaultSkill: 'Quality Audit & Compliance' },
+  { value: 'Supervisor', label: 'Supervisor (Floor / Line)', icon: Sparkles, defaultDept: 'Sewing', defaultSkill: 'Floor & Line Supervision' },
+  { value: 'Line Leader', label: 'Line Leader', icon: UserCheck, defaultDept: 'Sewing', defaultSkill: 'Line Balancing & Target Tracking' },
+  { value: 'Technician', label: 'Technician (Mechanic / Maintenance)', icon: Wrench, defaultDept: 'Maintenance', defaultSkill: 'Machine Maintenance & Repair' },
+  { value: 'Cutter', label: 'Cutter (Fabric Cutting)', icon: Scissors, defaultDept: 'Cutting', defaultSkill: 'Fabric Spreading & Cutting' },
+  { value: 'Finisher', label: 'Finisher / Ironer', icon: Sparkles, defaultDept: 'Finishing', defaultSkill: 'Garment Pressing & Finishing' },
+  { value: 'Packer', label: 'Packer (Packaging)', icon: UserCheck, defaultDept: 'Packing', defaultSkill: 'Folding & Carton Packaging' },
+  { value: 'Helper', label: 'Helper (Shop Floor)', icon: UserCheck, defaultDept: 'Sewing', defaultSkill: 'Bundle Transport & Material Handling' },
+  { value: 'Custom', label: 'Other / Custom Designation...', icon: UserCheck, defaultDept: 'Sewing', defaultSkill: 'General Operation' },
+];
+
+const FALLBACK_DEPTS = [
+  'Quality Control',
+  'Sewing',
+  'Stitching',
+  'Cutting',
+  'Finishing',
+  'Packing',
+  'Maintenance',
+  'Planning',
+];
+
 export function AddWorkerDialog() {
   const store = useWorkerStore();
   const createWorkerMutation = useCreateWorker();
-  
+  const { departments: dynamicDepts = [] } = useDepartments();
+
+  const [selectedRoleType, setSelectedRoleType] = React.useState<string>('Operator');
+  const [customRoleInput, setCustomRoleInput] = React.useState<string>('');
+
   const form = useForm<WorkerFormData>({
     resolver: zodResolver(workerFormSchema) as any,
     defaultValues: {
       employeeCode: '',
       firstName: '',
       lastName: '',
-      department: '',
+      designation: 'Operator',
+      department: 'Sewing',
       grade: 'C',
-      primarySkill: '',
+      primarySkill: 'Single Needle Stitching',
       shift: 'Morning',
       status: 'active',
       joiningDate: new Date(),
+      phone: '',
+      email: '',
+      nfcCardId: '',
     }
   });
 
+  // Build department options from API or fallback
+  const departmentOptions = React.useMemo(() => {
+    const list: string[] = [];
+    dynamicDepts.forEach((d) => {
+      if (d.name && !list.includes(d.name)) list.push(d.name);
+    });
+    FALLBACK_DEPTS.forEach((d) => {
+      if (!list.includes(d)) list.push(d);
+    });
+    return list;
+  }, [dynamicDepts]);
+
+  const handleRoleChange = (roleValue: string) => {
+    setSelectedRoleType(roleValue);
+    if (roleValue === 'Custom') {
+      form.setValue('designation', customRoleInput || 'Staff');
+    } else {
+      form.setValue('designation', roleValue);
+      const found = PRESET_ROLES.find(r => r.value === roleValue);
+      if (found) {
+        // Find matching dept in options
+        const matchingDept = departmentOptions.find(d => 
+          d.toLowerCase().includes(found.defaultDept.toLowerCase()) || 
+          found.defaultDept.toLowerCase().includes(d.toLowerCase())
+        );
+        if (matchingDept) {
+          form.setValue('department', matchingDept);
+        }
+        if (!form.getValues('primarySkill') || form.getValues('primarySkill') === 'Single Needle Stitching') {
+          form.setValue('primarySkill', found.defaultSkill);
+        }
+      }
+    }
+  };
+
+  const handleCustomRoleChange = (val: string) => {
+    setCustomRoleInput(val);
+    form.setValue('designation', val);
+  };
+
   function onSubmit(data: WorkerFormData) {
-    createWorkerMutation.mutate(data, {
+    const finalDesignation = selectedRoleType === 'Custom' 
+      ? (customRoleInput.trim() || 'Staff')
+      : (data.designation || selectedRoleType || 'Operator');
+
+    createWorkerMutation.mutate({
+      ...data,
+      designation: finalDesignation,
+    }, {
       onSuccess: () => {
         store.setAddDialogOpen(false);
         form.reset();
+        setSelectedRoleType('Operator');
+        setCustomRoleInput('');
       }
     });
   }
 
   return (
     <Dialog open={store.isAddDialogOpen} onOpenChange={store.setAddDialogOpen}>
-      <DialogContent className="sm:max-w-[600px] bg-zinc-950 border-white/10 text-white max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[650px] bg-zinc-950 border-white/10 text-white max-h-[92vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-xl">
+          <DialogTitle className="flex items-center gap-2 text-xl font-bold">
             <UserPlus className="w-5 h-5 text-blue-400" />
-            Add New Worker
+            Add Worker / Staff
           </DialogTitle>
-          <DialogDescription className="text-white/50">
-            Enter the details of the new employee. They will be added to the factory roster immediately.
+          <DialogDescription className="text-white/50 text-sm">
+            Register shop floor workers, supervisors, QC inspectors, technicians, or any factory personnel.
           </DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 mt-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5 mt-3">
             
+            {/* Role / Worker Type Selection */}
+            <div className="bg-white/[0.03] border border-white/10 p-4 rounded-xl space-y-3">
+              <div className="flex items-center justify-between">
+                <FormLabel className="text-white font-semibold text-sm flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                  Worker Role / Designation
+                </FormLabel>
+                <span className="text-xs text-white/40">Select preset or enter custom role</span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <Select value={selectedRoleType} onValueChange={sv(handleRoleChange)}>
+                  <SelectTrigger className="bg-zinc-900 border-white/10 text-white">
+                    <SelectValue placeholder="Select Worker Role" />
+                  </SelectTrigger>
+                  <SelectContent className="max-h-[300px]">
+                    {PRESET_ROLES.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+
+                {selectedRoleType === 'Custom' ? (
+                  <Input 
+                    placeholder="Enter custom designation (e.g. Line Manager)" 
+                    value={customRoleInput}
+                    onChange={(e) => handleCustomRoleChange(e.target.value)}
+                    className="bg-zinc-900 border-white/10 text-white placeholder:text-white/30"
+                    autoFocus
+                  />
+                ) : (
+                  <div className="flex items-center px-3 py-2 bg-zinc-900/60 border border-white/5 rounded-md text-xs text-white/60 font-mono">
+                    Active Role: <span className="text-emerald-400 font-semibold ml-1.5">{selectedRoleType}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Name Fields */}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -86,7 +210,7 @@ export function AddWorkerDialog() {
                   <FormItem>
                     <FormLabel className="text-white/70">First Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="John" className="bg-zinc-900 border-white/10" {...field} />
+                      <Input placeholder="John" className="bg-zinc-900 border-white/10 text-white" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -99,7 +223,7 @@ export function AddWorkerDialog() {
                   <FormItem>
                     <FormLabel className="text-white/70">Last Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="Doe" className="bg-zinc-900 border-white/10" {...field} />
+                      <Input placeholder="Doe" className="bg-zinc-900 border-white/10 text-white" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -107,6 +231,7 @@ export function AddWorkerDialog() {
               />
             </div>
 
+            {/* Employee Code & NFC Card ID */}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -115,7 +240,7 @@ export function AddWorkerDialog() {
                   <FormItem>
                     <FormLabel className="text-white/70">Employee Code</FormLabel>
                     <FormControl>
-                      <Input placeholder="EMP-001" className="bg-zinc-900 border-white/10" {...field} />
+                      <Input placeholder="EMP-101 (or QC-101 / SUP-01)" className="bg-zinc-900 border-white/10 text-white" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -128,7 +253,7 @@ export function AddWorkerDialog() {
                   <FormItem>
                     <FormLabel className="text-white/70">NFC Card ID (Optional)</FormLabel>
                     <FormControl>
-                      <Input placeholder="Tap card or enter ID" className="bg-zinc-900 border-white/10" {...field} />
+                      <Input placeholder="e.g. NFC-101 (auto-defaults if blank)" className="bg-zinc-900 border-white/10 text-white" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -136,6 +261,7 @@ export function AddWorkerDialog() {
               />
             </div>
 
+            {/* Department & Grade */}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -143,17 +269,18 @@ export function AddWorkerDialog() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-white/70">Department</FormLabel>
-                    <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                    <Select onValueChange={sv(field.onChange)} value={field.value || "Sewing"}>
                       <FormControl>
-                        <SelectTrigger className="bg-zinc-900 border-white/10">
+                        <SelectTrigger className="bg-zinc-900 border-white/10 text-white">
                           <SelectValue placeholder="Select dept" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Stitching">Stitching</SelectItem>
-                        <SelectItem value="Cutting">Cutting</SelectItem>
-                        <SelectItem value="Finishing">Finishing</SelectItem>
-                        <SelectItem value="Packing">Packing</SelectItem>
+                        {departmentOptions.map((dept) => (
+                          <SelectItem key={dept} value={dept}>
+                            {dept}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -166,17 +293,17 @@ export function AddWorkerDialog() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-white/70">Grade</FormLabel>
-                    <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                    <Select onValueChange={sv(field.onChange)} value={field.value || "C"}>
                       <FormControl>
-                        <SelectTrigger className="bg-zinc-900 border-white/10">
+                        <SelectTrigger className="bg-zinc-900 border-white/10 text-white">
                           <SelectValue placeholder="Select grade" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="A">Grade A (Expert)</SelectItem>
-                        <SelectItem value="B">Grade B (Advanced)</SelectItem>
+                        <SelectItem value="A">Grade A (Expert / Senior)</SelectItem>
+                        <SelectItem value="B">Grade B (Skilled / Experienced)</SelectItem>
                         <SelectItem value="C">Grade C (Intermediate)</SelectItem>
-                        <SelectItem value="D">Grade D (Trainee)</SelectItem>
+                        <SelectItem value="D">Grade D (Trainee / Helper)</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -185,15 +312,16 @@ export function AddWorkerDialog() {
               />
             </div>
 
+            {/* Primary Skill & Assigned Shift */}
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}
                 name="primarySkill"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-white/70">Primary Skill</FormLabel>
+                    <FormLabel className="text-white/70">Primary Skill / Specialization</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. Single Needle" className="bg-zinc-900 border-white/10" {...field} />
+                      <Input placeholder="e.g. Inspection, Supervision, Single Needle" className="bg-zinc-900 border-white/10 text-white" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -205,18 +333,48 @@ export function AddWorkerDialog() {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel className="text-white/70">Assigned Shift</FormLabel>
-                    <Select onValueChange={sv(field.onChange)} defaultValue={field.value}>
+                    <Select onValueChange={sv(field.onChange)} value={field.value || "Morning"}>
                       <FormControl>
-                        <SelectTrigger className="bg-zinc-900 border-white/10">
+                        <SelectTrigger className="bg-zinc-900 border-white/10 text-white">
                           <SelectValue placeholder="Select shift" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Morning">Morning</SelectItem>
-                        <SelectItem value="Evening">Evening</SelectItem>
-                        <SelectItem value="Night">Night</SelectItem>
+                        <SelectItem value="Morning">Morning Shift</SelectItem>
+                        <SelectItem value="Evening">Evening Shift</SelectItem>
+                        <SelectItem value="Night">Night Shift</SelectItem>
                       </SelectContent>
                     </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Contact Info (Phone & Email) */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="phone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-white/70">Phone Number (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="+91 9840000000" className="bg-zinc-900 border-white/10 text-white" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-white/70">Email Address (Optional)</FormLabel>
+                    <FormControl>
+                      <Input placeholder="worker@factory.com" className="bg-zinc-900 border-white/10 text-white" {...field} />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -234,14 +392,14 @@ export function AddWorkerDialog() {
               <button
                 type="submit"
                 disabled={createWorkerMutation.isPending}
-                className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-bold shadow-lg shadow-blue-500/20 transition-all disabled:opacity-50"
+                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-bold shadow-lg shadow-blue-500/20 transition-all disabled:opacity-50 cursor-pointer"
               >
                 {createWorkerMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Save className="w-4 h-4" />
                 )}
-                Save Worker
+                Register Worker
               </button>
             </div>
           </form>

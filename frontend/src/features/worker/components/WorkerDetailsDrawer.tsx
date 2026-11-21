@@ -34,7 +34,10 @@ export function WorkerDetailsDrawer() {
                 </div>
                 <p className="text-sm text-white/50">{worker.employeeCode} • {worker.department}</p>
                 
-                <div className="flex gap-2 mt-3">
+                <div className="flex gap-2 mt-3 flex-wrap items-center">
+                  <Badge variant="outline" className="bg-purple-500/10 text-purple-300 border-purple-500/30">
+                    {worker.designation || 'Operator'}
+                  </Badge>
                   <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20">Grade {worker.grade}</Badge>
                   <Badge variant="outline" className="text-white/60 border-white/10">{worker.primarySkill}</Badge>
                   <Badge className={worker.status === 'active' ? "bg-emerald-500/10 text-emerald-400 border-none" : "bg-amber-500/10 text-amber-400 border-none"}>
@@ -93,6 +96,7 @@ export function WorkerDetailsDrawer() {
           {activeTab === 'profile' && (
             <div className="grid grid-cols-2 gap-4">
               <ProfileField label="Employee ID" value={worker.employeeCode} />
+              <ProfileField label="Role / Designation" value={worker.designation || "Operator"} />
               <ProfileField label="NFC Card ID" value={worker.nfcCardId || "Not assigned"} />
               <ProfileField label="Department" value={worker.department} />
               <ProfileField label="Primary Skill" value={worker.primarySkill} />

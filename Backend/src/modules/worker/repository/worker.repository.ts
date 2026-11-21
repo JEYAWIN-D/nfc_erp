@@ -17,6 +17,7 @@ export class WorkerRepository {
       departmentId, 
       gradeId, 
       status, 
+      designation,
       page = 1, 
       limit = 10, 
       sortBy = "createdAt", 
@@ -36,6 +37,7 @@ export class WorkerRepository {
       ...(departmentId && { departmentId: Number(departmentId) }),
       ...(gradeId && { gradeId: Number(gradeId) }),
       ...(status && { status }),
+      ...(designation && { designation: { contains: designation, mode: "insensitive" } }),
     };
 
     const [total, data] = await Promise.all([

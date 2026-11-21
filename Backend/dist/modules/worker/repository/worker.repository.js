@@ -12,7 +12,7 @@ class WorkerRepository {
         });
     }
     async findAll(params) {
-        const { employeeCode, name, departmentId, gradeId, status, page = 1, limit = 10, sortBy = "createdAt", sortOrder = "desc" } = params;
+        const { employeeCode, name, departmentId, gradeId, status, designation, page = 1, limit = 10, sortBy = "createdAt", sortOrder = "desc" } = params;
         const skip = (page - 1) * limit;
         const where = {
             ...(employeeCode && { employeeCode: { contains: employeeCode, mode: "insensitive" } }),
@@ -25,6 +25,7 @@ class WorkerRepository {
             ...(departmentId && { departmentId: Number(departmentId) }),
             ...(gradeId && { gradeId: Number(gradeId) }),
             ...(status && { status }),
+            ...(designation && { designation: { contains: designation, mode: "insensitive" } }),
         };
         const [total, data] = await Promise.all([
             prisma_1.default.worker.count({ where }),

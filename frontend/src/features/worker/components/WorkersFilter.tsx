@@ -29,17 +29,38 @@ export function WorkersFilter() {
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 w-full md:w-auto">
         
+        {/* Role / Designation Filter */}
+        <Select value={store.designationFilter} onValueChange={(v) => store.setDesignationFilter(v || 'all')}>
+          <SelectTrigger className="w-[160px] bg-zinc-900/50 border-white/10 h-10 text-sm">
+            <span className="text-white/40 mr-1">Role:</span>
+            <SelectValue placeholder="All" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Roles</SelectItem>
+            <SelectItem value="Operator">Operator</SelectItem>
+            <SelectItem value="QC">QC Inspector</SelectItem>
+            <SelectItem value="Supervisor">Supervisor</SelectItem>
+            <SelectItem value="Leader">Line Leader</SelectItem>
+            <SelectItem value="Technician">Technician</SelectItem>
+            <SelectItem value="Cutter">Cutter</SelectItem>
+            <SelectItem value="Helper">Helper</SelectItem>
+          </SelectContent>
+        </Select>
+
         <Select value={store.departmentFilter} onValueChange={(v) => store.setDepartmentFilter(v || 'all')}>
           <SelectTrigger className="w-[170px] bg-zinc-900/50 border-white/10 h-10 text-sm">
             <span className="text-white/40 mr-1">Department:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+            <SelectItem value="all">All Depts</SelectItem>
+            <SelectItem value="Quality Control">Quality Control</SelectItem>
+            <SelectItem value="Sewing">Sewing</SelectItem>
             <SelectItem value="Stitching">Stitching</SelectItem>
             <SelectItem value="Cutting">Cutting</SelectItem>
             <SelectItem value="Finishing">Finishing</SelectItem>
             <SelectItem value="Packing">Packing</SelectItem>
+            <SelectItem value="Maintenance">Maintenance</SelectItem>
           </SelectContent>
         </Select>
 

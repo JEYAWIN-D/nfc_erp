@@ -309,6 +309,7 @@ model Worker {
   gender            String?
   phone             String?
   email             String?
+  designation       String?          @default("Operator")
   dateOfBirth       DateTime?
   joiningDate       DateTime?
   departmentId      Int

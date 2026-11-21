@@ -10,6 +10,7 @@ export const workerFormSchema = z.object({
   employeeCode: z.string().min(3, "Employee code must be at least 3 characters").max(20),
   firstName: z.string().min(2, "First name is required"),
   lastName: z.string().min(2, "Last name is required"),
+  designation: z.string().optional(),
   department: z.string().min(2, "Department is required"),
   grade: z.enum(["A", "B", "C", "D"]),
   primarySkill: z.string().min(2, "Primary skill is required"),
@@ -31,6 +32,7 @@ export interface WorkerProfile extends WorkerFormData {
   rawId?: number;
   dbId?: number;
   photoUrl?: string;
+  designation?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -105,6 +107,7 @@ export interface WorkerAPI {
   gender?: string;
   phone?: string;
   email?: string;
+  designation?: string;
   dateOfBirth?: string;
   joiningDate?: string;
   departmentId: number;
@@ -163,6 +166,7 @@ export interface CreateWorkerRequest {
   gender?: string;
   phone?: string;
   email?: string;
+  designation?: string;
   dateOfBirth?: string;
   joiningDate?: string;
   departmentId: number;

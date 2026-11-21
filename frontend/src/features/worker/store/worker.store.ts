@@ -10,6 +10,7 @@ interface WorkerState {
   departmentFilter: string;
   gradeFilter: string;
   statusFilter: string;
+  designationFilter: string;
 
   // Actions
   setSelectedWorker: (id: string | null) => void;
@@ -20,6 +21,7 @@ interface WorkerState {
   setDepartmentFilter: (dept: string) => void;
   setGradeFilter: (grade: string) => void;
   setStatusFilter: (status: string) => void;
+  setDesignationFilter: (designation: string) => void;
   resetFilters: () => void;
 }
 
@@ -32,6 +34,7 @@ export const useWorkerStore = create<WorkerState>((set) => ({
   departmentFilter: "all",
   gradeFilter: "all",
   statusFilter: "all",
+  designationFilter: "all",
 
   setSelectedWorker: (id) => set({ selectedWorkerId: id, isDrawerOpen: !!id }),
   setDrawerOpen: (isOpen) => set((state) => ({ 
@@ -44,11 +47,13 @@ export const useWorkerStore = create<WorkerState>((set) => ({
   setDepartmentFilter: (dept) => set({ departmentFilter: dept }),
   setGradeFilter: (grade) => set({ gradeFilter: grade }),
   setStatusFilter: (status) => set({ statusFilter: status }),
+  setDesignationFilter: (designation) => set({ designationFilter: designation }),
   
   resetFilters: () => set({
     searchQuery: "",
     departmentFilter: "all",
     gradeFilter: "all",
     statusFilter: "all",
+    designationFilter: "all",
   }),
 }));

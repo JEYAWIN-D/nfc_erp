@@ -8,6 +8,7 @@ export interface WorkerAPIResponse {
   nfcCardId: string;
   firstName: string;
   lastName: string;
+  designation?: string;
   departmentId: number;
   gradeId: number;
   status: string;
@@ -39,10 +40,17 @@ export interface WorkerAPIResponse {
 // Temporary static mappings to map Frontend string selections to Backend IDs 
 // In a full production app, these would be dynamic lookups
 const DEPT_MAP: Record<string, number> = {
+  'Sewing': 1,
   'Stitching': 1,
   'Cutting': 2,
   'Finishing': 3,
   'Packing': 4,
+  'Quality Control': 5,
+  'Quality': 5,
+  'QC': 5,
+  'Maintenance': 6,
+  'Store': 7,
+  'Management': 8,
 };
 
 const GRADE_MAP: Record<string, number> = {
@@ -115,6 +123,7 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
     employeeCode: data.employeeCode,
     firstName: data.firstName,
     lastName: data.lastName,
+    designation: data.designation || 'Operator',
     department: data.department?.name || 'Unknown',
     grade: (data.grade?.code || 'C') as any,
     primarySkill: data.skills && data.skills.length > 0 ? data.skills[0].skill.name : 'Unassigned',
@@ -167,18 +176,28 @@ export const workerService = {
   },
 
   async createWorker(worker: WorkerFormData) {
+    let resolvedDeptId = 1;
+    if (typeof worker.department === 'number') {
+      resolvedDeptId = worker.department;
+    } else if (DEPT_MAP[worker.department]) {
+      resolvedDeptId = DEPT_MAP[worker.department];
+    } else if (!isNaN(Number(worker.department))) {
+      resolvedDeptId = Number(worker.department);
+    }
+
     const payload = {
       employeeCode: worker.employeeCode,
       firstName: worker.firstName,
       lastName: worker.lastName,
+      designation: worker.designation || "Operator",
       nfcCardId: worker.nfcCardId || worker.employeeCode,
-      departmentId: DEPT_MAP[worker.department] || 1,
+      departmentId: resolvedDeptId,
       gradeId: GRADE_MAP[worker.grade] || 3,
       status: (worker.status?.toUpperCase() || 'ACTIVE') as any,
       // optional fields that backend might accept
       email: worker.email || `${worker.firstName.toLowerCase()}.${worker.lastName.toLowerCase()}@factory.com`,
       phone: worker.phone || "0000000000",
-      joiningDate: worker.joiningDate.toISOString(),
+      joiningDate: worker.joiningDate ? worker.joiningDate.toISOString() : new Date().toISOString(),
     };
     
     const { data } = await apiClient.post<{ success: boolean; data: WorkerAPIResponse }>('/workers', payload);
@@ -196,7 +215,12 @@ export const workerService = {
     const payload: any = {};
     if (worker.firstName) payload.firstName = worker.firstName;
     if (worker.lastName) payload.lastName = worker.lastName;
-    if (worker.department) payload.departmentId = DEPT_MAP[worker.department] || target.departmentId;
+    if (worker.designation) payload.designation = worker.designation;
+    if (worker.department) {
+      payload.departmentId = typeof worker.department === 'number'
+        ? worker.department
+        : DEPT_MAP[worker.department] || (!isNaN(Number(worker.department)) ? Number(worker.department) : target.departmentId);
+    }
     if (worker.grade) payload.gradeId = GRADE_MAP[worker.grade] || target.gradeId;
     if (worker.nfcCardId) payload.nfcCardId = worker.nfcCardId;
 
