@@ -209,6 +209,12 @@ export function Sidebar() {
 
         {/* Logout Footer */}
         <div className="p-2 border-t flex-shrink-0 bg-muted/20">
+          {!isCollapsed && (
+            <div className="px-2 pt-0.5 pb-2 flex items-center justify-center gap-1 text-[9px] text-muted-foreground/70 font-semibold uppercase tracking-wider border-b border-border/30 mb-1.5">
+              <span>Powered by</span>
+              <span className="text-amber-500 font-extrabold">DASA TECH</span>
+            </div>
+          )}
           <Tooltip>
             <TooltipTrigger render={
               <button
@@ -296,6 +302,10 @@ export function MobileSidebar() {
                 <LogOut className="w-4 h-4" />
                 <span>Logout</span>
               </button>
+              <div className="pt-2 text-center text-[10px] text-muted-foreground/80 font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 border-t border-border/20 mt-2">
+                <img src="/dasa-mark.png" alt="DASA" className="w-3.5 h-3.5 object-contain" />
+                <span>&quot;TEXNEX&quot; • Powered by DASA</span>
+              </div>
             </div>
           </motion.aside>
         </>

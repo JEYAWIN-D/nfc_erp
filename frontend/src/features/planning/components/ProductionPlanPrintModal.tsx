@@ -133,14 +133,19 @@ export function ProductionPlanPrintModal({
           >
             {/* Header: Factory Identity & Document Title */}
             <div className="border-b-2 border-zinc-800 pb-4 flex items-start justify-between">
-              <div>
-                <h1 className="text-2xl font-black tracking-tight text-zinc-900 uppercase">DASA GARMENTS ERP</h1>
-                <p className="text-xs font-bold text-zinc-600 tracking-wider uppercase">
-                  Production Planning & Quality Control Management System
-                </p>
-                <p className="text-[11px] text-zinc-500 mt-1">
-                  Factory: Main Facility • Unit 1 (Tirupur) • Certified ISO 9001:2015 & AQL 2.5
-                </p>
+              <div className="flex items-center gap-4">
+                <img src="/dasa-mark.png" alt="DASA" className="w-14 h-14 object-contain" />
+                <div>
+                  <h1 className="text-2xl font-black tracking-tight text-zinc-900 uppercase">
+                    &quot;TEXNEX&quot; SMART GARMENTS
+                  </h1>
+                  <p className="text-xs font-bold text-amber-700 tracking-wider uppercase">
+                    Powered by DASA Tech Software Solutions
+                  </p>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    Production Planning &amp; Quality Control Management System • Main Facility
+                  </p>
+                </div>
               </div>
               <div className="text-right">
                 <span className="px-3 py-1 rounded bg-zinc-900 text-white text-xs font-black uppercase tracking-widest inline-block">

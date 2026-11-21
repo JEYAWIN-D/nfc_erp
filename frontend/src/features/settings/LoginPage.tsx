@@ -39,20 +39,24 @@ export default function LoginPage() {
       animate={{ opacity: 1 }}
       className="flex flex-col gap-8"
     >
-      {/* Mobile logo (only shown when auth panel is full width) */}
-      <div className="lg:hidden">
-        <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-cyan-500 flex items-center justify-center mb-4">
-          <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 text-white">
-            <rect x="2" y="7" width="5" height="10" rx="1" fill="currentColor" opacity="0.7" />
-            <rect x="9.5" y="3" width="5" height="18" rx="1" fill="currentColor" />
-            <rect x="17" y="9" width="5" height="8" rx="1" fill="currentColor" opacity="0.7" />
-          </svg>
+      {/* Brand header with DASA logo */}
+      <div className="flex items-center gap-3 pb-3 border-b border-border/40">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-amber-500/20 border border-amber-500/30 flex items-center justify-center p-1.5 shadow-md shadow-amber-500/10">
+          <img src="/dasa-mark.png" alt="DASA Tech" className="w-full h-full object-contain drop-shadow" />
+        </div>
+        <div>
+          <div className="text-xl font-black font-mono tracking-wider bg-gradient-to-r from-amber-400 via-orange-300 to-amber-200 bg-clip-text text-transparent uppercase">
+            TEXNEX
+          </div>
+          <div className="text-[10px] font-bold text-muted-foreground tracking-widest uppercase">
+            Smart Garments • <span className="text-amber-500 font-semibold">Powered by DASA</span>
+          </div>
         </div>
       </div>
 
       <div>
-        <h1 className="text-2xl font-bold">Welcome back</h1>
-        <p className="text-muted-foreground text-sm mt-1">Sign in to FactoryOS ERP Platform</p>
+        <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
+        <p className="text-muted-foreground text-sm mt-1">Sign in to &quot;TEXNEX&quot; Smart Garments ERP</p>
       </div>
 
       <form onSubmit={handleLogin} className="flex flex-col gap-4">
@@ -114,9 +118,15 @@ export default function LoginPage() {
         </Button>
       </form>
 
-      <p className="text-xs text-center text-muted-foreground">
-        Demo credentials: admin@factory.com / password
-      </p>
+      <div className="flex flex-col items-center gap-2 text-center pt-2">
+        <p className="text-xs text-muted-foreground">
+          Demo credentials: <span className="font-mono text-foreground font-semibold">admin@factory.com</span> / <span className="font-mono text-foreground font-semibold">password</span>
+        </p>
+        <div className="flex items-center gap-1.5 text-[11px] text-amber-500/80 font-semibold tracking-wide">
+          <img src="/dasa-mark.png" alt="DASA" className="w-3.5 h-3.5 object-contain" />
+          <span>Powered by DASA Tech Software Solutions</span>
+        </div>
+      </div>
     </motion.div>
   );
 }

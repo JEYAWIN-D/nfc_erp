@@ -54,9 +54,16 @@ export function DashboardLayout() {
         </motion.div>
 
         {/* Footer */}
-        <footer className="border-t px-6 py-3 flex items-center justify-between text-xs text-muted-foreground">
-          <span>FactoryOS ERP Platform — v1.0.0</span>
-          <span>© {new Date().getFullYear()} Smart Factory Systems</span>
+        <footer className="border-t px-6 py-3 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground bg-card/40">
+          <div className="flex items-center gap-2">
+            <img src="/dasa-mark.png" alt="DASA" className="w-4 h-4 object-contain" />
+            <span className="font-semibold text-foreground">&quot;TEXNEX&quot; Smart Garments</span>
+            <span>— ERP Platform v1.0.0</span>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <span>© {new Date().getFullYear()}</span>
+            <span className="text-amber-500 font-semibold">Powered by DASA Tech Software Solutions</span>
+          </div>
         </footer>
       </motion.div>
     </div>

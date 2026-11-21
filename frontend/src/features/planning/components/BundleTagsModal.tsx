@@ -74,6 +74,10 @@ export function BundleTagsModal({ isOpen, onClose, orderNumber, bundles }: Bundl
                   >
                     {/* Simulated Label Sticker */}
                     <div className="p-4 bg-white text-zinc-900 relative">
+                      <div className="flex items-center gap-1.5 mb-2 pb-1.5 border-b border-zinc-200">
+                        <img src="/dasa-mark.png" alt="DASA" className="w-3.5 h-3.5 object-contain" />
+                        <span className="text-[9px] font-black tracking-widest text-zinc-800 uppercase font-mono">&quot;TEXNEX&quot; SMART GARMENTS</span>
+                      </div>
                       <div className="flex justify-between items-start mb-4">
                         <div>
                           <div className="text-[10px] font-bold text-zinc-500 uppercase tracking-wider mb-1">Bundle ID</div>

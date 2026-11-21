@@ -50,6 +50,10 @@ export function ProfileDropdown() {
           <Lock className="h-4 w-4" /> Change Password
         </DropdownMenuItem>
         <DropdownMenuSeparator />
+        <div className="px-2 py-1 text-[10px] text-muted-foreground flex items-center justify-between">
+          <span>TEXNEX v1.0.0</span>
+          <span className="text-amber-500 font-semibold">DASA TECH</span>
+        </div>
         <DropdownMenuItem className="gap-2 text-destructive focus:text-destructive" onClick={handleLogout}>
           <LogOut className="h-4 w-4" /> Logout
         </DropdownMenuItem>

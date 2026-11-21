@@ -1,6 +1,9 @@
 // Application-wide constants
-export const APP_NAME = "FactoryOS";
-export const APP_DESCRIPTION = "Smart Factory ERP & Production Management System";
+export const APP_NAME = "TEXNEX";
+export const APP_TAGLINE = "Smart Garments";
+export const APP_POWERED_BY = "Powered by DASA";
+export const APP_FULL_NAME = "TEXNEX Smart Garments";
+export const APP_DESCRIPTION = "TEXNEX Smart Garments ERP & Production Management Platform — Powered by DASA Tech Software Solutions";
 export const APP_VERSION = "1.0.0";
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL 
