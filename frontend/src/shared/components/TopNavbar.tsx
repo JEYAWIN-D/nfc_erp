@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Menu } from "lucide-react";
+import { useState, useEffect, useMemo } from "react";
+import { Menu, Clock } from "lucide-react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Breadcrumb } from "./Breadcrumb";
@@ -11,6 +11,7 @@ import { useSidebarStore } from "@/store/sidebar.store";
 import { getCurrentDate, getCurrentTime } from "@/shared/utils/date.utils";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useShifts } from "@/features/shift/hooks/useShifts";
 
 interface TopNavbarProps {
   sidebarWidth: number;
@@ -21,6 +22,27 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
   const isMobile = useIsMobile();
   const [time, setTime] = useState(getCurrentTime());
   const date = getCurrentDate();
+  const { data: shifts = [] } = useShifts();
+
+  // Dynamically determine current active shift from current clock time
+  const currentActiveShift = useMemo(() => {
+    if (!shifts || shifts.length === 0) return { shiftName: "Shift A", shiftCode: "SH-A", startTime: "07:00", endTime: "15:00" };
+    const now = new Date();
+    const currentMinutes = now.getHours() * 60 + now.getMinutes();
+    
+    const active = shifts.find((s: any) => {
+      if (!s.startTime || !s.endTime) return false;
+      const [sh, sm] = s.startTime.split(':').map(Number);
+      const [eh, em] = s.endTime.split(':').map(Number);
+      const startM = (sh || 0) * 60 + (sm || 0);
+      const endM = (eh || 0) * 60 + (em || 0);
+      if (s.isOvernight || startM > endM) {
+        return currentMinutes >= startM || currentMinutes < endM;
+      }
+      return currentMinutes >= startM && currentMinutes <= endM;
+    });
+    return active || shifts[0];
+  }, [shifts, time]);
 
   // Live clock
   useEffect(() => {
@@ -71,10 +93,14 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
             <span className="text-muted-foreground">{date}</span>
           </div>
 
-          {/* Live status */}
-          <div className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground px-2 py-1 rounded-lg bg-muted/50 border">
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-            <span className="font-medium">Shift A</span>
+          {/* Live active shift */}
+          <div 
+            className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground px-2.5 py-1 rounded-lg bg-muted/50 border hover:bg-muted transition-colors"
+            title={`Active Factory Shift: ${currentActiveShift?.startTime || '07:00'} - ${currentActiveShift?.endTime || '15:00'}`}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            <span className="font-bold text-foreground">{currentActiveShift?.shiftName || 'Shift A'}</span>
+            <span className="text-[10px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '07:00'}-{currentActiveShift?.endTime || '15:00'})</span>
           </div>
 
           <ThemeSwitcher />

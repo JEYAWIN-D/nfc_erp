@@ -41,8 +41,8 @@ export default function LoginPage() {
     >
       {/* Brand header with DASA logo */}
       <div className="flex items-center gap-3 pb-3 border-b border-border/40">
-        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-amber-500/20 border border-amber-500/30 flex items-center justify-center p-1.5 shadow-md shadow-amber-500/10">
-          <img src="/dasa-mark.png" alt="DASA Tech" className="w-full h-full object-contain drop-shadow" />
+        <div className="w-12 h-12 rounded-2xl bg-white border border-amber-400/50 flex items-center justify-center p-1.5 shadow-md shadow-amber-500/15 shrink-0">
+          <img src="/dasa-mark.png" alt="DASA Tech" className="w-full h-full object-contain" />
         </div>
         <div>
           <div className="text-xl font-black font-mono tracking-wider bg-gradient-to-r from-amber-400 via-orange-300 to-amber-200 bg-clip-text text-transparent uppercase">

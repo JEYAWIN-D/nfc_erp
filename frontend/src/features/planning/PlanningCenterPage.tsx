@@ -217,50 +217,147 @@ export default function PlanningCenterPage() {
     staleTime: 5000,
   });
 
-  // Auto-populate active plan from existing DB tasks if no local draft exists
+  // Auto-populate active plan from existing DB tasks for the selected shift if no local draft exists
   useEffect(() => {
-    if (!selectedOrderId || !existingTasks || existingTasks.length === 0) return;
+    if (!selectedOrderId || !existingTasks) return;
 
-    // Check if user already made in-progress edits in this browser session
-    const activeDraft = drafts[selectedOrderId];
+    const draftKey = `${selectedOrderId}_s${selectedShiftId}`;
+    const activeDraft = drafts[draftKey];
     if (activeDraft && activeDraft.selectedOperations && activeDraft.selectedOperations.length > 0) {
+      setSelectedOperations(activeDraft.selectedOperations);
+      setAssignments(activeDraft.assignments || {});
+      setPiecesPerBundle(activeDraft.piecesPerBundle || 12);
       return;
     }
 
-    const sortedTasks = [...existingTasks].sort((a: any, b: any) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0));
-    const opIds: number[] = [];
-    const newAssignments: Record<number, { machineId: number, workerId: number, roomId?: number | string, rowIndex?: number, positionIndex?: number }[]> = {};
+    // STRICT FILTER BY selectedShiftId: only load tasks planned for THIS shift!
+    const shiftTasks = existingTasks.filter((task: any) => Number(task.shiftId) === Number(selectedShiftId));
 
-    sortedTasks.forEach((task: any) => {
-      if (task.operationId && !opIds.includes(task.operationId)) {
-        opIds.push(task.operationId);
-      }
-      if (task.operationId) {
-        if (!newAssignments[task.operationId]) {
-          newAssignments[task.operationId] = [];
+    if (shiftTasks.length > 0) {
+      const sortedTasks = [...shiftTasks].sort((a: any, b: any) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0));
+      const opIds: number[] = [];
+      const newAssignments: Record<number, { machineId: number, workerId: number, roomId?: number | string, rowIndex?: number, positionIndex?: number }[]> = {};
+
+      sortedTasks.forEach((task: any) => {
+        if (task.operationId && !opIds.includes(task.operationId)) {
+          opIds.push(task.operationId);
         }
-        if (task.machineId && task.workerId) {
-          const already = newAssignments[task.operationId].some(
-            a => a.machineId === task.machineId && a.workerId === task.workerId
-          );
-          if (!already) {
-            newAssignments[task.operationId].push({
-              machineId: task.machineId,
-              workerId: task.workerId,
-              roomId: task.machine?.roomId,
-              rowIndex: task.machine?.rowIndex,
-              positionIndex: task.machine?.positionIndex,
-            });
+        if (task.operationId) {
+          if (!newAssignments[task.operationId]) {
+            newAssignments[task.operationId] = [];
+          }
+          if (task.machineId && task.workerId) {
+            const already = newAssignments[task.operationId].some(
+              a => a.machineId === task.machineId && a.workerId === task.workerId
+            );
+            if (!already) {
+              newAssignments[task.operationId].push({
+                machineId: task.machineId,
+                workerId: task.workerId,
+                roomId: task.machine?.roomId,
+                rowIndex: task.machine?.rowIndex,
+                positionIndex: task.machine?.positionIndex,
+              });
+            }
           }
         }
-      }
-    });
+      });
 
-    if (opIds.length > 0) {
       setSelectedOperations(opIds);
       setAssignments(newAssignments);
+    } else {
+      // Clean slate for this shift if no tasks exist
+      setSelectedOperations([]);
+      setAssignments({});
     }
-  }, [selectedOrderId, existingTasks, drafts]);
+  }, [selectedOrderId, selectedShiftId, existingTasks, drafts]);
+
+  // Handle switching shifts: persist current shift draft and switch to new shift draft/tasks
+  const handleSelectShift = (newShiftId: number) => {
+    if (selectedOrderId) {
+      const currentKey = `${selectedOrderId}_s${selectedShiftId}`;
+      const updatedDrafts = {
+        ...drafts,
+        [currentKey]: {
+          selectedOperations,
+          assignments,
+          piecesPerBundle: Number(piecesPerBundle) || 12
+        }
+      };
+      setDrafts(updatedDrafts);
+      try {
+        localStorage.setItem('planning_drafts', JSON.stringify(updatedDrafts));
+      } catch {}
+    }
+
+    setSelectedShiftId(newShiftId);
+
+    // Load next shift draft or tasks
+    const nextKey = `${selectedOrderId}_s${newShiftId}`;
+    const nextDraft = drafts[nextKey];
+
+    if (nextDraft && nextDraft.selectedOperations && nextDraft.selectedOperations.length > 0) {
+      setSelectedOperations(nextDraft.selectedOperations);
+      setAssignments(nextDraft.assignments || {});
+      setPiecesPerBundle(nextDraft.piecesPerBundle || 12);
+    } else {
+      const shiftTasks = (existingTasks || []).filter((task: any) => Number(task.shiftId) === Number(newShiftId));
+      if (shiftTasks.length > 0) {
+        const sortedTasks = [...shiftTasks].sort((a: any, b: any) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0));
+        const opIds: number[] = [];
+        const newAlloc: Record<number, any[]> = {};
+        sortedTasks.forEach((task: any) => {
+          if (task.operationId && !opIds.includes(task.operationId)) opIds.push(task.operationId);
+          if (task.operationId) {
+            if (!newAlloc[task.operationId]) newAlloc[task.operationId] = [];
+            if (task.machineId && task.workerId) {
+              const already = newAlloc[task.operationId].some(
+                a => a.machineId === task.machineId && a.workerId === task.workerId
+              );
+              if (!already) {
+                newAlloc[task.operationId].push({
+                  machineId: task.machineId,
+                  workerId: task.workerId,
+                  roomId: task.machine?.roomId,
+                  rowIndex: task.machine?.rowIndex,
+                  positionIndex: task.machine?.positionIndex,
+                });
+              }
+            }
+          }
+        });
+        setSelectedOperations(opIds);
+        setAssignments(newAlloc);
+      } else {
+        setSelectedOperations([]);
+        setAssignments({});
+      }
+    }
+    setActiveOperationId(null);
+    setExpandedOperationId(null);
+  };
+
+  const handleCopyOperationsFromShift = (sourceShiftId: number) => {
+    const sourceKey = `${selectedOrderId}_s${sourceShiftId}`;
+    const sourceDraft = drafts[sourceKey];
+    let sourceOpIds: number[] = [];
+    if (sourceDraft && sourceDraft.selectedOperations.length > 0) {
+      sourceOpIds = [...sourceDraft.selectedOperations];
+    } else {
+      const sourceTasks = (existingTasks || []).filter((t: any) => Number(t.shiftId) === Number(sourceShiftId));
+      sourceOpIds = [...new Set(sourceTasks.map((t: any) => Number(t.operationId)).filter(Boolean))] as number[];
+    }
+
+    if (sourceOpIds.length === 0) {
+      toast.error("Source shift has no operations to copy.");
+      return;
+    }
+
+    setSelectedOperations(sourceOpIds);
+    setAssignments({}); // reset assignments for this shift so user allocates workers/machines for this shift
+    const sourceShiftName = activeShifts.find((s: any) => Number(s.id) === sourceShiftId)?.shiftName || `Shift ${sourceShiftId}`;
+    toast.success(`Copied ${sourceOpIds.length} operations from ${sourceShiftName}. Allocate workers & machines for this shift.`);
+  };
 
   // Auto-select initial order if none selected
   useEffect(() => {
@@ -277,22 +374,60 @@ export default function PlanningCenterPage() {
 
   const handleSelectOrder = (id: string) => {
     if (selectedOrderId) {
-      setDrafts(prev => ({
-        ...prev,
-        [selectedOrderId]: {
+      const currentKey = `${selectedOrderId}_s${selectedShiftId}`;
+      const updatedDrafts = {
+        ...drafts,
+        [currentKey]: {
           selectedOperations,
           assignments: assignments as any,
           piecesPerBundle: Number(piecesPerBundle) || 12
         } as any
-      }));
+      };
+      setDrafts(updatedDrafts);
+      try {
+        localStorage.setItem('planning_drafts', JSON.stringify(updatedDrafts));
+      } catch {}
     }
 
-    const nextDraft = drafts[id];
+    const nextKey = `${id}_s${selectedShiftId}`;
+    const nextDraft = drafts[nextKey];
     
     setSelectedOrderId(id);
-    setAssignments(nextDraft?.assignments || {});
-    setPiecesPerBundle(nextDraft?.piecesPerBundle || 12);
-    setSelectedOperations(nextDraft?.selectedOperations || []);
+    localStorage.setItem('planning_selected_order', JSON.stringify(id));
+
+    if (nextDraft && nextDraft.selectedOperations && nextDraft.selectedOperations.length > 0) {
+      setAssignments(nextDraft?.assignments || {});
+      setPiecesPerBundle(nextDraft?.piecesPerBundle || 12);
+      setSelectedOperations(nextDraft?.selectedOperations || []);
+    } else {
+      // Check existingTasks for this order and shift
+      const shiftTasks = (existingTasks || []).filter((task: any) => Number(task.productionOrderId) === Number(id) && Number(task.shiftId) === Number(selectedShiftId));
+      if (shiftTasks.length > 0) {
+        const sortedTasks = [...shiftTasks].sort((a: any, b: any) => (a.sequenceOrder ?? 0) - (b.sequenceOrder ?? 0));
+        const opIds: number[] = [];
+        const newAlloc: Record<number, any[]> = {};
+        sortedTasks.forEach((task: any) => {
+          if (task.operationId && !opIds.includes(task.operationId)) opIds.push(task.operationId);
+          if (task.operationId) {
+            if (!newAlloc[task.operationId]) newAlloc[task.operationId] = [];
+            if (task.machineId && task.workerId) {
+              newAlloc[task.operationId].push({
+                machineId: task.machineId,
+                workerId: task.workerId,
+                roomId: task.machine?.roomId,
+                rowIndex: task.machine?.rowIndex,
+                positionIndex: task.machine?.positionIndex,
+              });
+            }
+          }
+        });
+        setSelectedOperations(opIds);
+        setAssignments(newAlloc);
+      } else {
+        setSelectedOperations([]);
+        setAssignments({});
+      }
+    }
     setActiveOperationId(null);
     setExpandedOperationId(null);
   };
@@ -828,7 +963,7 @@ export default function PlanningCenterPage() {
                     <span className="text-white/60 font-semibold">Shift:</span>
                     <select
                       value={selectedShiftId}
-                      onChange={(e) => setSelectedShiftId(Number(e.target.value))}
+                      onChange={(e) => handleSelectShift(Number(e.target.value))}
                       className="bg-transparent text-white font-bold outline-none cursor-pointer"
                     >
                       {activeShifts.map((s: any) => (
@@ -875,6 +1010,47 @@ export default function PlanningCenterPage() {
                     {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
                   </button>
+                </div>
+
+                {/* Shift Quick Switch Tabs */}
+                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-white/10 w-full overflow-x-auto pb-1 custom-scrollbar">
+                  <span className="text-[11px] font-bold text-white/50 uppercase tracking-wider shrink-0 flex items-center gap-1.5 mr-1">
+                    <Clock className="w-3.5 h-3.5 text-emerald-400" /> Shifts:
+                  </span>
+                  {activeShifts.map((s: any) => {
+                    const isSelected = Number(s.id) === Number(selectedShiftId);
+                    const shiftTaskCount = (existingTasks || []).filter((t: any) => Number(t.shiftId) === Number(s.id)).length;
+                    const shiftDraft = drafts[`${selectedOrderId}_s${s.id}`];
+                    const opCount = isSelected 
+                      ? selectedOperations.length 
+                      : (shiftDraft?.selectedOperations?.length ?? shiftTaskCount);
+
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => handleSelectShift(Number(s.id))}
+                        className={cn(
+                          "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 border cursor-pointer",
+                          isSelected
+                            ? "bg-emerald-500/25 text-emerald-300 border-emerald-500/60 shadow-lg shadow-emerald-950/40 ring-1 ring-emerald-500/30"
+                            : "bg-zinc-800/80 hover:bg-zinc-800 text-white/70 hover:text-white border-white/10"
+                        )}
+                      >
+                        <span className="flex items-center gap-1.5">
+                          {isSelected && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />}
+                          <span>{s.shiftName}</span>
+                        </span>
+                        <span className="text-[10px] font-mono text-white/40">({s.startTime}-{s.endTime})</span>
+                        <span className={cn(
+                          "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
+                          opCount > 0 ? "bg-emerald-500/30 text-emerald-200 border border-emerald-500/40" : "bg-white/10 text-white/40"
+                        )}>
+                          {opCount} {opCount === 1 ? 'operation' : 'operations'}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -929,13 +1105,46 @@ export default function PlanningCenterPage() {
               
               {/* Step 1: Operation Routing & Allocation */}
               <section className="bg-zinc-900 border border-white/10 rounded-2xl p-6">
-                <div className="flex items-center gap-3 mb-6">
-                  <div className="bg-emerald-500/20 text-emerald-400 p-2 rounded-lg"><CheckSquare className="w-5 h-5" /></div>
-                  <div>
-                    <h2 className="text-lg font-bold">1. Define Operation Routing & Allocate</h2>
-                    <p className="text-xs text-white/50">Select operations and allocate workers & machines immediately</p>
+                <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
+                  <div className="flex items-center gap-3">
+                    <div className="bg-emerald-500/20 text-emerald-400 p-2 rounded-lg"><CheckSquare className="w-5 h-5" /></div>
+                    <div>
+                      <h2 className="text-lg font-bold">1. Define Operation Routing &amp; Allocate</h2>
+                      <p className="text-xs text-white/50">
+                        Configuring for Shift: <strong className="text-emerald-400">{activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> ({activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.startTime || '07:00'} - {activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.endTime || '15:00'})
+                      </p>
+                    </div>
+                  </div>
+                  <div className="text-xs bg-zinc-800/80 border border-white/10 px-3 py-1.5 rounded-lg text-white/70">
+                    <span className="font-semibold text-emerald-300">{selectedOperations.length}</span> operations active in this shift
                   </div>
                 </div>
+
+                {/* Helper banner when this shift has no operations yet */}
+                {selectedOperations.length === 0 && (
+                  <div className="mb-6 p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                    <div className="flex items-center gap-2.5 text-xs text-amber-300">
+                      <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+                      <span>
+                        <strong>{activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> currently has no operations planned. Add operations below, or copy an existing routing sequence:
+                      </span>
+                    </div>
+                    {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
+                      <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                        {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).map((s: any) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            onClick={() => handleCopyOperationsFromShift(Number(s.id))}
+                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all cursor-pointer"
+                          >
+                            Copy from {s.shiftName}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
                 
                 {/* Two-panel: pick operations on left, ordered steps on right */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

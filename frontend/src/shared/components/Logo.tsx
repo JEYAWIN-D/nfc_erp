@@ -47,20 +47,20 @@ export function Logo({
 
   return (
     <div className={cn("flex items-center gap-2.5 select-none", className)}>
-      {/* DASA Tech Emblem Mark Container */}
+      {/* DASA Tech Emblem Mark Container (crisp white backing for 100% contrast & visibility) */}
       <div
         className={cn(
-          "relative flex-shrink-0 rounded-xl bg-gradient-to-br from-amber-500/15 via-orange-500/10 to-red-500/15 border border-amber-500/30 flex items-center justify-center shadow-md shadow-amber-500/10 backdrop-blur-sm transition-transform duration-200 hover:scale-105",
+          "relative flex-shrink-0 rounded-xl bg-white border border-amber-400/60 flex items-center justify-center shadow-md shadow-amber-500/20 transition-transform duration-200 hover:scale-105",
           markDimensions
         )}
       >
         <img
           src="/dasa-mark.png"
           alt="DASA Tech"
-          className="w-full h-full object-contain filter drop-shadow-[0_2px_6px_rgba(217,119,6,0.35)]"
+          className="w-full h-full object-contain"
         />
         {/* Live System Indicator */}
-        <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-emerald-400 rounded-full ring-2 ring-background animate-pulse" />
+        <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-500 rounded-full ring-2 ring-background animate-pulse" />
       </div>
 
       {/* Brand Typography */}
@@ -111,25 +111,25 @@ export function Logo({
 export function DasaBrandSplash({ className }: { className?: string }) {
   return (
     <div className={cn("flex flex-col items-center text-center", className)}>
-      {/* High-res tight DASA Tech logo */}
-      <div className="relative p-3.5 rounded-3xl bg-gradient-to-b from-amber-500/15 via-zinc-900/60 to-zinc-950/80 border border-amber-500/30 shadow-2xl shadow-amber-500/15 backdrop-blur-md">
+      {/* High-res DASA Tech logo on crisp white card for 100% contrast */}
+      <div className="relative p-5 rounded-3xl bg-white shadow-2xl shadow-amber-500/25 border-2 border-amber-400/40 flex items-center justify-center">
         <img
-          src="/dasa-logo-tight.png"
+          src="/dasa-logo.png"
           alt="DASA TECH Software Solutions"
-          className="h-24 md:h-28 w-auto object-contain drop-shadow-[0_8px_25px_rgba(245,158,11,0.35)]"
+          className="h-24 md:h-32 w-auto object-contain"
         />
       </div>
 
       {/* App branding */}
-      <div className="mt-5 flex flex-col items-center">
-        <h1 className="text-3xl md:text-4xl font-black tracking-widest uppercase font-mono bg-gradient-to-r from-amber-300 via-orange-300 to-amber-400 bg-clip-text text-transparent drop-shadow-md">
+      <div className="mt-6 flex flex-col items-center">
+        <h1 className="text-4xl md:text-5xl font-black tracking-widest uppercase font-mono bg-gradient-to-r from-amber-300 via-orange-300 to-amber-400 bg-clip-text text-transparent drop-shadow-md">
           TEXNEX
         </h1>
-        <p className="text-xs md:text-sm font-bold tracking-[0.3em] text-slate-300 uppercase mt-1">
+        <p className="text-sm md:text-base font-bold tracking-[0.35em] text-slate-200 uppercase mt-1">
           smart garments
         </p>
-        <div className="mt-2.5 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold tracking-wider text-amber-400 uppercase shadow-inner">
-          Powered by DASA
+        <div className="mt-3 px-4 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-xs font-black tracking-wider text-amber-300 uppercase shadow-inner">
+          Powered by DASA Tech Software Solutions
         </div>
       </div>
     </div>

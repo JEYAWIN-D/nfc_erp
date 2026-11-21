@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { X, Printer, ShieldCheck, Download, Layers, Calendar, Clock, FileText, CheckCircle2 } from 'lucide-react';
 import { useQCAllocations } from '@/features/qc/hooks/useQCData';
 import { useShifts } from '@/features/shift/hooks/useShifts';
@@ -26,7 +26,12 @@ export function ProductionPlanPrintModal({
 
   const orderId = order ? Number(order.id) : 0;
   const { data: allocations = [] } = useQCAllocations({ productionOrderId: orderId });
-  const activeAllocations = allocations.filter((a) => a.status === 'ACTIVE');
+  const [shiftFilter, setShiftFilter] = useState<'current' | 'all'>('current');
+  const activeAllocations = useMemo(() => {
+    const all = allocations.filter((a) => a.status === 'ACTIVE');
+    if (shiftFilter === 'all' || !selectedShiftId) return all;
+    return all.filter((a) => Number(a.shiftId) === Number(selectedShiftId));
+  }, [allocations, shiftFilter, selectedShiftId]);
 
   if (!isOpen || !order) return null;
 
@@ -77,6 +82,28 @@ export function ProductionPlanPrintModal({
           </div>
 
           <div className="flex items-center gap-3">
+            {/* Shift Filter for QC Print */}
+            <div className="flex items-center bg-zinc-900 border border-white/10 rounded-xl p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setShiftFilter('current')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                  shiftFilter === 'current' ? 'bg-purple-600 text-white' : 'text-white/50 hover:text-white'
+                }`}
+              >
+                {currentShift?.shiftName || 'Current Shift'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShiftFilter('all')}
+                className={`px-2.5 py-1 rounded-lg font-bold transition-all ${
+                  shiftFilter === 'all' ? 'bg-purple-600 text-white' : 'text-white/50 hover:text-white'
+                }`}
+              >
+                All Shifts
+              </button>
+            </div>
+
             {/* Paper Size selector */}
             <div className="flex items-center bg-zinc-900 border border-white/10 rounded-xl p-1 text-xs">
               <button

@@ -71,7 +71,16 @@ export function QCStaffAllocationSection({
   const [transferringAllocation, setTransferringAllocation] = useState<QCStaffAllocation | null>(null);
   const [isHistoryModalOpen, setIsHistoryModalOpen] = useState(false);
 
-  const activeAllocations = allocations.filter((a) => a.status === 'ACTIVE');
+  const [shiftFilter, setShiftFilter] = useState<'current' | 'all'>('current');
+
+  const activeAllocations = useMemo(() => {
+    const all = allocations.filter((a) => a.status === 'ACTIVE');
+    if (shiftFilter === 'all' || !selectedShiftId) return all;
+    return all.filter((a) => Number(a.shiftId) === Number(selectedShiftId));
+  }, [allocations, shiftFilter, selectedShiftId]);
+
+  const allActiveAllocationsCount = useMemo(() => allocations.filter((a) => a.status === 'ACTIVE').length, [allocations]);
+  const currentShiftAllocationsCount = useMemo(() => allocations.filter((a) => a.status === 'ACTIVE' && Number(a.shiftId) === Number(selectedShiftId)).length, [allocations, selectedShiftId]);
 
   // Compute planned locations & coverage metrics
   const locationSummary = useMemo(() => {
@@ -150,6 +159,32 @@ export function QCStaffAllocationSection({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto">
+            {/* Shift Filter Pill Buttons */}
+            <div className="flex items-center gap-1 bg-zinc-950 p-1 rounded-xl border border-white/10 text-xs">
+              <button
+                type="button"
+                onClick={() => setShiftFilter('current')}
+                className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                  shiftFilter === 'current'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-white/50 hover:text-white'
+                }`}
+              >
+                {currentShift?.shiftName || 'Current Shift'} ({currentShiftAllocationsCount})
+              </button>
+              <button
+                type="button"
+                onClick={() => setShiftFilter('all')}
+                className={`px-3 py-1 rounded-lg font-bold transition-all ${
+                  shiftFilter === 'all'
+                    ? 'bg-purple-600 text-white shadow-sm'
+                    : 'text-white/50 hover:text-white'
+                }`}
+              >
+                All Shifts ({allActiveAllocationsCount})
+              </button>
+            </div>
+
             {onOpenPrint && (
               <button
                 onClick={onOpenPrint}

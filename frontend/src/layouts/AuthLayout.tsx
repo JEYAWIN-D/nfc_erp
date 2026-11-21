@@ -25,14 +25,14 @@ export function AuthLayout() {
             transition={{ delay: 0.3 }}
           >
             {/* DASA Tech enterprise banner */}
-            <div className="mb-6 flex items-center gap-4 px-4 py-2.5 rounded-2xl bg-amber-500/10 border border-amber-500/25 backdrop-blur-md w-fit shadow-lg shadow-amber-950/20">
+            <div className="mb-6 flex items-center gap-4 px-4 py-2.5 rounded-2xl bg-white border border-amber-400/50 w-fit shadow-xl shadow-amber-950/30">
               <img
                 src="/dasa-logo-tight.png"
                 alt="DASA TECH"
                 className="h-8 w-auto object-contain"
               />
-              <div className="h-5 w-px bg-amber-500/30" />
-              <span className="text-[11px] font-bold text-amber-300 tracking-wider uppercase font-mono">
+              <div className="h-5 w-px bg-zinc-300" />
+              <span className="text-[11px] font-bold text-zinc-900 tracking-wider uppercase font-mono">
                 Apparel MES &amp; ERP
               </span>
             </div>
