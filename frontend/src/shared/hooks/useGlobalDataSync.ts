@@ -82,6 +82,8 @@ export function useGlobalDataSync() {
     socketService.on('attendance.updated', handleAttendanceChange);
     socketService.on('attendance.in', handleAttendanceChange);
     socketService.on('attendance.out', handleAttendanceChange);
+    socketService.on('iot.operator.verified', handleAttendanceChange);
+    socketService.on('iot.operator.logged_out', handleAttendanceChange);
 
     socketService.on('machine.updated', handleMachineChange);
     socketService.on('machine.running', handleMachineChange);
@@ -89,6 +91,7 @@ export function useGlobalDataSync() {
     socketService.on('machine.online', handleMachineChange);
     socketService.on('machine.offline', handleMachineChange);
     socketService.on('machine.created', handleMachineChange);
+    socketService.on('iot.signal', handleMachineChange);
 
     socketService.on('assignment.created', handleAssignmentChange);
     socketService.on('assignment.updated', handleAssignmentChange);
@@ -99,6 +102,7 @@ export function useGlobalDataSync() {
     socketService.on('bundle.started', handleBundleChange);
     socketService.on('bundle.completed', handleBundleChange);
     socketService.on('bundle.transferred', handleBundleChange);
+    socketService.on('iot.bundle.scanned', handleBundleChange);
 
     socketService.on('qc.completed', handleBundleChange);
     socketService.on('qc.failed', handleBundleChange);
@@ -119,6 +123,8 @@ export function useGlobalDataSync() {
       socketService.off('attendance.updated', handleAttendanceChange);
       socketService.off('attendance.in', handleAttendanceChange);
       socketService.off('attendance.out', handleAttendanceChange);
+      socketService.off('iot.operator.verified', handleAttendanceChange);
+      socketService.off('iot.operator.logged_out', handleAttendanceChange);
 
       socketService.off('machine.updated', handleMachineChange);
       socketService.off('machine.running', handleMachineChange);
@@ -126,6 +132,7 @@ export function useGlobalDataSync() {
       socketService.off('machine.online', handleMachineChange);
       socketService.off('machine.offline', handleMachineChange);
       socketService.off('machine.created', handleMachineChange);
+      socketService.off('iot.signal', handleMachineChange);
 
       socketService.off('assignment.created', handleAssignmentChange);
       socketService.off('assignment.updated', handleAssignmentChange);
@@ -136,6 +143,7 @@ export function useGlobalDataSync() {
       socketService.off('bundle.started', handleBundleChange);
       socketService.off('bundle.completed', handleBundleChange);
       socketService.off('bundle.transferred', handleBundleChange);
+      socketService.off('iot.bundle.scanned', handleBundleChange);
 
       socketService.off('qc.completed', handleBundleChange);
       socketService.off('qc.failed', handleBundleChange);
