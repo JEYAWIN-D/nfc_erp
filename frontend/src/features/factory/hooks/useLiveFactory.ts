@@ -137,12 +137,37 @@ export function useLiveFactory() {
       loadSnapshot();
     });
 
+    socket.on('machine.updated', () => {
+      loadSnapshot();
+    });
+
+    socket.on('attendance.in', () => {
+      loadSnapshot();
+    });
+
+    socket.on('attendance.out', () => {
+      loadSnapshot();
+    });
+
+    socket.on('iot.operator.verified', () => {
+      loadSnapshot();
+    });
+
+    socket.on('iot.bundle.scanned', () => {
+      loadSnapshot();
+    });
+
     return () => {
       mountedRef.current = false;
       clearInterval(interval);
       socket.off('connect');
       socket.off('disconnect');
       socket.off('machine.status_changed');
+      socket.off('machine.updated');
+      socket.off('attendance.in');
+      socket.off('attendance.out');
+      socket.off('iot.operator.verified');
+      socket.off('iot.bundle.scanned');
       socket.off('factory.ticker');
       socket.off('bundle.updated');
     };
