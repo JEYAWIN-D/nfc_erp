@@ -10,9 +10,11 @@ const ctrl = new IotController();
 // ==========================================
 // 1. HARDWARE INGRESS (No Auth required for edge IoT devices)
 // ==========================================
+router.post('/tap', ctrl.handleTap.bind(ctrl));
 router.post('/scan', ctrl.handleScan.bind(ctrl));
 router.post('/signal', iotMonitoringController.handleSignal.bind(iotMonitoringController));
 router.post('/command/:commandUuid/ack', iotMonitoringController.acknowledgeCommand.bind(iotMonitoringController));
+router.post('/reprocess', ctrl.reprocessPending.bind(ctrl));
 
 // ==========================================
 // 2. CENTRAL IOT COMMUNICATION MONITORING
