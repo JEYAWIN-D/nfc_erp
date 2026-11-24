@@ -20,7 +20,7 @@ export function ProductionOrderDetailsDrawer() {
   const store = useProductionOrderStore();
   const { orders, isLoading } = useProductionOrders();
   
-  const order = orders.find(o => o.id === store.selectedOrderId);
+  const order = (orders || []).find(o => String(o.id) === String(store.selectedOrderId));
 
   return (
     <AnimatePresence>
@@ -57,7 +57,18 @@ export function ProductionOrderDetailsDrawer() {
                   {order.customerName} - {order.styleNumber}
                 </p>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    navigate(`/production-orders/${order.id}/traceability`);
+                    store.setDrawerOpen(false);
+                  }}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 hover:border-emerald-500/40 rounded-lg transition-colors cursor-pointer"
+                  title="Open Full Traceability & Intelligence"
+                >
+                  <Activity className="w-3.5 h-3.5" />
+                  <span>Traceability</span>
+                </button>
                 <button
                   onClick={() => {
                     localStorage.setItem('planning_selected_order', JSON.stringify(String(order.id)));

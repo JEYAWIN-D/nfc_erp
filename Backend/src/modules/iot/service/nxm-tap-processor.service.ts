@@ -259,9 +259,13 @@ export class NxmTapProcessorService {
       }
 
       if (!targetBundleId) {
-        // Fallback to active bundle on this machine
+        // Fallback to active/recent bundle on this machine
         const activeBundle = await prisma.bundle.findFirst({
-          where: { currentMachineId: machine.id, status: { in: ['IN_PROGRESS', 'CREATED', 'WAITING'] } }
+          where: {
+            currentMachineId: machine.id,
+            status: { in: ['IN_PROGRESS', 'CREATED', 'WAITING', 'REWORK', 'QC_COMPLETED', 'HOLD', 'COMPLETED'] }
+          },
+          orderBy: { updatedAt: 'desc' }
         });
         if (activeBundle) targetBundleId = activeBundle.id;
       }
@@ -271,6 +275,18 @@ export class NxmTapProcessorService {
         if (b) {
           productionOrderId = b.productionOrderId;
           operationId = b.currentOperationId;
+        }
+      }
+
+      // If productionOrderId still not resolved, check active tasks on this machine
+      if (!productionOrderId) {
+        const activeTask = await prisma.productionTask.findFirst({
+          where: { machineId: machine.id },
+          orderBy: { updatedAt: 'desc' }
+        });
+        if (activeTask) {
+          productionOrderId = activeTask.productionOrderId;
+          if (!operationId) operationId = activeTask.operationId;
         }
       }
 
@@ -288,7 +304,7 @@ export class NxmTapProcessorService {
           firstTapTime: tapTime,
           status: 'ACTIVE',
           idempotencyKey: eventId,
-          shiftId: qcStaff.assignedShiftId || shiftId
+          shiftId: shiftId || qcStaff.assignedShiftId || 1
         }
       });
 

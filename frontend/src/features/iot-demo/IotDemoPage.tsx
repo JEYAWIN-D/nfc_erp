@@ -63,9 +63,12 @@ export default function IotDemoPage() {
   // Filter tasks strictly for current order & selected operation ('ALL' or specific op)
   const activeOpId = activeOperationId ?? 'ALL';
 
+  const taskList = Array.isArray(tasks) ? tasks : [];
+  const bundleList = Array.isArray(bundles) ? bundles : [];
+
   const activeTasks = activeOpId === 'ALL'
-    ? tasks.filter((t: any) => !selectedOrderId || t.productionOrderId === selectedOrderId)
-    : tasks.filter((t: any) => t.operationId === activeOpId && (!selectedOrderId || t.productionOrderId === selectedOrderId));
+    ? taskList.filter((t: any) => !selectedOrderId || t.productionOrderId === selectedOrderId)
+    : taskList.filter((t: any) => t.operationId === activeOpId && (!selectedOrderId || t.productionOrderId === selectedOrderId));
 
   // Extract assigned workers & machines from tasks and activeAssignments
   const assignedWorkerMap = new Map<number, any>();
@@ -122,11 +125,11 @@ export default function IotDemoPage() {
     (m) => m.status === 'ACTIVE' || (m.status as string) === 'running'
   ).length;
 
-  const completedBundlesCount = bundles.filter(
+  const completedBundlesCount = bundleList.filter(
     (b: any) => b.status === 'COMPLETED' || b.status === 'QC_COMPLETED'
   ).length;
 
-  const totalCompletedPcs = bundles.reduce((acc: number, b: any) => acc + (b.completedQuantity || 0), 0);
+  const totalCompletedPcs = bundleList.reduce((acc: number, b: any) => acc + (b.completedQuantity || 0), 0);
   const totalTargetPcs = selectedOrder?.plannedQuantity || selectedOrder?.targetQuantity || 100;
   const completionPercent = Math.min(100, Math.round((totalCompletedPcs / totalTargetPcs) * 100));
 
@@ -438,10 +441,10 @@ export default function IotDemoPage() {
                   {assignedWorkersList.map((w: any) => {
                     const latestAttendance = getLatestWorkerAttendance(w.id);
                     const isCheckedIn = latestAttendance?.attendanceType === 'IN';
-                    const matchingTask = activeTasks.find((t: any) => t.workerId === w.id);
+                    const matchingTask = (activeTasks || []).find((t: any) => t.workerId === w.id);
                     const orderStatus = (selectedOrder as any)?.status;
                     const orderIsCompleted = orderStatus === 'QC' || orderStatus === 'qc' || orderStatus === 'COMPLETED' || orderStatus === 'completed' || matchingTask?.status === 'COMPLETED';
-                    const activeWorkerBundle = bundles.find((b: any) => b.currentWorkerId === w.id && b.status === 'IN_PROGRESS');
+                    const activeWorkerBundle = bundleList.find((b: any) => b.currentWorkerId === w.id && b.status === 'IN_PROGRESS');
 
                     return (
                       <WorkerDemoCard
@@ -481,9 +484,9 @@ export default function IotDemoPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
                   {assignedMachinesList.map((m: any) => {
                     const isRunning = m.status === 'ACTIVE' || (m.status as string) === 'running';
-                    const assignedWorker = activeTasks.find((t: any) => t.machineId === m.id)?.worker
-                      || activeAssignments.find((a: any) => a.machineId === m.id)?.worker
-                      || tasks.find((t: any) => t.machineId === m.id)?.worker;
+                    const assignedWorker = (activeTasks || []).find((t: any) => t.machineId === m.id)?.worker
+                      || (activeAssignments || []).find((a: any) => a.machineId === m.id)?.worker
+                      || (taskList || []).find((t: any) => t.machineId === m.id)?.worker;
 
                     const workerLatestAttendance = assignedWorker ? getLatestWorkerAttendance(assignedWorker.id) : null;
                     const isWorkerPresent = workerLatestAttendance?.attendanceType === 'IN';
@@ -557,10 +560,10 @@ export default function IotDemoPage() {
         isOpen={!!activeModalWorker}
         onClose={() => setActiveModalWorker(null)}
         latestAttendance={activeModalWorker ? getLatestWorkerAttendance(activeModalWorker.id) : null}
-        operationName={activeTasks.find((t: any) => t.workerId === activeModalWorker?.id)?.operation?.operationName}
-        machineCode={activeTasks.find((t: any) => t.workerId === activeModalWorker?.id)?.machine?.machineCode}
-        activeBundles={bundles.filter((b: any) => b.currentWorkerId === activeModalWorker?.id && b.status === 'IN_PROGRESS')}
-        availableBundles={bundles.filter((b: any) => {
+        operationName={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.operation?.operationName}
+        machineCode={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.machine?.machineCode}
+        activeBundles={bundleList.filter((b: any) => b.currentWorkerId === activeModalWorker?.id && b.status === 'IN_PROGRESS')}
+        availableBundles={bundleList.filter((b: any) => {
           if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || b.status === 'CLOSED') {
             return false;
           }

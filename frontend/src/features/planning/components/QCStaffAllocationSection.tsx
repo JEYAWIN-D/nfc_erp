@@ -92,7 +92,7 @@ export function QCStaffAllocationSection({
     });
   }, [assignments, operations, allMachines, floors]);
 
-  const currentShift = shifts.find((s: any) => Number(s.id) === selectedShiftId);
+  const currentShift = (shifts || []).find((s: any) => Number(s.id) === selectedShiftId);
 
   // Compute coverage of planned positions
   const coveredPositionsSet = useMemo(() => {

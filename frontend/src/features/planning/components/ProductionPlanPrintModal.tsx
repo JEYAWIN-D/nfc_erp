@@ -22,7 +22,7 @@ export function ProductionPlanPrintModal({
 }: ProductionPlanPrintModalProps) {
   const [paperFormat, setPaperFormat] = useState<'A4_LANDSCAPE' | 'A4_PORTRAIT' | 'A3_LANDSCAPE'>('A4_LANDSCAPE');
   const { data: shifts = [] } = useShifts();
-  const currentShift = shifts.find((s: any) => Number(s.id) === selectedShiftId) || shifts[0];
+  const currentShift = (shifts || []).find((s: any) => Number(s.id) === selectedShiftId) || (shifts || [])[0];
 
   const orderId = order ? Number(order.id) : 0;
   const { data: allocations = [] } = useQCAllocations({ productionOrderId: orderId });

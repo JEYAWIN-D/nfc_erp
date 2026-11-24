@@ -86,7 +86,7 @@ export function QCInspectionScreen() {
   // Sync selected allocation card to input
   useEffect(() => {
     if (selectedAllocationId) {
-      const alloc = allocations.find((a) => a.id === selectedAllocationId);
+      const alloc = (allocations || []).find((a) => a.id === selectedAllocationId);
       if (alloc?.qcStaff?.nfcCardId) {
         setCardIdInput(alloc.qcStaff.nfcCardId);
       }
@@ -328,7 +328,7 @@ export function QCInspectionScreen() {
       defectList.map((d) => {
         if (d.id !== id) return d;
         if (field === 'categoryId') {
-          const cat = categories.find((c) => c.id === Number(value));
+          const cat = (categories || []).find((c) => c.id === Number(value));
           return { ...d, categoryId: Number(value), defectName: cat ? cat.name : d.defectName };
         }
         return { ...d, [field]: value };

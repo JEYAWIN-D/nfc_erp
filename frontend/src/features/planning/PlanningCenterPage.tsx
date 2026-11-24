@@ -178,22 +178,22 @@ export default function PlanningCenterPage() {
   const [orderQueueFilter, setOrderQueueFilter] = useState<'ALL' | 'UNPLANNED' | 'ACTIVE'>('ALL');
 
   const pendingOrders = useMemo(() => {
-    return orders.filter(o => o.status === "planned" || (o.status as string) === 'PLANNED' || (o.status as string) === 'DRAFT' || (o.status as string) === 'draft');
+    return (orders || []).filter(o => o.status === "planned" || (o.status as string) === 'PLANNED' || (o.status as string) === 'DRAFT' || (o.status as string) === 'draft');
   }, [orders]);
 
   const activeOrders = useMemo(() => {
-    return orders.filter(o => o.status === "running" || o.status === "ready_for_production" || o.status === "in_progress" || o.status === "qc");
+    return (orders || []).filter(o => o.status === "running" || o.status === "ready_for_production" || o.status === "in_progress" || o.status === "qc");
   }, [orders]);
 
   const visibleOrders = useMemo(() => {
     if (orderQueueFilter === 'UNPLANNED') return pendingOrders;
     if (orderQueueFilter === 'ACTIVE') return activeOrders;
-    return orders.filter(o => o.status !== 'completed' && o.status !== 'closed');
+    return (orders || []).filter(o => o.status !== 'completed' && o.status !== 'closed');
   }, [orders, pendingOrders, activeOrders, orderQueueFilter]);
 
   const selectedOrder = useMemo(() => {
     if (!selectedOrderId) return undefined;
-    return orders.find(o => String(o.id) === String(selectedOrderId));
+    return (orders || []).find(o => String(o.id) === String(selectedOrderId));
   }, [orders, selectedOrderId]);
 
   const isRunningOrPlanned = useMemo(() => {
@@ -355,16 +355,16 @@ export default function PlanningCenterPage() {
 
     setSelectedOperations(sourceOpIds);
     setAssignments({}); // reset assignments for this shift so user allocates workers/machines for this shift
-    const sourceShiftName = activeShifts.find((s: any) => Number(s.id) === sourceShiftId)?.shiftName || `Shift ${sourceShiftId}`;
+    const sourceShiftName = (activeShifts || []).find((s: any) => Number(s.id) === sourceShiftId)?.shiftName || `Shift ${sourceShiftId}`;
     toast.success(`Copied ${sourceOpIds.length} operations from ${sourceShiftName}. Allocate workers & machines for this shift.`);
   };
 
   // Auto-select initial order if none selected
   useEffect(() => {
-    if (!loadingOrders && orders.length > 0) {
-      const exists = orders.some(o => String(o.id) === String(selectedOrderId));
+    if (!loadingOrders && (orders || []).length > 0) {
+      const exists = (orders || []).some(o => String(o.id) === String(selectedOrderId));
       if (!exists && !searchParams.get('orderId')) {
-        const first = orders.find(o => o.status === 'draft' || o.status === 'planned') || orders[0];
+        const first = (orders || []).find(o => o.status === 'draft' || o.status === 'planned') || (orders || [])[0];
         if (first) {
           handleSelectOrder(String(first.id));
         }
@@ -494,7 +494,7 @@ export default function PlanningCenterPage() {
 
       for(let i=0; i<requiredWorkers; i++) {
         // We find the next available qualified worker
-        const nextWorker = qualifiedWorkers.find(w => !usedWorkerIds.has(w.id));
+        const nextWorker = (qualifiedWorkers || []).find(w => !usedWorkerIds.has(w.id));
         let wId = null;
         if(nextWorker) {
           usedWorkerIds.add(nextWorker.id);
@@ -628,7 +628,7 @@ export default function PlanningCenterPage() {
     for (const a of cleanAssignments) {
       let finalMachineId = Number(a.machineId);
       let finalWorkerId = Number(a.workerId);
-      const opObj = operations.find(o => Number(o.id) === Number(a.operationId));
+      const opObj = (operations || []).find(o => Number(o.id) === Number(a.operationId));
       const op = (opObj as any)?.name || (opObj as any)?.operationName || `Operation #${a.operationId}`;
 
       // Machine conflict check
@@ -731,7 +731,7 @@ export default function PlanningCenterPage() {
     );
   }
 
-  const activeOp = activeOperationId ? operations.find(o => Number(o.id) === activeOperationId) : null;
+  const activeOp = activeOperationId ? (operations || []).find(o => Number(o.id) === activeOperationId) : null;
   const activeOpReqMinutes = activeOp && selectedOrder ? Math.ceil(selectedOrder.targetQuantity * (activeOp as any).smv) : 0;
 
   // Filter out resources already assigned to OTHER operations in this planning session
@@ -836,28 +836,30 @@ export default function PlanningCenterPage() {
         bundles={generatedBundles || []}
       />
 
-      <AllocationWizardModal 
-        isOpen={activeOperationId !== null}
-        onClose={() => setActiveOperationId(null)}
-        operationName={(activeOp as any)?.name || ""}
-        availableWorkers={filteredWorkers}
-        availableMachines={filteredMachines}
-        initialAllocations={activeOperationId ? (assignments[activeOperationId] || []) : []}
-        allAssignments={assignments}
-        activeOperationId={activeOperationId}
-        selectedOperations={selectedOperations}
-        requiredSkillId={(activeOp as any)?.requiredSkillId}
-        compatibleMachines={(activeOp as any)?.compatibleMachines}
-        onSave={(allocations) => {
-          if (activeOperationId) {
-            setAssignments(prev => ({
-              ...prev,
-              [activeOperationId]: allocations
-            }));
-            setActiveOperationId(null);
-          }
-        }}
-      />
+      {activeOperationId !== null && (
+        <AllocationWizardModal 
+          isOpen={activeOperationId !== null}
+          onClose={() => setActiveOperationId(null)}
+          operationName={(activeOp as any)?.name || ""}
+          availableWorkers={filteredWorkers}
+          availableMachines={filteredMachines}
+          initialAllocations={activeOperationId ? (assignments[activeOperationId] || []) : []}
+          allAssignments={assignments}
+          activeOperationId={activeOperationId}
+          selectedOperations={selectedOperations}
+          requiredSkillId={(activeOp as any)?.requiredSkillId}
+          compatibleMachines={(activeOp as any)?.compatibleMachines}
+          onSave={(allocations) => {
+            if (activeOperationId) {
+              setAssignments(prev => ({
+                ...prev,
+                [activeOperationId]: allocations
+              }));
+              setActiveOperationId(null);
+            }
+          }}
+        />
+      )}
 
       {/* Left Sidebar: PO Queue */}
       <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-white/10 bg-zinc-900/30 flex flex-col overflow-hidden flex-shrink-0 md:h-full h-[250px]">
@@ -1145,7 +1147,7 @@ export default function PlanningCenterPage() {
                     <div>
                       <h2 className="text-lg font-bold">1. Define Operation Routing &amp; Allocate</h2>
                       <p className="text-xs text-white/50">
-                        Configuring for Shift: <strong className="text-emerald-400">{activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> ({activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.startTime || '07:00'} - {activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.endTime || '15:00'})
+                        Configuring for Shift: <strong className="text-emerald-400">{(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> ({(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.startTime || '07:00'} - {(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.endTime || '15:00'})
                       </p>
                     </div>
                   </div>
@@ -1160,7 +1162,7 @@ export default function PlanningCenterPage() {
                     <div className="flex items-center gap-2.5 text-xs text-amber-300">
                       <Clock className="w-4 h-4 shrink-0 text-amber-400" />
                       <span>
-                        <strong>{activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> currently has no operations planned. Add operations below, or copy an existing routing sequence:
+                        <strong>{(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> currently has no operations planned. Add operations below, or copy an existing routing sequence:
                       </span>
                     </div>
                     {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
@@ -1230,7 +1232,7 @@ export default function PlanningCenterPage() {
                     ) : (
                       <div className="space-y-2">
                         {selectedOperations.map((opId, stepIdx) => {
-                          const op = operations.find(o => Number(o.id) === opId);
+                          const op = (operations || []).find(o => Number(o.id) === opId);
                           if (!op) return null;
                           const alloc = assignments[opId] || [];
                           return (

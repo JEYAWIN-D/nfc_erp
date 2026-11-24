@@ -27,8 +27,8 @@ export default function LiveFactoryPage() {
   const buildings = config?.buildings || [];
   const floors = buildings[0]?.floors || [];
 
-  const selectedFloor = floors.find(f => f.id === selectedFloorId) || floors[0];
-  const selectedRoom = selectedFloor?.rooms?.find(r => r.id === selectedRoomId);
+  const selectedFloor = (floors || []).find(f => f.id === selectedFloorId) || (floors || [])[0];
+  const selectedRoom = (selectedFloor?.rooms || []).find(r => r.id === selectedRoomId);
 
   const selectedFloorNumericId = selectedFloor 
     ? Number(selectedFloor.id.replace(/\D/g, '')) || selectedFloor.floorNumber || 1 
@@ -521,7 +521,7 @@ function RoomLayout({ room, search, hasRunningOrder }: { room: FactoryRoom, sear
   const rows = Array.from({ length: numRows }, (_, i) => {
     const prefix = ROW_PREFIXES[i] || `R${i + 1}`;
     const lineName = `Line ${prefix}`;
-    const roomLine = room.lines.find(l => l.lineNumber === i + 1);
+    const roomLine = (room?.lines || []).find(l => l.lineNumber === i + 1);
     const rowMachines = roomLine?.machines || [];
     const activeCountInRow = hasRunningOrder 
       ? rowMachines.filter(m => (m.status === 'running' || m.status === 'idle') && !!m.worker).length 
