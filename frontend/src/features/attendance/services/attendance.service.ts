@@ -103,6 +103,11 @@ export const attendanceService = {
     };
   },
 
+  async getWorkerAttendances(workerId: number | string) {
+    const { data } = await apiClient.get<{ success: boolean; data: AttendanceAPIResponse[] }>(`/attendance/worker/${workerId}`);
+    return data.data;
+  },
+
   async tapAttendance(payload: { nfcCardId: string; terminalId: number; machineId?: number; attendanceType: string }) {
     const { data } = await apiClient.post<{ success: boolean; data: AttendanceAPIResponse }>('/attendance/tap', payload);
     return data.data;

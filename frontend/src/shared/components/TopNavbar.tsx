@@ -26,11 +26,12 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
 
   // Dynamically determine current active shift from current clock time
   const currentActiveShift = useMemo(() => {
-    if (!shifts || shifts.length === 0) return { shiftName: "Shift A", shiftCode: "SH-A", startTime: "07:00", endTime: "15:00" };
+    const shiftList = Array.isArray(shifts) ? shifts : [];
+    if (shiftList.length === 0) return { shiftName: "Shift A", shiftCode: "SH-A", startTime: "07:00", endTime: "15:00" };
     const now = new Date();
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
     
-    const active = shifts.find((s: any) => {
+    const active = shiftList.find((s: any) => {
       if (!s.startTime || !s.endTime) return false;
       const [sh, sm] = s.startTime.split(':').map(Number);
       const [eh, em] = s.endTime.split(':').map(Number);
@@ -41,7 +42,7 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
       }
       return currentMinutes >= startM && currentMinutes <= endM;
     });
-    return active || shifts[0];
+    return active || shiftList[0];
   }, [shifts, time]);
 
   // Live clock

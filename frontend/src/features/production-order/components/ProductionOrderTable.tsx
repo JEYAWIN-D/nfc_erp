@@ -8,7 +8,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useNavigate } from "react-router-dom";
-import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, MoreHorizontal, Eye, FileEdit, Trash2, RefreshCw, Play, Wand2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, MoreHorizontal, Eye, FileEdit, Trash2, RefreshCw, Play, Wand2, Activity } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
@@ -51,7 +51,18 @@ export function ProductionOrderTable() {
   const columns = useMemo(() => [
     columnHelper.accessor("orderNumber", {
       header: "Order #",
-      cell: (info) => <span className="font-mono text-white font-bold">{info.getValue()}</span>,
+      cell: (info) => (
+        <span
+          onClick={(e) => {
+            e.stopPropagation();
+            navigate(`/production-orders/${info.row.original.id}/traceability`);
+          }}
+          className="font-mono text-white font-bold hover:text-blue-400 hover:underline cursor-pointer"
+          title="Click to view full Order Traceability & History"
+        >
+          {info.getValue()}
+        </span>
+      ),
     }),
     columnHelper.accessor("customerName", {
       header: "Customer",
@@ -104,6 +115,18 @@ export function ProductionOrderTable() {
             <button
               onClick={(e) => {
                 e.stopPropagation();
+                navigate(`/production-orders/${order.id}/traceability`);
+              }}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 hover:border-emerald-500/40 rounded-lg transition-colors cursor-pointer"
+              title="View Complete Order History & NFC Traceability"
+            >
+              <Activity className="w-3.5 h-3.5" />
+              <span>Traceability</span>
+            </button>
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
                 localStorage.setItem('planning_selected_order', JSON.stringify(String(order.id)));
                 navigate(`/planning/center?orderId=${order.id}`);
               }}
@@ -125,6 +148,12 @@ export function ProductionOrderTable() {
                 <MoreHorizontal className="w-4 h-4" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56 bg-zinc-900 border-white/10 text-white">
+                <DropdownMenuItem 
+                  onClick={() => navigate(`/production-orders/${order.id}/traceability`)}
+                  className="hover:bg-emerald-500/20 focus:bg-emerald-500/20 text-emerald-400 font-semibold cursor-pointer"
+                >
+                  <Activity className="w-4 h-4 mr-2" /> Traceability & History
+                </DropdownMenuItem>
                 <DropdownMenuItem 
                   onClick={() => store.setSelectedOrder(order.id)}
                   className="hover:bg-white/10 focus:bg-white/10 cursor-pointer"

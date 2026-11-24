@@ -389,7 +389,7 @@ export default function QCStaffPage() {
         isOpen={!!detailStaffId}
         onClose={() => setDetailStaffId(null)}
         onEdit={() => {
-          const s = staffList.find((item) => item.id === detailStaffId);
+          const s = (staffList || []).find((item) => item.id === detailStaffId);
           if (s) setEditStaff(s);
         }}
       />

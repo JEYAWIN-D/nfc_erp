@@ -37,3 +37,12 @@ export function useTodayAttendances() {
     refetchInterval: 10000,
   });
 }
+
+export function useWorkerAttendances(workerId?: string | number) {
+  return useQuery({
+    queryKey: ['attendances', 'worker', workerId],
+    queryFn: () => attendanceService.getWorkerAttendances(workerId!),
+    enabled: !!workerId,
+    refetchInterval: 10000,
+  });
+}

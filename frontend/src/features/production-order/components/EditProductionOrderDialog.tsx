@@ -37,7 +37,7 @@ export function EditProductionOrderDialog() {
     },
   });
 
-  const orderToEdit = store.editOrderId ? orders.find((o: ProductionOrder) => o.id === store.editOrderId) : null;
+  const orderToEdit = store.editOrderId ? (orders || []).find((o: ProductionOrder) => o.id === store.editOrderId) : null;
 
   useEffect(() => {
     if (orderToEdit && store.isEditModalOpen) {

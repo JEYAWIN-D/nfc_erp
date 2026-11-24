@@ -68,25 +68,25 @@ export function AddAssignmentDialog() {
   function onSubmit(data: AssignmentFormData) {
     let resolvedWorkerId = parseInt(data.workerId, 10);
     if (isNaN(resolvedWorkerId)) {
-      const found = workers.find(w => w.employeeCode === data.workerId || w.id === data.workerId);
+      const found = (workers || []).find(w => w.employeeCode === data.workerId || w.id === data.workerId);
       if (found?.rawId != null) resolvedWorkerId = found.rawId;
     }
 
     let resolvedMachineId = parseInt(data.machineId, 10);
     if (isNaN(resolvedMachineId)) {
-      const found = machines.find(m => m.machineId === data.machineId || m.id === data.machineId);
+      const found = (machines || []).find(m => m.machineId === data.machineId || m.id === data.machineId);
       if (found?.rawId != null) resolvedMachineId = found.rawId;
     }
 
     let resolvedOpId = parseInt(data.operation, 10);
     if (isNaN(resolvedOpId)) {
-      const found = operations.find(o => o.name === data.operation || (o as any).operationCode === data.operation);
+      const found = (operations || []).find(o => o.name === data.operation || (o as any).operationCode === data.operation);
       if (found) resolvedOpId = Number(found.id);
     }
 
     let resolvedShiftId = parseInt(data.shift, 10);
     if (isNaN(resolvedShiftId)) {
-      const found = shifts.find((s: any) => s.shiftName === data.shift || s.shiftCode === data.shift);
+      const found = (shifts || []).find((s: any) => s.shiftName === data.shift || s.shiftCode === data.shift);
       if (found) resolvedShiftId = Number(found.id);
     }
 

@@ -18,7 +18,7 @@ export function UserDetailsDrawer() {
   const store = useUserStore();
   const { users } = useUserRecords();
   
-  const user = users.find(u => u.id === store.selectedUserId);
+  const user = (users || []).find(u => u.id === store.selectedUserId);
 
   return (
     <AnimatePresence>

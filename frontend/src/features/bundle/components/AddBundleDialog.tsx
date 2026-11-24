@@ -35,7 +35,7 @@ export function AddBundleDialog() {
   });
 
   function onSubmit(data: BundleFormValues) {
-    const poId = posData.find(p => p.orderNumber === data.productionOrder)?.id;
+    const poId = (posData || []).find(p => p.orderNumber === data.productionOrder)?.id;
     if (!poId) return; // Basic fallback for UI validation
     
     create.mutate({
