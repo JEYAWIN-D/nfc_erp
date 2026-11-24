@@ -889,55 +889,98 @@ export default function OrderTraceabilityPage() {
                                     </span>
                                   </td>
                                 </tr>
-                                {isExpanded && q.sessions && q.sessions.length > 0 && (
-                                  <tr className="bg-zinc-950/70">
-                                    <td colSpan={8} className="p-4 border-t border-b border-white/5">
-                                      <div className="space-y-2">
-                                        <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5">
-                                          <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                                          Inspection Sessions for {q.name}
-                                        </div>
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                                          {q.sessions.map((s: any) => (
-                                            <div
-                                              key={s.sessionId}
-                                              className="p-3 rounded-lg bg-zinc-900 border border-white/10 space-y-1.5 text-xs"
-                                            >
-                                              <div className="flex items-center justify-between">
-                                                <span className="font-mono font-bold text-white text-[11px]">
-                                                  {s.sessionNumber || s.sessionId}
-                                                </span>
-                                                <span className={cn(
-                                                  'text-[10px] px-2 py-0.5 rounded font-semibold uppercase',
-                                                  s.overallResult === 'PASS' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
-                                                  s.overallResult === 'REWORK_REQUIRED' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
-                                                  'bg-zinc-800 text-zinc-300 border border-zinc-700'
-                                                )}>
-                                                  {s.overallResult || s.status}
-                                                </span>
-                                              </div>
-                                              <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                                                <span>Bundle: <strong className="text-zinc-200 font-mono">{s.bundleNumber || `BDL-${s.bundleId}`}</strong></span>
-                                                <span>Duration: <strong className="text-zinc-200 font-mono">{s.durationMinutes}m</strong></span>
-                                              </div>
-                                              <div className="flex items-center gap-4 text-[11px] pt-1 border-t border-white/5">
-                                                <span className="text-emerald-400 font-mono">Verified: <strong>{s.verifiedQty}</strong></span>
-                                                <span className="text-rose-400 font-mono">Defects: <strong>{s.defectiveQty}</strong></span>
-                                                <span className="text-amber-400 font-mono">Rework: <strong>{s.reworkQty}</strong></span>
-                                              </div>
-                                              {s.defects && s.defects.length > 0 && (
-                                                <div className="pt-1 text-[10px] text-zinc-400">
-                                                  {s.defects.map((df: any, di: number) => (
-                                                    <div key={di} className="text-amber-300/80">
-                                                      • {df.code}: {df.category} ({df.quantity} pcs) - {df.notes || df.location}
-                                                    </div>
-                                                  ))}
-                                                </div>
-                                              )}
-                                            </div>
-                                          ))}
-                                        </div>
+                                {/* Section 3D: Bundles Inspected by QC Inspector during this Shift */}
+                                {isExpanded && (
+                                  <tr className="bg-zinc-950/80">
+                                    <td colSpan={8} className="p-4 space-y-3">
+                                      <div className="flex items-center justify-between pb-2 border-b border-white/10">
+                                        <h4 className="text-xs font-bold text-emerald-400 flex items-center gap-1.5 uppercase tracking-wider">
+                                          <ShieldCheck className="w-3.5 h-3.5" />
+                                          <span>Section 3D: Bundles Inspected by QC Inspector {q.name} ({q.staffCode}) during this Shift ({q.bundles?.length || 0} Bundles)</span>
+                                        </h4>
+                                        <span className="text-[11px] text-zinc-400">
+                                          Full piece-level accounting: verified pass, damage, rework, new prepare & requirements
+                                        </span>
                                       </div>
+
+                                      {(!q.bundles || q.bundles.length === 0) ? (
+                                        <div className="text-center py-6 text-zinc-500 text-xs">
+                                          No bundles currently inspected or assigned to {q.name} in this shift.
+                                        </div>
+                                      ) : (
+                                        <div className="overflow-x-auto">
+                                          <table className="w-full text-left border-collapse text-xs">
+                                            <thead>
+                                              <tr className="border-b border-white/5 text-zinc-500 text-[10px] uppercase font-semibold">
+                                                <th className="p-2">Bundle #</th>
+                                                <th className="p-2">Style</th>
+                                                <th className="p-2">Operation</th>
+                                                <th className="p-2">Opened (IST)</th>
+                                                <th className="p-2">Closed (IST)</th>
+                                                <th className="p-2">Total Pcs</th>
+                                                <th className="p-2 text-emerald-400">Verified (Pass)</th>
+                                                <th className="p-2 text-rose-400">Damage</th>
+                                                <th className="p-2 text-amber-400">Rework</th>
+                                                <th className="p-2 text-blue-400">New Prepare</th>
+                                                <th className="p-2">Requirements / Remarks</th>
+                                                <th className="p-2">Status</th>
+                                                <th className="p-2 text-right">Action</th>
+                                              </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-white/5">
+                                              {q.bundles.map((b: any, bIdx: number) => (
+                                                <tr key={bIdx} className="hover:bg-white/[0.02] transition-colors">
+                                                  <td className="p-2 font-mono font-bold text-white">{b.bundleNumber}</td>
+                                                  <td className="p-2 font-mono text-zinc-300">{b.style || order.styleNumber || 'STY-TSHIRT-01'}</td>
+                                                  <td className="p-2 text-zinc-300">{b.operationName || 'Sewing Assembly'}</td>
+                                                  <td className="p-2 font-mono text-zinc-400">
+                                                    {formatTimeToIST(b.openedAt)}
+                                                  </td>
+                                                  <td className="p-2 font-mono text-zinc-400">
+                                                    {b.closedAt ? formatTimeToIST(b.closedAt) : 'In Progress'}
+                                                  </td>
+                                                  <td className="p-2 font-mono text-white font-bold">{b.totalPieces || b.quantity || 50} pcs</td>
+                                                  <td className="p-2 font-mono text-emerald-400 font-bold">{b.verifiedQty || 0}</td>
+                                                  <td className="p-2 font-mono text-rose-400 font-bold">{b.defectiveQty || b.damageQty || 0}</td>
+                                                  <td className="p-2 font-mono text-amber-400 font-bold">{b.reworkQty || 0}</td>
+                                                  <td className="p-2 font-mono text-blue-400 font-bold">{b.newPrepareQty ?? b.rejectedQty ?? 0}</td>
+                                                  <td className="p-2 text-zinc-300 text-[11px] max-w-xs truncate" title={b.remarks || b.requirements || ''}>
+                                                    {b.remarks || b.requirements || '—'}
+                                                  </td>
+                                                  <td className="p-2">
+                                                    <span className={cn(
+                                                      'text-[10px] px-2 py-0.5 rounded font-semibold uppercase',
+                                                      b.overallResult === 'PASS' || b.overallResult === 'PASSED' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' :
+                                                      b.overallResult === 'REWORK_REQUIRED' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30' :
+                                                      'bg-zinc-800 text-zinc-300 border border-zinc-700'
+                                                    )}>
+                                                      {b.overallResult || b.status || 'READY'}
+                                                    </span>
+                                                  </td>
+                                                  <td className="p-2 text-right">
+                                                    <button
+                                                      onClick={e => {
+                                                        e.stopPropagation();
+                                                        const targetBundle = (data.bundles || []).find((db: any) => db.id === b.bundleId || db.bundleNumber === b.bundleNumber) || {
+                                                          id: b.bundleId,
+                                                          bundleNumber: b.bundleNumber,
+                                                          quantity: b.totalPieces || b.quantity || 50,
+                                                          completedQuantity: b.verifiedQty || 0
+                                                        };
+                                                        setSelectedBundleForQC(targetBundle);
+                                                        setQcDialogOpen(true);
+                                                      }}
+                                                      className="px-2.5 py-1 text-[11px] font-semibold bg-emerald-600/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-600/30 rounded cursor-pointer transition-colors"
+                                                    >
+                                                      Record / Edit QC
+                                                    </button>
+                                                  </td>
+                                                </tr>
+                                              ))}
+                                            </tbody>
+                                          </table>
+                                        </div>
+                                      )}
                                     </td>
                                   </tr>
                                 )}

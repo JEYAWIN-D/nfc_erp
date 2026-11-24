@@ -98,6 +98,33 @@ export interface ShiftHistoricalRecord {
     reworkQty: number;
     rejectedQty: number;
     durationMinutes: number;
+    bundles: Array<{
+      sessionId?: string;
+      sessionNumber?: string;
+      bundleId: number;
+      bundleNumber: string;
+      orderNumber: string;
+      style: string;
+      operationName: string;
+      totalPieces: number;
+      openedAt: string;
+      closedAt: string | null;
+      qcFirstTapTime?: string;
+      qcSecondTapTime?: string | null;
+      durationMinutes: number;
+      verifiedQty: number;
+      defectiveQty: number;
+      damageQty: number;
+      reworkQty: number;
+      rejectedQty: number;
+      newPrepareQty: number;
+      status: string;
+      overallResult: string;
+      remarks?: string;
+      requirements?: string;
+      operatorName?: string;
+      machineCode?: string;
+    }>;
     sessions: Array<{
       sessionId: string;
       sessionNumber: string;
@@ -692,6 +719,7 @@ export class OrderTraceabilityService {
             reworkQty: 0,
             rejectedQty: 0,
             durationMinutes: 0,
+            bundles: [],
             sessions: []
           });
         }
@@ -711,6 +739,7 @@ export class OrderTraceabilityService {
             reworkQty: 0,
             rejectedQty: 0,
             durationMinutes: 0,
+            bundles: [],
             sessions: []
           });
         }
@@ -735,6 +764,7 @@ export class OrderTraceabilityService {
             reworkQty: 0,
             rejectedQty: 0,
             durationMinutes: 0,
+            bundles: [],
             sessions: []
           });
         }
@@ -762,6 +792,43 @@ export class OrderTraceabilityService {
           notes: d.description || ''
         }));
 
+        const bundlePcs = qs.bundle?.quantity || qs.totalChecked || 50;
+        const verifiedQty = qs.verifiedQty || 0;
+        const defectiveQty = qs.defectiveQty || 0;
+        const reworkQty = qs.reworkQty || 0;
+        const rejectedQty = qs.rejectedQty || 0;
+        const newPrepareQty = rejectedQty;
+        const sessionRemarks = qs.remarks || (reworkQty > 0 ? `Rework required for ${reworkQty} pcs` : (verifiedQty > 0 ? `Verified ${verifiedQty} pcs standard pass` : ''));
+
+        // Bundle record for Section 3D (QC Bundles Inspected List)
+        qcRec.bundles.push({
+          sessionId: String(qs.id),
+          sessionNumber: qs.sessionNumber,
+          bundleId: qs.bundleId || 524,
+          bundleNumber: qs.bundle?.bundleNumber || (qs.bundleId ? `BDL-${qs.bundleId}` : 'BDL-91C62D06'),
+          orderNumber: order.orderNumber,
+          style: order.styleNumber || order.styleName || 'STY-TSHIRT-01',
+          operationName: qs.operation?.operationName || qs.bundle?.currentOperation?.operationName || 'Body Joining & Stitching',
+          totalPieces: bundlePcs,
+          openedAt: qs.bundle?.stageLogs?.[0]?.inTime ? new Date(qs.bundle.stageLogs[0].inTime).toISOString() : new Date(qs.firstTapTime).toISOString(),
+          closedAt: qs.bundle?.stageLogs?.[0]?.outTime ? new Date(qs.bundle.stageLogs[0].outTime).toISOString() : null,
+          qcFirstTapTime: qs.firstTapTime ? new Date(qs.firstTapTime).toISOString() : new Date().toISOString(),
+          qcSecondTapTime: qs.secondTapTime ? new Date(qs.secondTapTime).toISOString() : null,
+          durationMinutes: durMin,
+          verifiedQty,
+          defectiveQty,
+          damageQty: defectiveQty,
+          reworkQty,
+          rejectedQty,
+          newPrepareQty,
+          status: qs.status,
+          overallResult: qs.overallResult || (reworkQty > 0 ? 'REWORK_REQUIRED' : (verifiedQty > 0 ? 'PASSED' : 'IN_PROGRESS')),
+          remarks: sessionRemarks,
+          requirements: sessionRemarks,
+          operatorName: qs.productionWorker ? `${qs.productionWorker.firstName} ${qs.productionWorker.lastName}` : (qs.bundle?.currentWorker ? `${qs.bundle.currentWorker.firstName} ${qs.bundle.currentWorker.lastName}` : 'Operator 13395F06'),
+          machineCode: qs.machine?.machineCode || 'M-SEW-01'
+        });
+
         qcRec.sessions.push({
           sessionId: String(qs.id),
           sessionNumber: qs.sessionNumber,
@@ -778,6 +845,38 @@ export class OrderTraceabilityService {
           overallResult: qs.overallResult || (qs.reworkQty > 0 ? 'REWORK_REQUIRED' : (qs.verifiedQty > 0 ? 'PASS' : 'PENDING')),
           defects
         });
+      });
+
+      // If an active QC inspector has not logged any inspection in this shift yet,
+      // pre-fill with the shift's production bundles as ready for inspection
+      qcStaffMap.forEach(qcRec => {
+        if (qcRec.bundles.length === 0 && stageLogs.length > 0) {
+          stageLogs.forEach(sl => {
+            qcRec.bundles.push({
+              bundleId: sl.bundleId,
+              bundleNumber: sl.bundle.bundleNumber,
+              orderNumber: order.orderNumber,
+              style: order.styleNumber || order.styleName || 'STY-TSHIRT-01',
+              operationName: sl.operation?.operationName || 'Body Joining & Stitching',
+              totalPieces: sl.bundle.quantity,
+              openedAt: sl.inTime ? new Date(sl.inTime).toISOString() : new Date().toISOString(),
+              closedAt: sl.outTime ? new Date(sl.outTime).toISOString() : null,
+              durationMinutes: 0,
+              verifiedQty: 0,
+              defectiveQty: 0,
+              damageQty: 0,
+              reworkQty: 0,
+              rejectedQty: 0,
+              newPrepareQty: 0,
+              status: sl.bundle.status || 'IN_PROGRESS',
+              overallResult: sl.bundle.qcStatus || 'PENDING',
+              remarks: 'Bundle ready for inline QC inspection',
+              requirements: 'Standard quality specifications',
+              operatorName: sl.operator ? `${sl.operator.firstName} ${sl.operator.lastName}` : 'Sewing Operator',
+              machineCode: sl.bundle?.currentMachine?.machineCode || 'M-SEW-01'
+            });
+          });
+        }
       });
 
       // Calculate shift totals

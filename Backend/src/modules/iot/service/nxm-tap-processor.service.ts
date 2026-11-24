@@ -11,6 +11,7 @@ export interface ProcessEventResult {
   machineId?: number | null;
   workerId?: number | null;
   bundleId?: number | null;
+  bundleContext?: any;
   details?: any;
 }
 
@@ -246,10 +247,11 @@ export class NxmTapProcessorService {
       }
 
       // OPEN SESSION: First tap by QC Staff
-      // Attempt to resolve target bundle from payload or active machine bundle
+      // Prioritize actively OPEN bundle on this terminal / machine
       let targetBundleId: number | null = null;
       let productionOrderId: number | null = null;
       let operationId: number | null = null;
+      let activeOperatorId: number | null = null;
 
       if (payload.bundle_id) {
         targetBundleId = Number(payload.bundle_id);
@@ -258,23 +260,90 @@ export class NxmTapProcessorService {
         if (found) targetBundleId = found.id;
       }
 
+      // Priority 1: Actively open stage log on this terminal or machine (bundle opened by worker)
+      let openStageLog: any = null;
       if (!targetBundleId) {
-        // Fallback to active/recent bundle on this machine
+        openStageLog = await prisma.bundleStageLog.findFirst({
+          where: {
+            OR: [
+              { terminalId: terminal.id, outTime: null },
+              { bundle: { currentMachineId: machine.id }, outTime: null }
+            ]
+          },
+          include: {
+            bundle: { include: { productionOrder: true, currentOperation: true } },
+            operator: true,
+            operation: true
+          },
+          orderBy: { inTime: 'desc' }
+        });
+        if (openStageLog?.bundle) {
+          targetBundleId = openStageLog.bundle.id;
+          productionOrderId = openStageLog.bundle.productionOrderId;
+          operationId = openStageLog.operationId || openStageLog.bundle.currentOperationId;
+          activeOperatorId = openStageLog.operatorId;
+        }
+      }
+
+      // Priority 2: Most recent stage log on this machine/terminal
+      if (!targetBundleId) {
+        const recentStageLog = await prisma.bundleStageLog.findFirst({
+          where: {
+            OR: [
+              { terminalId: terminal.id },
+              { bundle: { currentMachineId: machine.id } }
+            ]
+          },
+          include: {
+            bundle: { include: { productionOrder: true, currentOperation: true } },
+            operator: true,
+            operation: true
+          },
+          orderBy: { inTime: 'desc' }
+        });
+        if (recentStageLog?.bundle) {
+          targetBundleId = recentStageLog.bundle.id;
+          productionOrderId = recentStageLog.bundle.productionOrderId;
+          operationId = recentStageLog.operationId || recentStageLog.bundle.currentOperationId;
+          activeOperatorId = recentStageLog.operatorId;
+        }
+      }
+
+      // Priority 3: Active bundle record on this machine
+      if (!targetBundleId) {
         const activeBundle = await prisma.bundle.findFirst({
           where: {
             currentMachineId: machine.id,
             status: { in: ['IN_PROGRESS', 'CREATED', 'WAITING', 'REWORK', 'QC_COMPLETED', 'HOLD', 'COMPLETED'] }
           },
+          include: { productionOrder: true, currentOperation: true },
           orderBy: { updatedAt: 'desc' }
         });
-        if (activeBundle) targetBundleId = activeBundle.id;
+        if (activeBundle) {
+          targetBundleId = activeBundle.id;
+          productionOrderId = activeBundle.productionOrderId;
+          operationId = activeBundle.currentOperationId;
+        }
       }
 
+      // Resolve full bundle details for the QC Inspector
+      let bundleDetail: any = null;
       if (targetBundleId) {
-        const b = await prisma.bundle.findUnique({ where: { id: targetBundleId } });
-        if (b) {
-          productionOrderId = b.productionOrderId;
-          operationId = b.currentOperationId;
+        bundleDetail = await prisma.bundle.findUnique({
+          where: { id: targetBundleId },
+          include: {
+            productionOrder: true,
+            currentOperation: true,
+            currentWorker: true,
+            stageLogs: { orderBy: { inTime: 'desc' }, take: 1 }
+          }
+        });
+        if (bundleDetail) {
+          productionOrderId = bundleDetail.productionOrderId;
+          operationId = operationId || bundleDetail.currentOperationId;
+          if (!activeOperatorId && bundleDetail.currentWorkerId) {
+            activeOperatorId = bundleDetail.currentWorkerId;
+          }
         }
       }
 
@@ -300,6 +369,7 @@ export class NxmTapProcessorService {
           bundleId: targetBundleId,
           machineId: machine.id,
           productionOrderId,
+          productionWorkerId: activeOperatorId,
           operationId,
           firstTapTime: tapTime,
           status: 'ACTIVE',
@@ -308,10 +378,39 @@ export class NxmTapProcessorService {
         }
       });
 
+      const openedAt = bundleDetail?.stageLogs?.[0]?.inTime || openStageLog?.inTime || tapTime;
+      const closedAt = bundleDetail?.stageLogs?.[0]?.outTime || openStageLog?.outTime || null;
+
+      const bundleContext = bundleDetail ? {
+        bundleId: bundleDetail.id,
+        bundleNumber: bundleDetail.bundleNumber,
+        totalPieces: bundleDetail.quantity,
+        style: bundleDetail.productionOrder?.style || bundleDetail.productionOrder?.styleCode || 'STY-TSHIRT-01',
+        orderNumber: bundleDetail.productionOrder?.orderNumber || `PO-${bundleDetail.productionOrderId}`,
+        openedAt: openedAt ? new Date(openedAt).toISOString() : null,
+        closedAt: closedAt ? new Date(closedAt).toISOString() : null,
+        operatorName: bundleDetail.currentWorker ? `${bundleDetail.currentWorker.firstName} ${bundleDetail.currentWorker.lastName}` : (openStageLog?.operator ? `${openStageLog.operator.firstName} ${openStageLog.operator.lastName}` : 'Assigned Operator'),
+        operationName: bundleDetail.currentOperation?.operationName || openStageLog?.operation?.operationName || 'Sewing Assembly',
+        machineCode: machine.machineCode,
+        terminalCode: terminal.terminalCode
+      } : null;
+
       await this.updateRawEvent(event.id, 'posted', 'qc_session_opened', terminal.id, null, null, targetBundleId);
 
-      // Real-Time Sync
-      websocketService.publish('qc.session_started', newSession);
+      // Real-Time Sync with full bundle context
+      websocketService.publish('qc.session_started', {
+        ...newSession,
+        bundleContext
+      });
+      websocketService.publish('qc.bundle_opened_inspection', {
+        sessionId: newSession.id,
+        sessionNumber: newSession.sessionNumber,
+        qcStaffId: qcStaff.id,
+        qcStaffName: qcStaff.name,
+        qcStaffNfc: qcStaff.nfcCardId,
+        bundleContext,
+        firstTapTime: tapTime.toISOString()
+      });
       websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, newSession);
 
       return {
@@ -321,7 +420,11 @@ export class NxmTapProcessorService {
         reason: 'qc_session_opened',
         terminalId: terminal.id,
         machineId: machine.id,
-        details: newSession
+        bundleContext,
+        details: {
+          ...newSession,
+          bundleContext
+        }
       };
     }
 

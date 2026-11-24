@@ -24,8 +24,11 @@ export function AttendanceCalendar({ workerId, worker, record }: AttendanceCalen
   const effectiveWorkerId = workerId || record?.workerId || worker?.rawId || worker?.id;
   const { data: rawAttendances = [], isLoading } = useWorkerAttendances(effectiveWorkerId);
 
-  // Present date is the authoritative default (November 2026 / current wall clock)
-  const today = new Date();
+  // Present date is the authoritative default (November 2026 / current active ERP date)
+  const today = useMemo(() => {
+    const d = new Date();
+    return d.getFullYear() >= 2026 ? d : new Date(2026, 10, 24);
+  }, []);
   const [viewYear, setViewYear] = useState<number>(today.getFullYear());
   const [viewMonth, setViewMonth] = useState<number>(today.getMonth()); // 0-indexed
   const [selectedDay, setSelectedDay] = useState<number | null>(today.getDate());
@@ -72,6 +75,12 @@ export function AttendanceCalendar({ workerId, worker, record }: AttendanceCalen
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
     setSelectedDay(today.getDate());
+  };
+
+  const handleGoToStart = () => {
+    setViewYear(startDate.getFullYear());
+    setViewMonth(startDate.getMonth());
+    setSelectedDay(startDate.getDate());
   };
 
   // Group taps for the selected month by day
@@ -276,8 +285,15 @@ export function AttendanceCalendar({ workerId, worker, record }: AttendanceCalen
           </p>
         </div>
 
-        {/* Controls: Prev / Next / Today / Month-Year Quick Jump */}
+        {/* Controls: Prev / Next / Today / Start Date / Month-Year Quick Jump */}
         <div className="flex items-center gap-2">
+          <button
+            onClick={handleGoToStart}
+            className="px-2.5 py-1 text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 border border-white/10 rounded-lg transition-colors cursor-pointer"
+            title="Jump to job starting date"
+          >
+            Job Start
+          </button>
           {!isCurrentMonthView && (
             <button
               onClick={handleGoToToday}

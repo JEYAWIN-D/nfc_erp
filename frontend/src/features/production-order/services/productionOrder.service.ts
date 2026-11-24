@@ -125,6 +125,33 @@ export interface ShiftHistoricalRecord {
     reworkQty: number;
     rejectedQty: number;
     durationMinutes: number;
+    bundles: Array<{
+      sessionId?: string;
+      sessionNumber?: string;
+      bundleId: number;
+      bundleNumber: string;
+      orderNumber: string;
+      style: string;
+      operationName: string;
+      totalPieces: number;
+      openedAt: string;
+      closedAt: string | null;
+      qcFirstTapTime?: string;
+      qcSecondTapTime?: string | null;
+      durationMinutes: number;
+      verifiedQty: number;
+      defectiveQty: number;
+      damageQty: number;
+      reworkQty: number;
+      rejectedQty: number;
+      newPrepareQty: number;
+      status: string;
+      overallResult: string;
+      remarks?: string;
+      requirements?: string;
+      operatorName?: string;
+      machineCode?: string;
+    }>;
     sessions: Array<{
       sessionId: string;
       sessionNumber: string;
