@@ -1,4 +1,5 @@
 import { LogIn, LogOut, Settings, Coffee, Radio, Cpu } from "lucide-react";
+import { formatTimeToIST, formatDateToIST } from "@/shared/utils/date.utils";
 import { useWorkerAttendances } from "../../hooks/useAttendances";
 
 export function AttendanceTimeline({ workerId }: { workerId: string }) {
@@ -6,11 +7,10 @@ export function AttendanceTimeline({ workerId }: { workerId: string }) {
 
   const realEvents = (rawAttendances || []).map((att: any, idx: number) => {
     const isCheckIn = att.attendanceType === 'IN' || att.attendanceType === 'CHECK_IN';
-    const tapDate = new Date(att.tapTime);
     return {
       id: att.id || idx,
-      time: tapDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
-      date: tapDate.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }),
+      time: formatTimeToIST(att.tapTime, { includeSeconds: true }),
+      date: formatDateToIST(att.tapTime),
       type: isCheckIn ? "check_in" : "check_out",
       title: isCheckIn ? "Staff NFC Clock-In" : "Staff NFC Clock-Out",
       location: `Terminal ${att.terminal?.terminalCode || att.terminalId || 'A2'} · Machine ${att.machine?.machineCode || (att.machineId ? `MCH-${att.machineId}` : '1')}`,

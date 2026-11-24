@@ -14,7 +14,7 @@ export function ShiftKPIs() {
   const { data: shifts = [], isLoading } = useShifts();
   const shiftList = Array.isArray(shifts) ? shifts : [];
 
-  const activeShiftObj = shiftList.find((s: any) => s.status === 'active' || s.status === 'ACTIVE');
+  const activeShiftObj = (shiftList || []).find((s: any) => s.status === 'active' || s.status === 'ACTIVE');
 
   const kpis = {
     totalShifts: shiftList.length,

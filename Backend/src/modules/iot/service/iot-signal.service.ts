@@ -242,12 +242,13 @@ export class IotSignalService {
         where: { machine_id: machine.id, status: 'ACTIVE' },
         data: {
           status: 'REPLACED',
-          logout_time: new Date(),
+          logout_time: signal.event_timestamp ? new Date(signal.event_timestamp) : new Date(),
           logout_reason: 'Replaced by new verified login'
         }
       });
 
       // Create new active operator session
+      const eventTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
       const newSession = await (prisma as any).operator_sessions.create({
         data: {
           session_uuid: sessionUuid,
@@ -256,7 +257,7 @@ export class IotSignalService {
           terminal_id: terminal.id,
           seat_id: seatId,
           nfc_card_id: signal.nfc_id,
-          login_time: new Date(),
+          login_time: eventTime,
           status: 'ACTIVE'
         }
       });
@@ -364,7 +365,7 @@ export class IotSignalService {
     }
 
     const machine = terminal.machine;
-    const logoutTime = new Date();
+    const logoutTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
 
     // Find active session
     const activeSession = await (prisma as any).operator_sessions.findFirst({
@@ -459,7 +460,7 @@ export class IotSignalService {
 
     if (openLog) {
       // CLOSING BUNDLE OPERATION (SCAN OUT)
-      const outTime = new Date();
+      const outTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
       await prisma.bundleStageLog.update({
         where: { id: openLog.id },
         data: { outTime }

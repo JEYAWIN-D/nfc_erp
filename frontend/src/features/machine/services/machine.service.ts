@@ -179,15 +179,28 @@ export const machineService = {
   },
 
   async getMachine(id: string) {
-    const { data } = await apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>(`/machines?machineCode=${id}`);
-    const machine = data.data.data.find(m => m.machineCode === id);
+    let machine: MachineAPIResponse | undefined;
+    try {
+      const { data } = await apiClient.get<any>(`/machines?machineCode=${encodeURIComponent(id)}`);
+      const list = Array.isArray(data?.data?.data) ? data.data.data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []));
+      machine = list.find((m: any) => m.machineCode === id || String(m.id) === String(id));
+    } catch {}
+
+    if (!machine) {
+      try {
+        const { data } = await apiClient.get<any>('/machines?limit=200');
+        const list = Array.isArray(data?.data?.data) ? data.data.data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []));
+        machine = list.find((m: any) => m.machineCode === id || String(m.id) === String(id));
+      } catch {}
+    }
+
     if (!machine) throw new Error("Machine not found");
 
     let latestAttendance = null;
     if (machine.assignments && machine.assignments.length > 0 && machine.assignments[0].workerId) {
       try {
         const { data: attRes } = await apiClient.get(`/attendance/today`);
-        const workerAtts = (attRes.data || []).filter((a: any) => a.workerId === machine.assignments![0].workerId);
+        const workerAtts = (attRes?.data || []).filter((a: any) => a.workerId === machine.assignments![0].workerId);
         if (workerAtts.length > 0) {
           latestAttendance = workerAtts.sort((a: any, b: any) => new Date(b.tapTime).getTime() - new Date(a.tapTime).getTime())[0];
         }
@@ -213,8 +226,9 @@ export const machineService = {
   },
 
   async updateMachine(id: string, machine: Partial<MachineFormData>) {
-    const { data: searchData } = await apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>(`/machines?machineCode=${id}`);
-    const target = searchData.data.data.find(m => m.machineCode === id);
+    const { data: searchData } = await apiClient.get<any>(`/machines?limit=200`);
+    const list = Array.isArray(searchData?.data?.data) ? searchData.data.data : (Array.isArray(searchData?.data) ? searchData.data : []);
+    const target = list.find((m: any) => m.machineCode === id || String(m.id) === String(id));
     if (!target) throw new Error("Machine not found");
 
     const payload: any = {};
@@ -227,8 +241,9 @@ export const machineService = {
   },
 
   async deleteMachine(id: string) {
-    const { data: searchData } = await apiClient.get<{ success: boolean; data: { data: MachineAPIResponse[] } }>(`/machines?machineCode=${id}`);
-    const target = searchData.data.data.find(m => m.machineCode === id);
+    const { data: searchData } = await apiClient.get<any>(`/machines?limit=200`);
+    const list = Array.isArray(searchData?.data?.data) ? searchData.data.data : (Array.isArray(searchData?.data) ? searchData.data : []);
+    const target = list.find((m: any) => m.machineCode === id || String(m.id) === String(id));
     if (!target) throw new Error("Machine not found");
 
     const { data } = await apiClient.patch<{ success: boolean; data: MachineAPIResponse }>(`/machines/${target.id}/status`, {

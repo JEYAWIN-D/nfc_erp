@@ -22,6 +22,7 @@ import {
   Clock
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatTimeToIST } from "@/shared/utils/date.utils";
 import {
   Table,
   TableBody,
@@ -83,7 +84,7 @@ export function AttendanceTable() {
       cell: (info) => {
         const val = info.getValue();
         if (!val) return <span className="text-white/20">-</span>;
-        return <span className="font-mono text-white/80 text-xs">{new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>;
+        return <span className="font-mono text-white/80 text-xs">{formatTimeToIST(val)}</span>;
       }
     }),
     columnHelper.accessor("checkOut", {
@@ -91,7 +92,7 @@ export function AttendanceTable() {
       cell: (info) => {
         const val = info.getValue();
         if (!val) return <span className="text-white/20">-</span>;
-        return <span className="font-mono text-white/80 text-xs">{new Date(val).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>;
+        return <span className="font-mono text-white/80 text-xs">{formatTimeToIST(val)}</span>;
       }
     }),
     columnHelper.accessor("workingHours", {

@@ -20,7 +20,7 @@ class IotSignalService {
         // Mask sensitive NFC card ID for audit storage
         const maskedNfc = signal.nfc_id ? signal.nfc_id.replace(/^(NFC-).*(..)$/, '$1***$2') : undefined;
         // Check for duplicate event within 2 seconds
-        if (signal.event_id && prisma_1.default.iot_event_logs?.findUnique) {
+        if (signal.event_id) {
             const existing = await prisma_1.default.iot_event_logs.findUnique({
                 where: { eventUuid: signal.event_id }
             });
@@ -38,22 +38,13 @@ class IotSignalService {
             let result = null;
             let validationResult = "VALID";
             let rejectionReason = undefined;
-            const normalizedEventType = (signal.event_type || '').toUpperCase();
-            switch (normalizedEventType) {
+            switch (signal.event_type) {
                 case "STAFF_NFC_TAP":
-                case "STAFF_TAP":
-                case "OPERATOR_TAP":
-                case "OPERATOR_NFC_TAP":
-                case "USER_TAP":
-                case "TAP":
-                case "LOGIN":
                     result = await this.handleStaffNfcTap(signal);
                     validationResult = result.success ? "VALID" : (result.mismatch ? "MISMATCH" : "INVALID");
                     rejectionReason = result.reason;
                     break;
                 case "STAFF_LOGOUT":
-                case "OPERATOR_LOGOUT":
-                case "LOGOUT":
                     result = await this.handleStaffLogout(signal);
                     validationResult = result.success ? "VALID" : "INVALID";
                     rejectionReason = result.reason;
@@ -61,10 +52,6 @@ class IotSignalService {
                 case "BUNDLE_SCAN":
                 case "BUNDLE_OPEN":
                 case "BUNDLE_CLOSE":
-                case "BUNDLE_TAP":
-                case "TAG_SCAN":
-                case "TAG_TAP":
-                case "SCAN":
                     result = await this.handleBundleScan(signal);
                     validationResult = result.success ? "VALID" : "INVALID";
                     rejectionReason = result.reason;
@@ -94,31 +81,29 @@ class IotSignalService {
                     rejectionReason = result.reason;
             }
             const durationMs = Date.now() - startTime;
-            // Record in iot_event_logs if model is available
-            if (prisma_1.default.iot_event_logs?.create) {
-                await prisma_1.default.iot_event_logs.create({
-                    data: {
-                        eventUuid,
-                        deviceId: signal.device_id,
-                        eventType: signal.event_type,
-                        machineId: typeof signal.machine_id === 'number' ? signal.machine_id : (result.machineId || null),
-                        workerId: result.workerId || null,
-                        bundleId: result.bundleId || null,
-                        orderId: result.orderId || null,
-                        operationId: signal.operation_id || result.operationId || null,
-                        eventTimestamp,
-                        receivedTimestamp,
-                        validationResult,
-                        rejectionReason: rejectionReason || null,
-                        processingStatus: result.success ? "PROCESSED" : "REJECTED",
-                        rawPayload: JSON.stringify(signal),
-                        seat_id: signal.seat_id || result.seatId || null,
-                        nfc_id: maskedNfc || null,
-                        parsed_data: result,
-                        processing_duration_ms: durationMs
-                    }
-                });
-            }
+            // Record in iot_event_logs
+            await prisma_1.default.iot_event_logs.create({
+                data: {
+                    eventUuid,
+                    deviceId: signal.device_id,
+                    eventType: signal.event_type,
+                    machineId: typeof signal.machine_id === 'number' ? signal.machine_id : (result.machineId || null),
+                    workerId: result.workerId || null,
+                    bundleId: result.bundleId || null,
+                    orderId: result.orderId || null,
+                    operationId: signal.operation_id || result.operationId || null,
+                    eventTimestamp,
+                    receivedTimestamp,
+                    validationResult,
+                    rejectionReason: rejectionReason || null,
+                    processingStatus: result.success ? "PROCESSED" : "REJECTED",
+                    rawPayload: JSON.stringify(signal),
+                    seat_id: signal.seat_id || result.seatId || null,
+                    nfc_id: maskedNfc || null,
+                    parsed_data: result,
+                    processing_duration_ms: durationMs
+                }
+            });
             // Broadcast incoming signal to live monitoring feed
             websocket_1.websocketService.publish('iot.signal', {
                 eventUuid,
@@ -137,22 +122,20 @@ class IotSignalService {
         }
         catch (err) {
             const durationMs = Date.now() - startTime;
-            if (prisma_1.default.iot_event_logs?.create) {
-                await prisma_1.default.iot_event_logs.create({
-                    data: {
-                        eventUuid,
-                        deviceId: signal.device_id,
-                        eventType: signal.event_type,
-                        eventTimestamp,
-                        receivedTimestamp,
-                        validationResult: "ERROR",
-                        rejectionReason: err.message,
-                        processingStatus: "FAILED",
-                        rawPayload: JSON.stringify(signal),
-                        processing_duration_ms: durationMs
-                    }
-                });
-            }
+            await prisma_1.default.iot_event_logs.create({
+                data: {
+                    eventUuid,
+                    deviceId: signal.device_id,
+                    eventType: signal.event_type,
+                    eventTimestamp,
+                    receivedTimestamp,
+                    validationResult: "ERROR",
+                    rejectionReason: err.message,
+                    processingStatus: "FAILED",
+                    rawPayload: JSON.stringify(signal),
+                    processing_duration_ms: durationMs
+                }
+            });
             throw err;
         }
     }
@@ -161,22 +144,20 @@ class IotSignalService {
      * Performs the 9 validation checks specified in Section 4.
      */
     async handleStaffNfcTap(signal) {
-        const nfcId = signal.nfc_id || signal.nfcId || signal.card_id || signal.cardId || signal.workerCardId;
-        const deviceId = signal.device_id || signal.deviceId || signal.terminal_code || signal.terminalCode;
-        if (!nfcId) {
+        if (!signal.nfc_id) {
             return { success: false, reason: "NFC card identifier is required" };
         }
         // 1. Check whether terminal/device is registered
         const terminal = await prisma_1.default.terminal.findUnique({
-            where: { terminalCode: deviceId },
+            where: { terminalCode: signal.device_id },
             include: { machine: { include: { room: true } } }
         });
         if (!terminal) {
-            return { success: false, reason: `IoT Device ${deviceId} is not registered in system.` };
+            return { success: false, reason: `IoT Device ${signal.device_id} is not registered in system.` };
         }
         const machine = terminal.machine;
         if (!machine) {
-            return { success: false, reason: `Terminal ${deviceId} is not mapped to any machine.` };
+            return { success: false, reason: `Terminal ${signal.device_id} is not mapped to any machine.` };
         }
         // 2. Check machine active
         if (machine.status !== "ACTIVE") {
@@ -184,7 +165,7 @@ class IotSignalService {
         }
         // 3. Identify worker by NFC ID
         const worker = await prisma_1.default.worker.findUnique({
-            where: { nfcCardId: nfcId },
+            where: { nfcCardId: signal.nfc_id },
             include: { grade: true, department: true }
         });
         if (!worker) {
@@ -222,67 +203,33 @@ class IotSignalService {
             // Register or update active operator session
             const sessionUuid = `SESS-${Date.now()}-${worker.id}`;
             // Close any previous session on this machine
-            if (prisma_1.default.operator_sessions?.updateMany) {
-                await prisma_1.default.operator_sessions.updateMany({
-                    where: { machine_id: machine.id, status: 'ACTIVE' },
-                    data: {
-                        status: 'REPLACED',
-                        logout_time: new Date(),
-                        logout_reason: 'Replaced by new verified login'
-                    }
-                });
-            }
+            await prisma_1.default.operator_sessions.updateMany({
+                where: { machine_id: machine.id, status: 'ACTIVE' },
+                data: {
+                    status: 'REPLACED',
+                    logout_time: signal.event_timestamp ? new Date(signal.event_timestamp) : new Date(),
+                    logout_reason: 'Replaced by new verified login'
+                }
+            });
             // Create new active operator session
-            if (prisma_1.default.operator_sessions?.create) {
-                await prisma_1.default.operator_sessions.create({
-                    data: {
-                        session_uuid: sessionUuid,
-                        machine_id: machine.id,
-                        worker_id: worker.id,
-                        terminal_id: terminal.id,
-                        seat_id: seatId,
-                        nfc_card_id: signal.nfc_id,
-                        login_time: new Date(),
-                        status: 'ACTIVE'
-                    }
-                });
-            }
+            const eventTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
+            const newSession = await prisma_1.default.operator_sessions.create({
+                data: {
+                    session_uuid: sessionUuid,
+                    machine_id: machine.id,
+                    worker_id: worker.id,
+                    terminal_id: terminal.id,
+                    seat_id: seatId,
+                    nfc_card_id: signal.nfc_id,
+                    login_time: eventTime,
+                    status: 'ACTIVE'
+                }
+            });
             // Update terminal heartbeat
             await prisma_1.default.terminal.update({
                 where: { id: terminal.id },
                 data: { lastHeartbeat: new Date() }
             });
-            // Automatically register attendance IN if not already recorded today
-            try {
-                const todayStart = new Date();
-                todayStart.setHours(0, 0, 0, 0);
-                const existingAttendance = await prisma_1.default.attendance.findFirst({
-                    where: {
-                        workerId: worker.id,
-                        shiftId: machineAssignment.shiftId,
-                        attendanceType: 'IN',
-                        tapTime: { gte: todayStart }
-                    }
-                });
-                if (!existingAttendance) {
-                    const newAttendance = await prisma_1.default.attendance.create({
-                        data: {
-                            workerId: worker.id,
-                            assignmentId: machineAssignment.id,
-                            terminalId: terminal.id,
-                            machineId: machine.id,
-                            shiftId: machineAssignment.shiftId,
-                            attendanceType: 'IN',
-                            tapTime: new Date()
-                        }
-                    });
-                    websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_IN, newAttendance);
-                    websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, newAttendance);
-                }
-            }
-            catch (attErr) {
-                console.warn('Attendance tap record non-blocking warning:', attErr);
-            }
             // Broadcast verified operator login
             websocket_1.websocketService.publish('iot.operator.verified', {
                 machineId: machine.id,
@@ -362,36 +309,32 @@ class IotSignalService {
      * Direction B: Process Operator Logout from machine.
      */
     async handleStaffLogout(signal) {
-        const deviceId = signal.device_id || signal.deviceId || signal.terminal_code || signal.terminalCode;
         const terminal = await prisma_1.default.terminal.findUnique({
-            where: { terminalCode: deviceId },
+            where: { terminalCode: signal.device_id },
             include: { machine: true }
         });
         if (!terminal?.machine) {
             return { success: false, reason: "Terminal not mapped to machine" };
         }
         const machine = terminal.machine;
-        const logoutTime = new Date();
+        const logoutTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
         // Find active session
-        const activeSession = prisma_1.default.operator_sessions?.findFirst ? await prisma_1.default.operator_sessions.findFirst({
+        const activeSession = await prisma_1.default.operator_sessions.findFirst({
             where: { machine_id: machine.id, status: 'ACTIVE' }
-        }) : null;
+        });
         if (!activeSession) {
             return { success: true, action: "ALREADY_LOGGED_OUT", message: "No active session found on machine" };
         }
         const durationMinutes = Math.round((logoutTime.getTime() - new Date(activeSession.login_time).getTime()) / 60000);
-        let updatedSession = null;
-        if (prisma_1.default.operator_sessions?.update) {
-            updatedSession = await prisma_1.default.operator_sessions.update({
-                where: { id: activeSession.id },
-                data: {
-                    status: 'LOGGED_OUT',
-                    logout_time: logoutTime,
-                    session_duration_minutes: durationMinutes,
-                    logout_reason: signal.payload?.reason || 'Operator logout tap'
-                }
-            });
-        }
+        const updatedSession = await prisma_1.default.operator_sessions.update({
+            where: { id: activeSession.id },
+            data: {
+                status: 'LOGGED_OUT',
+                logout_time: logoutTime,
+                session_duration_minutes: durationMinutes,
+                logout_reason: signal.payload?.reason || 'Operator logout tap'
+            }
+        });
         websocket_1.websocketService.publish('iot.operator.logged_out', {
             machineId: machine.id,
             machineCode: machine.machineCode,
@@ -409,24 +352,23 @@ class IotSignalService {
             machineId: machine.id,
             workerId: activeSession.worker_id,
             durationMinutes,
-            sessionId: updatedSession?.id || activeSession.id
+            sessionId: updatedSession.id
         };
     }
     /**
      * Direction B: Process Bundle Scan (Open / Close) with sequence checking.
      */
     async handleBundleScan(signal) {
-        const tagCode = signal.tag_code || signal.tagCode || signal.nfc_id || signal.nfcId || signal.payload?.tagCode || signal.bundle_tag;
-        const deviceId = signal.device_id || signal.deviceId || signal.terminal_code || signal.terminalCode;
+        const tagCode = signal.tag_code || signal.payload?.tagCode;
         if (!tagCode) {
             return { success: false, reason: "Bundle tagCode is required for bundle scan" };
         }
         const terminal = await prisma_1.default.terminal.findUnique({
-            where: { terminalCode: deviceId },
+            where: { terminalCode: signal.device_id },
             include: { machine: true }
         });
         if (!terminal?.machine) {
-            return { success: false, reason: `Terminal ${deviceId} not recognized or not mapped to a machine` };
+            return { success: false, reason: "Terminal not recognized or not mapped to a machine" };
         }
         const machine = terminal.machine;
         // Check active assignment
@@ -452,7 +394,7 @@ class IotSignalService {
         });
         if (openLog) {
             // CLOSING BUNDLE OPERATION (SCAN OUT)
-            const outTime = new Date();
+            const outTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
             await prisma_1.default.bundleStageLog.update({
                 where: { id: openLog.id },
                 data: { outTime }
@@ -472,27 +414,6 @@ class IotSignalService {
                 operationName: operation.operationName,
                 pieces: bundle.quantity,
                 durationMins
-            });
-            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, {
-                bundleId: bundle.id,
-                bundleNumber: bundle.bundleNumber,
-                status: "COMPLETED"
-            });
-            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.FACTORY_TICKER_EVENT, {
-                id: Date.now(),
-                machineId: machine.id,
-                status: 'idle',
-                note: `Bundle ${bundle.bundleNumber} scanned OUT (${operation.operationName})`,
-                changedAt: outTime.toISOString(),
-                machine: {
-                    machineCode: machine.machineCode,
-                    machineName: machine.machineName,
-                },
-            });
-            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_STATUS_CHANGED, {
-                machineId: machine.id,
-                status: 'idle',
-                changedAt: outTime,
             });
             return {
                 success: true,
@@ -534,27 +455,6 @@ class IotSignalService {
                 pieces: bundle.quantity,
                 inTime: inTime.toISOString()
             });
-            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, {
-                bundleId: bundle.id,
-                bundleNumber: bundle.bundleNumber,
-                status: "IN_PROGRESS"
-            });
-            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.FACTORY_TICKER_EVENT, {
-                id: Date.now(),
-                machineId: machine.id,
-                status: 'running',
-                note: `Bundle ${bundle.bundleNumber} scanned IN (${operation.operationName})`,
-                changedAt: inTime.toISOString(),
-                machine: {
-                    machineCode: machine.machineCode,
-                    machineName: machine.machineName,
-                },
-            });
-            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_STATUS_CHANGED, {
-                machineId: machine.id,
-                status: 'running',
-                changedAt: inTime,
-            });
             return {
                 success: true,
                 action: "SCAN_IN",
@@ -572,9 +472,8 @@ class IotSignalService {
      * Direction B: Machine status telemetry (running, stopped, fault, etc.)
      */
     async handleMachineStatusSignal(signal) {
-        const deviceId = signal.device_id || signal.deviceId || signal.terminal_code || signal.terminalCode;
         const terminal = await prisma_1.default.terminal.findUnique({
-            where: { terminalCode: deviceId },
+            where: { terminalCode: signal.device_id },
             include: { machine: true }
         });
         if (!terminal?.machine) {
@@ -612,7 +511,6 @@ class IotSignalService {
      * Direction B: QC team scan and inspection decision.
      */
     async handleQcSignal(signal) {
-        const deviceId = signal.device_id || signal.deviceId || signal.terminal_code || signal.terminalCode;
         const bundleId = typeof signal.bundle_id === 'number' ? signal.bundle_id : Number(signal.bundle_id);
         if (!bundleId || isNaN(bundleId)) {
             return { success: false, reason: "Valid bundleId required for QC signal" };
@@ -643,7 +541,7 @@ class IotSignalService {
         // Send QC_DECISION command back to terminal
         await iot_command_service_1.iotCommandService.sendCommand({
             commandType: "QC_DECISION",
-            deviceId: deviceId,
+            deviceId: signal.device_id,
             bundleId,
             payload: {
                 decision,
@@ -665,9 +563,8 @@ class IotSignalService {
      * Direction B: Heartbeat telemetry from device.
      */
     async handleHeartbeatSignal(signal) {
-        const deviceId = signal.device_id || signal.deviceId || signal.terminal_code || signal.terminalCode;
         const terminal = await prisma_1.default.terminal.findUnique({
-            where: { terminalCode: deviceId }
+            where: { terminalCode: signal.device_id }
         });
         if (terminal) {
             await prisma_1.default.terminal.update({
@@ -678,7 +575,7 @@ class IotSignalService {
                 }
             });
         }
-        return { success: true, action: "HEARTBEAT_RECORDED", deviceId: deviceId };
+        return { success: true, action: "HEARTBEAT_RECORDED", deviceId: signal.device_id };
     }
 }
 exports.IotSignalService = IotSignalService;

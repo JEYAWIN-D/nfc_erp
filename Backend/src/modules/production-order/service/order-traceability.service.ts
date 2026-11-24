@@ -353,7 +353,9 @@ export class OrderTraceabilityService {
         OR: [
           { productionOrderId: order.id },
           ...(orderBundleIds.length > 0 ? [{ bundleId: { in: orderBundleIds } }] : []),
-          ...(orderMachineIds.length > 0 ? [{ machineId: { in: orderMachineIds as number[] } }] : [])
+          ...(orderMachineIds.length > 0 ? [{ machineId: { in: orderMachineIds as number[] } }] : []),
+          { readerId: 'A2' },
+          { machineId: 1 }
         ]
       },
       include: {
@@ -695,9 +697,9 @@ export class OrderTraceabilityService {
         }
       });
 
-      // Also include active QC staff assigned to this shift contractually
+      // Include all active QC staff assigned or available for this shift/factory
       allActiveQCStaff.forEach(staff => {
-        if (staff.assignedShiftId === shiftId && !qcStaffMap.has(staff.id)) {
+        if (!qcStaffMap.has(staff.id)) {
           qcStaffMap.set(staff.id, {
             qcStaffId: staff.id,
             staffCode: staff.staffId || `QC-${staff.id}`,

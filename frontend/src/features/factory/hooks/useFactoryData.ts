@@ -115,11 +115,11 @@ export function useFactoryData(): {
 
           // Fundamental ERP Rule: Tasks and assignments are ONLY active if an order is actively running
           const runningOrderIds = new Set(runningOrders.map((o: any) => Number(o.id)));
-          const activeTask = orderIsActive && m.productionTasks && m.productionTasks.length > 0
+          const activeTask = orderIsActive && Array.isArray(m.productionTasks) && m.productionTasks.length > 0
             ? (m.productionTasks.find((t: any) => runningOrderIds.has(Number(t.productionOrderId))) || null)
             : null;
 
-          const activeAssignment = orderIsActive && m.assignments && m.assignments.length > 0
+          const activeAssignment = orderIsActive && Array.isArray(m.assignments) && m.assignments.length > 0
             ? (activeTask ? (m.assignments.find((a: any) => Number(a.operationId) === Number(activeTask.operationId)) || m.assignments[0]) : m.assignments[0])
             : null;
 
@@ -259,8 +259,8 @@ export function useFactoryData(): {
                 );
                 
                 mappedRowMachines.sort((a: Machine, b: Machine) => {
-                  const m1 = rawMachines.find((rm: any) => String(rm.id) === a.id || String(rm.machineCode) === a.id);
-                  const m2 = rawMachines.find((rm: any) => String(rm.id) === b.id || String(rm.machineCode) === b.id);
+                  const m1 = Array.isArray(rawMachines) ? rawMachines.find((rm: any) => String(rm.id) === a.id || String(rm.machineCode) === a.id) : null;
+                  const m2 = Array.isArray(rawMachines) ? rawMachines.find((rm: any) => String(rm.id) === b.id || String(rm.machineCode) === b.id) : null;
                   return (m1?.positionIndex || 0) - (m2?.positionIndex || 0);
                 });
 
@@ -398,17 +398,17 @@ export function useFactoryData(): {
   }, [allMachines, config]);
 
   const getMachineById = useMemo(
-    () => (id: string) => allMachines.find((m) => m.id === id),
+    () => (id: string) => (allMachines || []).find((m) => m.id === id),
     [allMachines]
   );
 
   const getMachineContext = useMemo(
     () => (id: string): MachineContext | undefined => {
-      for (const building of config.buildings) {
-        for (const floor of building.floors) {
-          for (const room of floor.rooms) {
-            for (const line of room.lines) {
-              const machine = line.machines.find((m) => m.id === id);
+      for (const building of (config.buildings || [])) {
+        for (const floor of (building.floors || [])) {
+          for (const room of (floor.rooms || [])) {
+            for (const line of (room.lines || [])) {
+              const machine = (line.machines || []).find((m) => m.id === id);
               if (machine) return { machine, line, room, floor, building };
             }
           }

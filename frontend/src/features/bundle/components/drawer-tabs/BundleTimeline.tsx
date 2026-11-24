@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import type { Bundle } from "../../types/bundle.types";
 import { Clock } from "lucide-react";
+import { formatDateTimeToIST } from "@/shared/utils/date.utils";
 
 export function BundleTimeline({ bundle }: { bundle: Bundle }) {
   return (
@@ -22,7 +23,7 @@ export function BundleTimeline({ bundle }: { bundle: Bundle }) {
               <div className="flex items-center gap-4 text-[11px] text-white/40 font-mono">
                 <span className="flex items-center gap-1">
                   <Clock className="w-3 h-3" />
-                  {new Date(event.timestamp).toLocaleString()}
+                  {formatDateTimeToIST(event.timestamp)}
                 </span>
                 <span className="text-blue-400/70">By: {event.user}</span>
               </div>

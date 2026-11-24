@@ -58,13 +58,13 @@ export function extractPlannedOrderLocations({
 
   Object.entries(assignments || {}).forEach(([opIdStr, allocs]) => {
     const opId = Number(opIdStr);
-    const op = operations.find((o: any) => Number(o.id) === opId);
+    const op = (operations || []).find((o: any) => Number(o.id) === opId);
     const opName = (op as any)?.name || (op as any)?.operationName || `Operation ${opId}`;
 
     if (Array.isArray(allocs)) {
       allocs.forEach((a: any) => {
         const mId = Number(a.machineId);
-        const mObj = allMachines.find((m: any) => Number(m.id) === mId);
+        const mObj = (allMachines || []).find((m: any) => Number(m.id) === mId);
 
         // Determine rowIndex & positionIndex
         let rIdx = 0;

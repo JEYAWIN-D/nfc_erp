@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { 
   Package, 
@@ -379,9 +379,8 @@ export function ProjectWiseReportView() {
                 sortedProjects.map((project: any) => {
                   const isExpanded = expandedOrderId === project.id;
                   return (
-                    <>
+                    <React.Fragment key={project.id}>
                       <tr 
-                        key={project.id}
                         className={`hover:bg-slate-800/40 transition-colors ${isExpanded ? 'bg-slate-800/30' : ''}`}
                       >
                         <td className="p-3 text-center">
@@ -515,7 +514,7 @@ export function ProjectWiseReportView() {
                           </td>
                         </tr>
                       )}
-                    </>
+                    </React.Fragment>
                   );
                 })
               )}

@@ -144,7 +144,7 @@ export class NxmTapProcessorService {
     const nfcUid = (event.nfcUid || event.payload?.uid || '').trim();
     const nxmTerminalId = (event.nxmTerminalId || event.payload?.terminal_id || '').trim();
     const payload = event.payload || {};
-    const tapTime = event.tapTime ? new Date(event.tapTime) : new Date();
+    const tapTime = event.tapTime ? new Date(event.tapTime) : (event.payload?.event_time ? new Date(event.payload.event_time) : new Date());
     const isOffline = !!event.isOffline;
     const receivedAt = event.receivedAt ? new Date(event.receivedAt) : new Date();
 

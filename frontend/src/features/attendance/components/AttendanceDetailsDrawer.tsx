@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { useAttendanceStore } from "../store/attendance.store";
 import { useAttendanceRecords } from "../hooks/useAttendanceData";
 import { useWorkersData } from "@/features/worker/hooks/useWorkersData";
+import { formatTimeToIST } from "@/shared/utils/date.utils";
 import { cn } from "@/lib/utils";
 import { AttendanceStatusBadge } from "./AttendanceUIHelpers";
 import { AttendanceCalendar } from "./drawer-tabs/AttendanceCalendar";
@@ -116,13 +117,13 @@ export function AttendanceDetailsDrawer() {
                       <div className="p-4 bg-zinc-900/50 rounded-xl border border-white/5">
                         <p className="text-white/40 text-[10px] uppercase mb-1">Check In</p>
                         <p className="text-white text-sm font-mono">
-                          {record.checkIn ? new Date(record.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "—"}
+                          {record.checkIn ? formatTimeToIST(record.checkIn) : "—"}
                         </p>
                       </div>
                       <div className="p-4 bg-zinc-900/50 rounded-xl border border-white/5">
                         <p className="text-white/40 text-[10px] uppercase mb-1">Check Out</p>
                         <p className="text-white text-sm font-mono">
-                          {record.checkOut ? new Date(record.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "—"}
+                          {record.checkOut ? formatTimeToIST(record.checkOut) : "—"}
                         </p>
                       </div>
                       <div className="col-span-2 p-4 bg-zinc-900/50 rounded-xl border border-white/5 flex items-center justify-between">

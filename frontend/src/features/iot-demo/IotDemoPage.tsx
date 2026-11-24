@@ -444,7 +444,7 @@ export default function IotDemoPage() {
                     const matchingTask = (activeTasks || []).find((t: any) => t.workerId === w.id);
                     const orderStatus = (selectedOrder as any)?.status;
                     const orderIsCompleted = orderStatus === 'QC' || orderStatus === 'qc' || orderStatus === 'COMPLETED' || orderStatus === 'completed' || matchingTask?.status === 'COMPLETED';
-                    const activeWorkerBundle = bundleList.find((b: any) => b.currentWorkerId === w.id && b.status === 'IN_PROGRESS');
+                    const activeWorkerBundle = (bundleList || []).find((b: any) => b.currentWorkerId === w.id && b.status === 'IN_PROGRESS');
 
                     return (
                       <WorkerDemoCard

@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import {
   useQCAllocations,
   useQCSessions,
@@ -493,7 +494,7 @@ export function QCInspectionScreen() {
                 <div className="border-l border-white/10 pl-4">
                   <div className="text-[10px] text-white/50 uppercase font-bold">First Tap Time</div>
                   <div className="text-xs font-mono text-white/80">
-                    {new Date(activeSession.firstTapTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                    {formatTimeToIST(activeSession.firstTapTime, { includeSeconds: true })}
                   </div>
                 </div>
               </div>

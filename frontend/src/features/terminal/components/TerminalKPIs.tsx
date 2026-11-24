@@ -15,10 +15,10 @@ export function TerminalKPIs() {
 
   const kpis = {
     totalTerminals: terminals.length,
-    online: terminals.filter(t => t.status === 'online').length,
-    offline: terminals.filter(t => t.status === 'offline').length,
-    maintenance: terminals.filter(t => t.status === 'maintenance').length,
-    heartbeatLost: terminals.filter(t => t.status === 'heartbeat_lost').length,
+    online: (terminals || []).filter((t: any) => t.status === 'online').length,
+    offline: (terminals || []).filter((t: any) => t.status === 'offline').length,
+    maintenance: (terminals || []).filter((t: any) => t.status === 'maintenance').length,
+    heartbeatLost: (terminals || []).filter((t: any) => t.status === 'heartbeat_lost').length,
     firmwareUpdates: 0, // Not available directly in the model
   };
 

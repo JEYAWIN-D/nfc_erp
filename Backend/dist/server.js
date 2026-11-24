@@ -8,10 +8,13 @@ dotenv_1.default.config();
 const http_1 = __importDefault(require("http"));
 const app_1 = __importDefault(require("./app"));
 const websocket_1 = require("./modules/websocket");
+const nxm_tap_processor_service_1 = require("./modules/iot/service/nxm-tap-processor.service");
 const PORT = process.env.PORT || 5000;
 const server = http_1.default.createServer(app_1.default);
 // Initialize WebSocket Service
 websocket_1.websocketService.init(server);
+// Initialize IoT Tap Processing Background Worker (processes nxm_tap_raw)
+nxm_tap_processor_service_1.nxmTapProcessor.startBackgroundWorker(2500);
 app_1.default.get("/", (req, res) => {
     res.json({
         status: "OK",

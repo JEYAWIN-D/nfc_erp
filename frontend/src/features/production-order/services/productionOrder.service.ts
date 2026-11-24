@@ -308,6 +308,8 @@ export interface OrderTraceabilityData {
     qcQuantities: { verified: number; defective: number; rework: number; rejected: number; pending: number };
     defectCategories: Array<{ category: string; count: number }>;
     productionVsQcHours: { productionHours: number; qcHours: number };
+    shiftComparison?: Array<{ shiftName: string; produced: number; qcVerified: number; defects: number }>;
+    shiftStaffParticipation?: Array<{ shiftName: string; staffCount: number }>;
   };
   auditTrail: Array<any>;
 }

@@ -4,6 +4,7 @@ import { useBundles } from "../hooks/useBundles";
 import type { Bundle } from "../types/bundle.types";
 import { ChevronDown, ChevronUp, Package, Clock, User, Cpu, Zap, Eye } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatDateTimeToIST } from "@/shared/utils/date.utils";
 import { BundleStatusBadge } from "./BundleUIHelpers";
 import { BundleIoTSimulatorModal } from "./BundleIoTSimulatorModal";
 import { Loader2 } from "lucide-react";
@@ -64,7 +65,7 @@ export function BundleProductionView() {
 
   const formatTime = (time?: string) => {
     if (!time) return "-";
-    return new Date(time).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+    return formatDateTimeToIST(time);
   };
 
   return (

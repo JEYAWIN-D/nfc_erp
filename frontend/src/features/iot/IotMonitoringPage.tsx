@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import {
   iotMonitoringApi,
   type IotCommandLog,
@@ -421,7 +422,7 @@ export default function IotMonitoringPage() {
                       {cmd.response_time_ms ? `${cmd.response_time_ms} ms` : '-'}
                     </td>
                     <td className="py-3 px-4 text-xs text-muted-foreground">
-                      {new Date(cmd.created_at).toLocaleTimeString()}
+                      {formatTimeToIST(cmd.created_at)}
                     </td>
                     <td className="py-3 px-4 text-right space-x-2">
                       <button
@@ -505,7 +506,7 @@ export default function IotMonitoringPage() {
                     </td>
                     <td className="py-3 px-4 text-xs">{evt.processing_duration_ms || 4} ms</td>
                     <td className="py-3 px-4 text-xs text-muted-foreground">
-                      {new Date(evt.receivedTimestamp).toLocaleTimeString()}
+                      {formatTimeToIST(evt.receivedTimestamp)}
                     </td>
                     <td className="py-3 px-4 text-right">
                       <button
@@ -554,8 +555,8 @@ export default function IotMonitoringPage() {
                     <td className="py-3 px-4 font-medium text-xs">Machine #{s.machine_id}</td>
                     <td className="py-3 px-4 text-xs">Worker #{s.worker_id}</td>
                     <td className="py-3 px-4 text-xs">{s.seat_id || '-'}</td>
-                    <td className="py-3 px-4 text-xs">{new Date(s.login_time).toLocaleTimeString()}</td>
-                    <td className="py-3 px-4 text-xs">{s.logout_time ? new Date(s.logout_time).toLocaleTimeString() : '-'}</td>
+                    <td className="py-3 px-4 text-xs">{formatTimeToIST(s.login_time)}</td>
+                    <td className="py-3 px-4 text-xs">{s.logout_time ? formatTimeToIST(s.logout_time) : '-'}</td>
                     <td className="py-3 px-4 text-xs">{s.session_duration_minutes ? `${s.session_duration_minutes} min` : 'Active'}</td>
                     <td className="py-3 px-4">
                       <span className={cn(
@@ -649,7 +650,7 @@ export default function IotMonitoringPage() {
               {simLog && <div className="mt-2 text-white">{simLog}</div>}
               {events.slice(0, 5).map(e => (
                 <div key={e.id} className="mt-1 text-xs text-muted-foreground">
-                  [{new Date(e.receivedTimestamp).toLocaleTimeString()}] {e.eventType} on {e.deviceId} -&gt; {e.validationResult} ({e.processingStatus})
+                  [{formatTimeToIST(e.receivedTimestamp)}] {e.eventType} on {e.deviceId} -&gt; {e.validationResult} ({e.processingStatus})
                 </div>
               ))}
             </div>

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ShieldCheck, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import apiClient from "@/services/axios";
+import { formatTimeToIST } from "@/shared/utils/date.utils";
 
 export default function QCTerminalPage() {
   const [qcPersonCardId, setQcPersonCardId] = useState("");
@@ -123,7 +124,7 @@ export default function QCTerminalPage() {
                       <div className="text-sm text-zinc-400">Operator: {log.operatorName}</div>
                     </div>
                     <div className="text-right text-sm font-mono text-zinc-500">
-                      {new Date(log.inTime).toLocaleTimeString()} - {log.outTime ? new Date(log.outTime).toLocaleTimeString() : 'In Progress'}
+                      {formatTimeToIST(log.inTime)} - {log.outTime ? formatTimeToIST(log.outTime) : 'In Progress'}
                     </div>
                   </div>
                 ))}

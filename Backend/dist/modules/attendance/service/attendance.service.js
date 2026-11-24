@@ -83,7 +83,21 @@ class AttendanceService {
     async getTodayAttendances() {
         return this.attendanceRepo.findToday();
     }
-    async getWorkerAttendances(workerId) {
+    async getWorkerAttendances(workerIdentifier) {
+        let workerId = typeof workerIdentifier === 'number' ? workerIdentifier : parseInt(String(workerIdentifier), 10);
+        if (isNaN(workerId)) {
+            const w = await prisma_1.default.worker.findFirst({
+                where: {
+                    OR: [
+                        { employeeCode: String(workerIdentifier) },
+                        { nfcCardId: String(workerIdentifier) }
+                    ]
+                }
+            });
+            if (!w)
+                throw new Error(`Worker "${workerIdentifier}" not found`);
+            workerId = w.id;
+        }
         return this.attendanceRepo.findByWorker(workerId);
     }
     async recordManualAttendance(data) {

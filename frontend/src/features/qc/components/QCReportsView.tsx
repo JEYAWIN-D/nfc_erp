@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import {
   useQCProjectReport,
   useQCFactoryReport,
@@ -323,7 +324,7 @@ export function QCReportsView() {
                             </span>
                           </td>
                           <td className="py-2.5 px-3 text-right text-[10px] text-white/40 font-mono">
-                            {new Date(s.firstTapTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {formatTimeToIST(s.firstTapTime)}
                           </td>
                         </tr>
                       ))}

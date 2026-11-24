@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Breadcrumb } from "./Breadcrumb";
 import { SearchBar } from "./SearchBar";
 import { ThemeSwitcher } from "./ThemeSwitcher";
+import { FontSizeController } from "./FontSizeController";
 import { NotificationBell } from "./NotificationPanel";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { useSidebarStore } from "@/store/sidebar.store";
@@ -104,6 +105,7 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
             <span className="text-[10px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '07:00'}-{currentActiveShift?.endTime || '15:00'})</span>
           </div>
 
+          <FontSizeController />
           <ThemeSwitcher />
           <NotificationBell />
           <ProfileDropdown />

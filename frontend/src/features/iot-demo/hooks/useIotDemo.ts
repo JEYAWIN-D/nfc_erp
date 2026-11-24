@@ -37,7 +37,7 @@ export function useIotDemo() {
       if (!selectedOrderId || selectedOrderId !== activeId) {
         setSelectedOrderId(activeId);
       }
-    } else if (contextQuery.data?.orders?.length) {
+    } else if (Array.isArray(contextQuery.data?.orders) && contextQuery.data.orders.length > 0) {
       const targetOrder = contextQuery.data.orders.find((o: any) => 
         o.status === 'READY_FOR_PRODUCTION' || o.status === 'RUNNING' || o.status === 'IN_PROGRESS' || o.status === 'PLANNED' || o.status === 'DRAFT'
       ) || contextQuery.data.orders[0];

@@ -522,7 +522,7 @@ function RoomLayout({ room, search, hasRunningOrder }: { room: FactoryRoom, sear
     const prefix = ROW_PREFIXES[i] || `R${i + 1}`;
     const lineName = `Line ${prefix}`;
     const roomLine = (room?.lines || []).find(l => l.lineNumber === i + 1);
-    const rowMachines = roomLine?.machines || [];
+    const rowMachines = Array.isArray(roomLine?.machines) ? roomLine.machines : [];
     const activeCountInRow = hasRunningOrder 
       ? rowMachines.filter(m => (m.status === 'running' || m.status === 'idle') && !!m.worker).length 
       : 0;
@@ -554,14 +554,14 @@ function RoomLayout({ room, search, hasRunningOrder }: { room: FactoryRoom, sear
             <div className="flex gap-4">
               {Array.from({ length: Math.ceil(machinesPerRow / 2) }, (_, slotIdx) => {
                 const absoluteIndex = slotIdx * 2;
-                const machine = rowMachines.find(m => (m.positionIndex ?? m.position?.index) === absoluteIndex);
+                const machine = (rowMachines || []).find(m => (m.positionIndex ?? m.position?.index) === absoluteIndex);
                 return <MachineNode key={absoluteIndex} label={`${prefix}${absoluteIndex + 1}`} number={absoluteIndex + 1} machine={machine} search={search} isTopRow={true} hasRunningOrder={hasRunningOrder} />;
               })}
             </div>
             <div className="flex gap-4 pl-10">
               {Array.from({ length: Math.floor(machinesPerRow / 2) }, (_, slotIdx) => {
                 const absoluteIndex = slotIdx * 2 + 1;
-                const machine = rowMachines.find(m => (m.positionIndex ?? m.position?.index) === absoluteIndex);
+                const machine = (rowMachines || []).find(m => (m.positionIndex ?? m.position?.index) === absoluteIndex);
                 return <MachineNode key={absoluteIndex} label={`${prefix}${absoluteIndex + 1}`} number={absoluteIndex + 1} machine={machine} search={search} isTopRow={false} hasRunningOrder={hasRunningOrder} />;
               })}
             </div>

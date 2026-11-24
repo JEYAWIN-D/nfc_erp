@@ -49,6 +49,7 @@ import {
   Area,
 } from 'recharts';
 import { cn } from '@/lib/utils';
+import { formatTimeToIST, formatDateTimeToIST, formatDateToIST } from '@/shared/utils/date.utils';
 import apiClient from '@/services/axios';
 import { toast } from 'sonner';
 import { useOrderTraceability } from '../hooks/useOrderTraceability';
@@ -708,17 +709,17 @@ export default function OrderTraceabilityPage() {
                                   </td>
                                   <td className="p-3">
                                     <span className="text-[11px] text-emerald-400 block">
-                                      IN: {s.attendanceIn ? new Date(s.attendanceIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '08:00'}
+                                      IN: {s.attendanceIn ? formatTimeToIST(s.attendanceIn) : '08:00 AM'}
                                     </span>
                                     <span className="text-[10px] text-zinc-500 block">
-                                      OUT: {s.attendanceOut ? new Date(s.attendanceOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '17:00'}
+                                      OUT: {s.attendanceOut ? formatTimeToIST(s.attendanceOut) : (s.currentStatus === 'IN_PROGRESS' ? 'Active' : '05:00 PM')}
                                     </span>
                                   </td>
                                   <td className="p-3 font-mono text-zinc-300">{s.machineCode}</td>
                                   <td className="p-3 text-[11px] text-zinc-400 font-mono">
-                                    {s.firstProductionActivity ? new Date(s.firstProductionActivity).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—'}
+                                    {s.firstProductionActivity ? formatTimeToIST(s.firstProductionActivity) : '—'}
                                     {' → '}
-                                    {s.lastProductionActivity ? new Date(s.lastProductionActivity).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Active'}
+                                    {s.lastProductionActivity ? formatTimeToIST(s.lastProductionActivity) : 'Active'}
                                   </td>
                                   <td className="p-3 font-mono text-zinc-300">{s.workingDurationMinutes} min</td>
                                   <td className="p-3 font-mono">
@@ -779,10 +780,10 @@ export default function OrderTraceabilityPage() {
                                                 <td className="p-2 font-mono font-bold text-white">{b.bundleNumber}</td>
                                                 <td className="p-2 text-zinc-300">{b.operationName}</td>
                                                 <td className="p-2 font-mono text-zinc-400">
-                                                  {new Date(b.openedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                                  {formatTimeToIST(b.openedAt)}
                                                 </td>
                                                 <td className="p-2 font-mono text-zinc-400">
-                                                  {b.closedAt ? new Date(b.closedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'In Progress'}
+                                                  {b.closedAt ? formatTimeToIST(b.closedAt) : 'In Progress'}
                                                 </td>
                                                 <td className="p-2 font-mono text-zinc-300">{b.durationMinutes}m</td>
                                                 <td className="p-2 font-mono text-white font-bold">{b.quantity} pcs</td>
@@ -1063,7 +1064,7 @@ export default function OrderTraceabilityPage() {
                 <Activity className="w-4 h-4 text-blue-400" />
                 Chronological Activity Trail ({data.timeline.length} events)
               </span>
-              <span className="text-xs text-zinc-500 font-mono">UTC Timestamp Authoritative</span>
+              <span className="text-xs text-zinc-400 font-mono">IST (Asia/Kolkata UTC+05:30)</span>
             </div>
 
             <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-3 before:bottom-3 before:w-0.5 before:bg-zinc-800">
@@ -1103,7 +1104,7 @@ export default function OrderTraceabilityPage() {
                           <span className="text-xs font-bold text-white">{ev.title}</span>
                         </div>
                         <span className="text-[11px] font-mono text-zinc-400">
-                          {new Date(ev.timestamp).toLocaleString()}
+                          {formatDateTimeToIST(ev.timestamp)}
                         </span>
                       </div>
 
@@ -1411,11 +1412,11 @@ export default function OrderTraceabilityPage() {
                       <td className="p-3.5 font-mono text-cyan-300">{s.nfcCardId || 'N/A'}</td>
                       <td className="p-3.5 font-mono text-purple-300">{s.bundleNumber || '—'}</td>
                       <td className="p-3.5 font-mono text-zinc-400">
-                        {new Date(s.firstTapTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        {formatTimeToIST(s.firstTapTime)}
                       </td>
                       <td className="p-3.5 font-mono text-zinc-400">
                         {s.secondTapTime
-                          ? new Date(s.secondTapTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                          ? formatTimeToIST(s.secondTapTime)
                           : 'Active'}
                       </td>
                       <td className="p-3.5 font-mono text-zinc-300">{s.durationMinutes}m</td>
@@ -1473,7 +1474,7 @@ export default function OrderTraceabilityPage() {
                 <p className="text-xs text-zinc-500 mb-4">Total output, verified count and defects per shift</p>
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.shiftComparison}>
+                    <BarChart data={analytics.shiftComparison || []}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
                       <XAxis dataKey="shiftName" stroke="#71717a" fontSize={11} />
                       <YAxis stroke="#71717a" fontSize={11} />
@@ -1563,7 +1564,7 @@ export default function OrderTraceabilityPage() {
                 <p className="text-xs text-zinc-500 mb-4">Headcount deployment per shift</p>
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={analytics.shiftStaffParticipation}>
+                    <BarChart data={analytics.shiftStaffParticipation || []}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#27272a" />
                       <XAxis dataKey="shiftName" stroke="#71717a" fontSize={11} />
                       <YAxis stroke="#71717a" fontSize={11} />
@@ -1603,7 +1604,7 @@ export default function OrderTraceabilityPage() {
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-white">{log.action}</span>
                       <span className="text-[11px] font-mono text-zinc-400">
-                        {new Date(log.timestamp).toLocaleString()}
+                        {formatDateTimeToIST(log.timestamp)}
                       </span>
                     </div>
                     <p className="text-xs text-zinc-300 mt-1">{log.details}</p>
