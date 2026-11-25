@@ -1,6 +1,13 @@
 import dotenv from "dotenv";
 dotenv.config();
 
+// Ensure BigInt values can be serialized to JSON without runtime TypeError
+if (typeof BigInt !== 'undefined') {
+  (BigInt.prototype as any).toJSON = function () {
+    return this.toString();
+  };
+}
+
 import { env } from "./config/env";
 
 import http from "http";

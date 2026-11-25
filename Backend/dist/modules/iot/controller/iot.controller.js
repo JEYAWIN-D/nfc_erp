@@ -40,6 +40,25 @@ class IotController {
                     error: "Both nfcUid and nxmTerminalId are required for IoT tap ingress."
                 });
             }
+            // 0. Idempotency Check: if eventId was already received, return duplicate status gracefully
+            const existingRaw = await prisma_1.default.nxm_tap_raw.findUnique({
+                where: { eventId }
+            });
+            if (existingRaw) {
+                return res.json({
+                    success: true,
+                    outcome: 'duplicate',
+                    reason: 'already_processed',
+                    data: {
+                        eventId: existingRaw.eventId,
+                        outcome: existingRaw.outcome,
+                        reason: existingRaw.reason,
+                        terminalId: existingRaw.terminalId,
+                        workerId: existingRaw.workerId,
+                        bundleId: existingRaw.bundleId
+                    }
+                });
+            }
             // 1. Audit trail in nxm_tap_raw
             const rawRecord = await prisma_1.default.nxm_tap_raw.create({
                 data: {
