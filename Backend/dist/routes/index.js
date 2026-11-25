@@ -32,11 +32,13 @@ const auth_middleware_1 = require("../middleware/auth.middleware");
 const prisma_1 = __importDefault(require("../config/prisma"));
 const router = (0, express_1.Router)();
 const publicQcCtrl = new qc_controller_1.QCController();
-// Public routes
+// Public routes & Edge Hardware Ingress
 router.use("/auth", auth_routes_1.default);
-router.use("/iot", iot_routes_1.default); // Terminals might need separate auth, keeping public for now
-router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT tap endpoint
-// Protected routes
+router.use("/iot", iot_routes_1.default); // Terminals and hardware tap pipeline
+router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT QC tap endpoint
+router.use("/terminals", terminal_routes_1.default); // Self-protected: /heartbeat is public edge ingress; CRUD is requireAuth
+router.use("/attendance", attendance_routes_1.default); // Self-protected: /tap is public NFC edge ingress; reporting is requireAuth
+// Protected routes (require valid JWT Bearer token)
 router.use(auth_middleware_1.requireAuth);
 router.use("/departments", department_routes_1.default);
 router.use("/workers", worker_routes_1.default);
@@ -45,8 +47,6 @@ router.use("/machine-types", machine_type_routes_1.default);
 router.use("/operations", operation_routes_1.default);
 router.use("/shifts", shift_routes_1.default);
 router.use("/assignments", assignment_routes_1.default);
-router.use("/terminals", terminal_routes_1.default);
-router.use("/attendance", attendance_routes_1.default);
 router.use("/production-orders", production_order_routes_1.default);
 router.use("/bundles", bundle_routes_1.default);
 router.use("/floors", floor_routes_1.default);

@@ -2,7 +2,7 @@ import prisma from "../src/config/prisma";
 import { QCCheckService } from "../src/modules/qc-check/service/qc-check.service";
 import { IotService } from "../src/modules/iot/service/iot.service";
 
-jest.mock("./config/prisma", () => {
+jest.mock("../src/config/prisma", () => {
   const mPrisma: any = {
     $transaction: jest.fn(),
     bundle: { findUnique: jest.fn(), update: jest.fn() },
@@ -24,7 +24,7 @@ jest.mock("./config/prisma", () => {
   };
 });
 
-jest.mock("./modules/websocket", () => ({
+jest.mock("../src/modules/websocket", () => ({
   websocketService: {
     publish: jest.fn(),
     broadcast: jest.fn(),
