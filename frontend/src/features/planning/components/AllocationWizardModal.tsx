@@ -1,7 +1,10 @@
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Users, Cpu, CheckCircle, X, Layers, Box, Wrench, Search, Filter } from "lucide-react";
+import { Users, Cpu, CheckCircle, X, Layers, Box, Wrench, Search, Filter, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import apiClient from "@/services/axios";
 import type { PlanningMachine, PlanningWorker } from "../types/planning.types";
 import { useFactoryData } from "../../factory/hooks/useFactoryData";
 
@@ -41,6 +44,29 @@ export function AllocationWizardModal({
   
   // The machine selected for the active seat
   const [selectedMachineForSeat, setSelectedMachineForSeat] = useState<PlanningMachine | null>(null);
+  
+  const queryClient = useQueryClient();
+  const [releasingMachineId, setReleasingMachineId] = useState<number | null>(null);
+
+  const handleReleaseMachine = async (machine: PlanningMachine, e: React.MouseEvent) => {
+    e.stopPropagation();
+    const activeAss = machine.assignments?.[0];
+    if (!activeAss?.id) {
+      toast.error(`No active assignment found to release for machine ${machine.machineCode}`);
+      return;
+    }
+
+    try {
+      setReleasingMachineId(machine.id);
+      await apiClient.patch(`/assignments/${activeAss.id}/release`);
+      toast.success(`Machine ${machine.machineCode} released successfully. It is now free.`);
+      await queryClient.invalidateQueries({ queryKey: ['planning', 'resources'] });
+    } catch (err: any) {
+      toast.error(err.response?.data?.message || `Failed to release machine ${machine.machineCode}`);
+    } finally {
+      setReleasingMachineId(null);
+    }
+  };
   
   // Factory Layout integration (floor/room grid only — machines come from real DB via availableMachines)
   const { config, loading: loadingLayout, allMachines = [] } = useFactoryData();
@@ -602,52 +628,88 @@ export function AllocationWizardModal({
                       const isUsedByOtherOp = m.assignments?.some((a: any) => a._usedByOtherOp);
                       const isBusyGlobally = m.assignments && m.assignments.length > 0 && !isUsedByOtherOp;
                       const isAllocated = isAllocatedLocally || isBusyGlobally || isUsedByOtherOp;
+                      const activeAssignment = m.assignments?.[0];
                       
                       return (
-                        <button
+                        <div
                           key={m.id}
-                          disabled={isAllocated}
-                          onClick={() => handleMachineSelect(m)}
+                          onClick={() => {
+                            if (!isAllocated) handleMachineSelect(m);
+                          }}
                           className={cn(
-                            "flex items-center gap-4 p-4 rounded-xl border text-left transition-all",
+                            "flex items-center justify-between gap-3 p-4 rounded-xl border text-left transition-all",
                             isUsedByOtherOp
                               ? "border-orange-500/20 bg-orange-500/5 opacity-50 cursor-not-allowed"
                               : isBusyGlobally
-                                ? "border-red-500/20 bg-red-500/5 opacity-50 cursor-not-allowed"
+                                ? "border-red-500/30 bg-red-500/5"
                                 : isAllocatedLocally 
                                   ? "border-white/5 bg-zinc-950/50 opacity-50 cursor-not-allowed"
                                   : m.isCompatible === false
-                                    ? "border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 hover:border-amber-500/50"
-                                    : "border-white/10 bg-zinc-900 hover:bg-white/5 hover:border-white/30 hover:-translate-y-0.5 shadow-lg"
+                                    ? "border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 hover:border-amber-500/50 cursor-pointer"
+                                    : "border-white/10 bg-zinc-900 hover:bg-white/5 hover:border-white/30 hover:-translate-y-0.5 shadow-lg cursor-pointer"
                           )}
                         >
-                          <div className="w-12 h-12 rounded-xl bg-zinc-800 flex items-center justify-center border border-white/10 shrink-0 shadow-inner">
-                            <Wrench className="w-6 h-6 text-white/40" />
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-12 h-12 rounded-xl bg-zinc-800 flex items-center justify-center border border-white/10 shrink-0 shadow-inner">
+                              <Wrench className="w-6 h-6 text-white/40" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="font-bold text-base text-white truncate">{m.machineName}</div>
+                              <div className="text-xs text-blue-400 font-mono mt-0.5 font-semibold">{m.machineCode}</div>
+                              {m.machineType?.name && (
+                                <div className="mt-1.5">
+                                  <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
+                                    {m.machineType.name}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
                           </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="font-bold text-base text-white truncate">{m.machineName}</div>
-                            <div className="text-xs text-blue-400 font-mono mt-0.5 font-semibold">{m.machineCode}</div>
-                            {m.machineType?.name && (
-                              <div className="mt-1.5">
-                                <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/25">
-                                  {m.machineType.name}
-                                </span>
-                              </div>
-                            )}
-                          </div>
+
                           {isAllocatedLocally && !isBusyGlobally && !isUsedByOtherOp && (
-                            <div className="text-xs font-black text-amber-500/80 uppercase tracking-widest">In Use Here</div>
+                            <div className="text-xs font-black text-amber-500/80 uppercase tracking-widest shrink-0">In Use Here</div>
                           )}
                           {isUsedByOtherOp && (
-                            <div className="text-[10px] font-black text-orange-400/90 uppercase tracking-widest text-right leading-tight">Used by<br/>Other Op</div>
+                            <div className="text-[10px] font-black text-orange-400/90 uppercase tracking-widest text-right leading-tight shrink-0">Used by<br/>Other Op</div>
                           )}
                           {isBusyGlobally && !isUsedByOtherOp && (
-                            <div className="text-xs font-black text-red-500/80 uppercase tracking-widest">Busy</div>
+                            <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
+                              <div className="text-xs font-black text-red-400 uppercase tracking-wider flex items-center gap-1.5">
+                                <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse" />
+                                Busy
+                              </div>
+                              {activeAssignment?.worker && (
+                                <div className="text-[11px] text-white/80 font-mono text-right max-w-[170px] truncate" title={`${activeAssignment.worker.firstName} ${activeAssignment.worker.lastName} (${activeAssignment.worker.employeeCode})`}>
+                                  {activeAssignment.worker.firstName} {activeAssignment.worker.lastName}
+                                </div>
+                              )}
+                              {activeAssignment?.operation && (
+                                <div className="text-[10px] text-blue-400/90 text-right max-w-[170px] truncate" title={activeAssignment.operation.operationName}>
+                                  {activeAssignment.operation.operationName}
+                                </div>
+                              )}
+                              {m.room?.name && (
+                                <div className="text-[10px] text-emerald-400/90 text-right font-medium">
+                                  {m.room.name} {m.positionIndex !== null && m.positionIndex !== undefined ? `• Seat ${String.fromCharCode(65 + (m.rowIndex || 0))}${(m.positionIndex || 0) + 1}` : ""}
+                                </div>
+                              )}
+                              {activeAssignment?.id && (
+                                <button
+                                  type="button"
+                                  disabled={releasingMachineId === m.id}
+                                  onClick={(e) => handleReleaseMachine(m, e)}
+                                  className="mt-1 flex items-center gap-1 px-2.5 py-1 text-[11px] bg-red-500/20 hover:bg-red-500/30 active:scale-95 text-red-200 border border-red-500/40 rounded-lg font-bold transition-all cursor-pointer disabled:opacity-50"
+                                >
+                                  <RotateCcw className="w-3 h-3" />
+                                  {releasingMachineId === m.id ? "Releasing..." : "Free Machine"}
+                                </button>
+                              )}
+                            </div>
                           )}
                           {!isAllocated && m.isCompatible === false && (
-                            <div className="text-[10px] font-bold text-amber-400 bg-amber-500/20 px-2 py-1 rounded-md max-w-[80px] text-center leading-tight">Wrong Type</div>
+                            <div className="text-[10px] font-bold text-amber-400 bg-amber-500/20 px-2 py-1 rounded-md max-w-[80px] text-center leading-tight shrink-0">Wrong Type</div>
                           )}
-                        </button>
+                        </div>
                       );
                     })}
                       {filteredAndSortedMachines.length === 0 && (

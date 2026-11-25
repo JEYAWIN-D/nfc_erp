@@ -73,7 +73,15 @@ class ResourceAvailabilityService {
                         ...(opts?.shiftId ? { shiftId: opts.shiftId } : {})
                     },
                     take: 1,
-                    select: { id: true, workerId: true, operationId: true, shiftId: true }
+                    select: {
+                        id: true,
+                        workerId: true,
+                        operationId: true,
+                        shiftId: true,
+                        worker: { select: { id: true, firstName: true, lastName: true, employeeCode: true } },
+                        operation: { select: { id: true, operationName: true, operationCode: true } },
+                        shift: { select: { id: true, shiftName: true, shiftCode: true } }
+                    }
                 }
             },
             orderBy: [{ id: "asc" }],
