@@ -145,7 +145,21 @@ export class NxmTapProcessorService {
     const nfcUid = (event.nfcUid || event.payload?.uid || '').trim();
     const nxmTerminalId = (event.nxmTerminalId || event.payload?.terminal_id || '').trim();
     const payload = event.payload || {};
-    const tapTime = event.tapTime ? new Date(event.tapTime) : (event.payload?.event_time ? new Date(event.payload.event_time) : new Date());
+    // Extract true UTC timestamp from event. Prioritize payload.event_time (hardware UTC)
+    let tapTime: Date;
+    if (event.payload?.event_time) {
+      tapTime = new Date(event.payload.event_time);
+    } else if (event.tapTime) {
+      const rawStr = String(event.tapTime);
+      if (rawStr.includes('+05:30') || rawStr.includes('+0530')) {
+        tapTime = new Date(rawStr.replace(' ', 'T'));
+      } else {
+        tapTime = new Date(event.tapTime);
+      }
+    } else {
+      tapTime = new Date();
+    }
+    if (isNaN(tapTime.getTime())) tapTime = new Date();
     const isOffline = !!event.isOffline;
     const receivedAt = event.receivedAt ? new Date(event.receivedAt) : new Date();
 

@@ -58,44 +58,48 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
       transition={{ type: "spring", damping: 28, stiffness: 300 }}
       className="fixed top-0 right-0 left-0 z-20 h-14 bg-background/80 backdrop-blur-md border-b flex items-center pr-4"
     >
-      <div className="flex items-center gap-3 w-full">
-        {/* Mobile hamburger */}
-        <Button
-          variant="ghost"
-          size="icon"
-          className="lg:hidden h-9 w-9 ml-3"
-          onClick={toggleMobile}
-        >
-          <Menu className="h-4 w-4" />
-        </Button>
+      <div className="flex items-center justify-between gap-3 w-full px-3">
+        {/* Mobile hamburger & Breadcrumb */}
+        <div className="flex items-center gap-2 min-w-0 max-w-[45%]">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden h-8 w-8 shrink-0"
+            onClick={toggleMobile}
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
 
-        {/* Breadcrumb */}
-        <div className="hidden md:flex items-center min-w-0 flex-1 pl-2 overflow-hidden">
-          <Breadcrumb />
+          <div className="hidden md:flex items-center min-w-0 overflow-hidden">
+            <Breadcrumb />
+          </div>
         </div>
 
         {/* Right side controls */}
         <div className="flex items-center gap-2 ml-auto shrink-0">
           {/* Quick Search */}
-          <SearchBar className="hidden md:flex w-40 lg:w-52 xl:w-60" />
+          <SearchBar className="hidden md:flex w-36 lg:w-48 xl:w-56" />
 
           {/* Live active shift */}
           <div 
-            className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground px-2.5 py-1 rounded-lg bg-muted/50 border hover:bg-muted transition-colors shrink-0"
+            className="hidden lg:flex items-center gap-2 text-xs px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-foreground shrink-0 shadow-xs"
             title={`Active Factory Shift: ${currentActiveShift?.startTime || '07:00'} - ${currentActiveShift?.endTime || '15:00'}`}
           >
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-bold text-foreground text-xs">{currentActiveShift?.shiftName || 'Shift A'}</span>
-            <span className="text-[10px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '07:00'}-{currentActiveShift?.endTime || '15:00'})</span>
+            <span className="relative flex h-2 w-2 shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+            </span>
+            <span className="font-semibold text-emerald-400 text-xs">{currentActiveShift?.shiftName || 'Shift A'}</span>
+            <span className="text-[11px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '07:00'}–{currentActiveShift?.endTime || '15:00'})</span>
           </div>
 
           {/* Date & Time */}
           <div className={cn(
             "hidden 2xl:flex flex-col items-end leading-none shrink-0",
-            "px-2.5 py-1 rounded-lg bg-muted/50 border text-xs"
+            "px-2.5 py-1 rounded-lg bg-muted/40 border text-xs"
           )}>
             <span className="font-mono font-semibold text-foreground text-[11px]">{time}</span>
-            <span className="text-muted-foreground text-[10px]">{date}</span>
+            <span className="text-muted-foreground text-[10px] mt-0.5">{date}</span>
           </div>
 
           <FontSizeController />

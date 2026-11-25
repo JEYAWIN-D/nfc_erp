@@ -40,6 +40,20 @@ class IotController {
                     error: "Both nfcUid and nxmTerminalId are required for IoT tap ingress."
                 });
             }
+            // Normalize incoming tap time - prefer payload.event_time (hardware UTC)
+            let parsedTapTime;
+            if (req.body.payload?.event_time) {
+                parsedTapTime = new Date(req.body.payload.event_time);
+            }
+            else if (req.body.tapTime) {
+                const rawStr = String(req.body.tapTime);
+                parsedTapTime = new Date(rawStr.replace(' ', 'T'));
+            }
+            else {
+                parsedTapTime = new Date();
+            }
+            if (isNaN(parsedTapTime.getTime()))
+                parsedTapTime = new Date();
             // 1. Audit trail in nxm_tap_raw
             const rawRecord = await prisma_1.default.nxm_tap_raw.create({
                 data: {
@@ -47,7 +61,7 @@ class IotController {
                     nfcUid: targetUid,
                     nxmTerminalId: String(targetTerminal),
                     line: String(line),
-                    tapTime: req.body.tapTime ? new Date(req.body.tapTime) : new Date(),
+                    tapTime: parsedTapTime,
                     receivedAt: new Date(),
                     isOffline: !!req.body.isOffline,
                     kind: kind || null,
