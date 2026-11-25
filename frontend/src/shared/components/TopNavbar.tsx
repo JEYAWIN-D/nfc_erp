@@ -70,39 +70,32 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
         </Button>
 
         {/* Breadcrumb */}
-        <div className="hidden md:flex items-center min-w-0 flex-1 pl-2">
+        <div className="hidden md:flex items-center min-w-0 flex-1 pl-2 overflow-hidden">
           <Breadcrumb />
         </div>
 
-        {/* Right side */}
+        {/* Right side controls */}
         <div className="flex items-center gap-2 ml-auto shrink-0">
-          {/* Brand badge */}
-          <div className="hidden 2xl:flex items-center gap-2 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/25 text-xs text-amber-300 font-semibold">
-            <img src="/dasa-mark.png" alt="DASA" className="w-3.5 h-3.5 object-contain" />
-            <span className="font-mono tracking-wider font-bold">TEXNEX</span>
-            <span className="text-[10px] text-amber-400/80 font-normal">| Powered by DASA</span>
-          </div>
-
-          {/* Search */}
-          <SearchBar className="hidden md:flex w-52 xl:w-72" />
-
-          {/* Date & Time */}
-          <div className={cn(
-            "hidden xl:flex flex-col items-end leading-none",
-            "px-3 py-1.5 rounded-lg bg-muted/50 border text-xs"
-          )}>
-            <span className="font-mono font-semibold text-foreground">{time}</span>
-            <span className="text-muted-foreground">{date}</span>
-          </div>
+          {/* Quick Search */}
+          <SearchBar className="hidden md:flex w-40 lg:w-52 xl:w-60" />
 
           {/* Live active shift */}
           <div 
-            className="hidden lg:flex items-center gap-1.5 text-xs text-muted-foreground px-2.5 py-1 rounded-lg bg-muted/50 border hover:bg-muted transition-colors"
+            className="hidden xl:flex items-center gap-1.5 text-xs text-muted-foreground px-2.5 py-1 rounded-lg bg-muted/50 border hover:bg-muted transition-colors shrink-0"
             title={`Active Factory Shift: ${currentActiveShift?.startTime || '07:00'} - ${currentActiveShift?.endTime || '15:00'}`}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            <span className="font-bold text-foreground">{currentActiveShift?.shiftName || 'Shift A'}</span>
+            <span className="font-bold text-foreground text-xs">{currentActiveShift?.shiftName || 'Shift A'}</span>
             <span className="text-[10px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '07:00'}-{currentActiveShift?.endTime || '15:00'})</span>
+          </div>
+
+          {/* Date & Time */}
+          <div className={cn(
+            "hidden 2xl:flex flex-col items-end leading-none shrink-0",
+            "px-2.5 py-1 rounded-lg bg-muted/50 border text-xs"
+          )}>
+            <span className="font-mono font-semibold text-foreground text-[11px]">{time}</span>
+            <span className="text-muted-foreground text-[10px]">{date}</span>
           </div>
 
           <FontSizeController />
