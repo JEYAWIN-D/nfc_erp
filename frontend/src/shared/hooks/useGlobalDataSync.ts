@@ -24,10 +24,12 @@ export function useGlobalDataSync() {
 
     const handleAttendanceChange = () => {
       queryClient.invalidateQueries({ queryKey: ['attendances'] });
+      queryClient.invalidateQueries({ queryKey: ['worker-attendances'] });
       queryClient.invalidateQueries({ queryKey: ['workers'] });
       queryClient.invalidateQueries({ queryKey: ['machines'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
       queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
       refreshFactoryAndMachines();
     };
@@ -37,6 +39,7 @@ export function useGlobalDataSync() {
       queryClient.invalidateQueries({ queryKey: ['planning'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
       queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
       refreshFactoryAndMachines();
     };
@@ -48,6 +51,7 @@ export function useGlobalDataSync() {
       queryClient.invalidateQueries({ queryKey: ['planning'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
       queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
       refreshFactoryAndMachines();
     };
@@ -60,6 +64,9 @@ export function useGlobalDataSync() {
       queryClient.invalidateQueries({ queryKey: ['tags'] });
       queryClient.invalidateQueries({ queryKey: ['stage-logs'] });
       queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
+      queryClient.invalidateQueries({ queryKey: ['qc'] });
+      queryClient.invalidateQueries({ queryKey: ['qcs'] });
+      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
       queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
       refreshFactoryAndMachines();
     };
@@ -69,6 +76,7 @@ export function useGlobalDataSync() {
       queryClient.invalidateQueries({ queryKey: ['planning'] });
       queryClient.invalidateQueries({ queryKey: ['dashboard'] });
       queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
+      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
       queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
       refreshFactoryAndMachines();
     };
@@ -82,6 +90,8 @@ export function useGlobalDataSync() {
     socketService.on('attendance.updated', handleAttendanceChange);
     socketService.on('attendance.in', handleAttendanceChange);
     socketService.on('attendance.out', handleAttendanceChange);
+    socketService.on('iot.operator.verified', handleAttendanceChange);
+    socketService.on('iot.operator.logged_out', handleAttendanceChange);
 
     socketService.on('machine.updated', handleMachineChange);
     socketService.on('machine.running', handleMachineChange);
@@ -99,10 +109,21 @@ export function useGlobalDataSync() {
     socketService.on('bundle.started', handleBundleChange);
     socketService.on('bundle.completed', handleBundleChange);
     socketService.on('bundle.transferred', handleBundleChange);
+    socketService.on('iot.bundle.scanned', handleBundleChange);
 
     socketService.on('qc.completed', handleBundleChange);
     socketService.on('qc.failed', handleBundleChange);
     socketService.on('qc.updated', handleBundleChange);
+    socketService.on('qc.bundle_opened_inspection', handleBundleChange);
+    socketService.on('qc.session_started', handleBundleChange);
+    socketService.on('qc.session_closed', handleBundleChange);
+    socketService.on('qc.session.started', handleBundleChange);
+    socketService.on('qc.session.completed', handleBundleChange);
+    socketService.on('qc.session.updated', handleBundleChange);
+    socketService.on('qc.defect.detected', handleBundleChange);
+    socketService.on('qc.defect.updated', handleBundleChange);
+    socketService.on('qc.allocation.created', handleBundleChange);
+    socketService.on('qc.allocation.updated', handleBundleChange);
 
     socketService.on('worker.created', handleAttendanceChange);
     socketService.on('worker.updated', handleAttendanceChange);
@@ -119,6 +140,8 @@ export function useGlobalDataSync() {
       socketService.off('attendance.updated', handleAttendanceChange);
       socketService.off('attendance.in', handleAttendanceChange);
       socketService.off('attendance.out', handleAttendanceChange);
+      socketService.off('iot.operator.verified', handleAttendanceChange);
+      socketService.off('iot.operator.logged_out', handleAttendanceChange);
 
       socketService.off('machine.updated', handleMachineChange);
       socketService.off('machine.running', handleMachineChange);
@@ -136,10 +159,21 @@ export function useGlobalDataSync() {
       socketService.off('bundle.started', handleBundleChange);
       socketService.off('bundle.completed', handleBundleChange);
       socketService.off('bundle.transferred', handleBundleChange);
+      socketService.off('iot.bundle.scanned', handleBundleChange);
 
       socketService.off('qc.completed', handleBundleChange);
       socketService.off('qc.failed', handleBundleChange);
       socketService.off('qc.updated', handleBundleChange);
+      socketService.off('qc.bundle_opened_inspection', handleBundleChange);
+      socketService.off('qc.session_started', handleBundleChange);
+      socketService.off('qc.session_closed', handleBundleChange);
+      socketService.off('qc.session.started', handleBundleChange);
+      socketService.off('qc.session.completed', handleBundleChange);
+      socketService.off('qc.session.updated', handleBundleChange);
+      socketService.off('qc.defect.detected', handleBundleChange);
+      socketService.off('qc.defect.updated', handleBundleChange);
+      socketService.off('qc.allocation.created', handleBundleChange);
+      socketService.off('qc.allocation.updated', handleBundleChange);
 
       socketService.off('worker.created', handleAttendanceChange);
       socketService.off('worker.updated', handleAttendanceChange);

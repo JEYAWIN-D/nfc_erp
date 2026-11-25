@@ -31,12 +31,14 @@ import prisma from "../config/prisma";
 const router = Router();
 const publicQcCtrl = new QCController();
 
-// Public routes
+// Public routes & Edge Hardware Ingress
 router.use("/auth", authRoutes);
-router.use("/iot", iotRoutes); // Terminals might need separate auth, keeping public for now
-router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT tap endpoint
+router.use("/iot", iotRoutes); // Terminals and hardware tap pipeline
+router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT QC tap endpoint
+router.use("/terminals", terminalRoutes); // Self-protected: /heartbeat is public edge ingress; CRUD is requireAuth
+router.use("/attendance", attendanceRoutes); // Self-protected: /tap is public NFC edge ingress; reporting is requireAuth
 
-// Protected routes
+// Protected routes (require valid JWT Bearer token)
 router.use(requireAuth);
 
 router.use("/departments", departmentRoutes);
@@ -46,8 +48,6 @@ router.use("/machine-types", machineTypeRoutes);
 router.use("/operations", operationRoutes);
 router.use("/shifts", shiftRoutes);
 router.use("/assignments", assignmentRoutes);
-router.use("/terminals", terminalRoutes);
-router.use("/attendance", attendanceRoutes);
 router.use("/production-orders", productionOrderRoutes);
 router.use("/bundles", bundleRoutes);
 router.use("/floors", floorRoutes);
