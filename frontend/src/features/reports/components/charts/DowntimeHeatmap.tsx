@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 
-export function DowntimeHeatmap({ data }: { data: { machine: string, shift: string, severity: number }[] }) {
-  const machines = useMemo(() => Array.from(new Set(data.map(d => d.machine))), [data]);
-  const shifts = useMemo(() => Array.from(new Set(data.map(d => d.shift))), [data]);
+export function DowntimeHeatmap({ data = [] }: { data?: { machine: string, shift: string, severity: number }[] }) {
+  const safeData = Array.isArray(data) ? data : [];
+  const machines = useMemo(() => Array.from(new Set(safeData.map(d => d.machine))), [safeData]);
+  const shifts = useMemo(() => Array.from(new Set(safeData.map(d => d.shift))), [safeData]);
 
   const getColor = (severity: number) => {
     if (severity < 20) return "bg-emerald-500/20";
@@ -24,7 +25,7 @@ export function DowntimeHeatmap({ data }: { data: { machine: string, shift: stri
           <div key={m} className="contents">
             <div className="p-2 text-xs text-white/50 text-right pr-4 font-mono flex items-center justify-end">{m}</div>
             {shifts.map(s => {
-              const cellData = data.find(d => d.machine === m && d.shift === s);
+              const cellData = safeData.find(d => d.machine === m && d.shift === s);
               const severity = cellData?.severity || 0;
               return (
                 <div 

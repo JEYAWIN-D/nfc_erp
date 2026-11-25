@@ -170,26 +170,26 @@ export function AllocationWizardModal({
 
   // Initialize with the first floor/room
   useEffect(() => {
-    if (selectedFloorId || floors.length === 0) return;
-    const floorWithRooms = floors.find(f => f.rooms.length > 0);
+    if (selectedFloorId || (floors || []).length === 0) return;
+    const floorWithRooms = (floors || []).find(f => f.rooms && f.rooms.length > 0);
     if (floorWithRooms) {
       setSelectedFloorId(floorWithRooms.id);
-      setSelectedRoomId(floorWithRooms.rooms[0].id);
+      setSelectedRoomId(floorWithRooms.rooms[0]?.id || null);
     }
   }, [floors, selectedFloorId]);
 
   // Auto-heal stale IDs
   useEffect(() => {
-    if (floors.length === 0) return;
+    if ((floors || []).length === 0) return;
     if (selectedFloorId) {
-      const floor = floors.find(f => f.id === selectedFloorId);
+      const floor = (floors || []).find(f => f.id === selectedFloorId);
       if (!floor) {
-        setSelectedFloorId(floors[0].id);
-        setSelectedRoomId(floors[0].rooms?.[0]?.id || null);
+        setSelectedFloorId(floors[0]?.id || null);
+        setSelectedRoomId(floors[0]?.rooms?.[0]?.id || null);
       } else if (selectedRoomId) {
-        const roomExists = floor.rooms.some(r => r.id === selectedRoomId);
+        const roomExists = (floor.rooms || []).some(r => r.id === selectedRoomId);
         if (!roomExists) {
-          setSelectedRoomId(floor.rooms[0]?.id || null);
+          setSelectedRoomId(floor.rooms?.[0]?.id || null);
         }
       }
     }
@@ -271,10 +271,10 @@ export function AllocationWizardModal({
     setSelectedMachineForSeat(null);
   };
 
-  const selectedFloor = floors.find(f => f.id === selectedFloorId);
-  const selectedRoom = selectedFloor?.rooms.find(r => r.id === selectedRoomId);
-
   if (!isOpen) return null;
+
+  const selectedFloor = (floors || []).find(f => f.id === selectedFloorId);
+  const selectedRoom = selectedFloor?.rooms ? selectedFloor.rooms.find(r => r.id === selectedRoomId) : undefined;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -320,8 +320,8 @@ export function AllocationWizardModal({
                   value={selectedFloorId || ''}
                   onChange={(e) => {
                     setSelectedFloorId(e.target.value);
-                    const newFloor = floors.find(f => f.id === e.target.value);
-                    if (newFloor && newFloor.rooms.length > 0) {
+                    const newFloor = (floors || []).find(f => f.id === e.target.value);
+                    if (newFloor && newFloor.rooms && newFloor.rooms.length > 0) {
                       setSelectedRoomId(newFloor.rooms[0].id);
                     } else {
                       setSelectedRoomId(null);
@@ -407,17 +407,17 @@ export function AllocationWizardModal({
                           <div className="flex gap-2">
                             {Array.from({ length: Math.ceil(MACHINES_PER_ROW / 2) }).map((_, slotIdx) => {
                               const absoluteIndex = slotIdx * 2;
-                              const actualRoomId = selectedRoom.id.replace('room-', '');
-                              const allocation = allocations.find(a => String(a.roomId) === actualRoomId && a.rowIndex === rowIdx && a.positionIndex === absoluteIndex);
+                              const actualRoomId = selectedRoom ? selectedRoom.id.replace('room-', '') : '';
+                              const allocation = (allocations || []).find(a => String(a.roomId) === actualRoomId && a.rowIndex === rowIdx && a.positionIndex === absoluteIndex);
                               
-                              const physicalMachine = allMachines.find(m => String(m.roomId) === actualRoomId && m.rowIndex === rowIdx && m.positionIndex === absoluteIndex);
+                              const physicalMachine = (allMachines || []).find(m => String(m.roomId) === actualRoomId && m.rowIndex === rowIdx && m.positionIndex === absoluteIndex);
                               const isPhysicallyBusy = !!(physicalMachine && physicalMachine.assignment);
 
                               let isGloballyAssigned = false;
                               if (!allocation && activeOperationId) {
                                 Object.entries(allAssignments).forEach(([opId, allocs]) => {
                                   if (Number(opId) !== activeOperationId) {
-                                    if (allocs.some(a => 
+                                    if ((allocs || []).some(a => 
                                       (a.roomId !== undefined && String(a.roomId) === actualRoomId && a.rowIndex === rowIdx && a.positionIndex === absoluteIndex) ||
                                       (physicalMachine && a.machineId === Number(physicalMachine.id))
                                     )) {
@@ -429,8 +429,8 @@ export function AllocationWizardModal({
                               
                               const isUnavailable = isGloballyAssigned || isPhysicallyBusy;
 
-                              const assignedMachine = allocation ? availableMachines.find(m => Number(m.id) === allocation.machineId) : undefined;
-                              const assignedWorker = allocation ? availableWorkers.find(w => Number(w.id) === allocation.workerId) : undefined;
+                              const assignedMachine = allocation ? (availableMachines || []).find(m => Number(m.id) === allocation.machineId) : undefined;
+                              const assignedWorker = allocation ? (availableWorkers || []).find(w => Number(w.id) === allocation.workerId) : undefined;
 
                               return (
                                 <MachineNode 
@@ -454,17 +454,17 @@ export function AllocationWizardModal({
                           <div className="flex gap-2 pl-8">
                             {Array.from({ length: Math.floor(MACHINES_PER_ROW / 2) }).map((_, slotIdx) => {
                               const absoluteIndex = slotIdx * 2 + 1;
-                              const actualRoomId = selectedRoom.id.replace('room-', '');
-                              const allocation = allocations.find(a => String(a.roomId) === actualRoomId && a.rowIndex === rowIdx && a.positionIndex === absoluteIndex);
+                              const actualRoomId = selectedRoom ? selectedRoom.id.replace('room-', '') : '';
+                              const allocation = (allocations || []).find(a => String(a.roomId) === actualRoomId && a.rowIndex === rowIdx && a.positionIndex === absoluteIndex);
                               
-                              const physicalMachine = allMachines.find(m => String(m.roomId) === actualRoomId && m.rowIndex === rowIdx && m.positionIndex === absoluteIndex);
+                              const physicalMachine = (allMachines || []).find(m => String(m.roomId) === actualRoomId && m.rowIndex === rowIdx && m.positionIndex === absoluteIndex);
                               const isPhysicallyBusy = !!(physicalMachine && physicalMachine.assignment);
 
                               let isGloballyAssigned = false;
                               if (!allocation && activeOperationId) {
                                 Object.entries(allAssignments).forEach(([opId, allocs]) => {
                                   if (Number(opId) !== activeOperationId) {
-                                    if (allocs.some(a => 
+                                    if ((allocs || []).some(a => 
                                       (a.roomId !== undefined && String(a.roomId) === actualRoomId && a.rowIndex === rowIdx && a.positionIndex === absoluteIndex) ||
                                       (physicalMachine && a.machineId === Number(physicalMachine.id))
                                     )) {
@@ -476,8 +476,8 @@ export function AllocationWizardModal({
                               
                               const isUnavailable = isGloballyAssigned || isPhysicallyBusy;
 
-                              const assignedMachine = allocation ? availableMachines.find(m => Number(m.id) === allocation.machineId) : undefined;
-                              const assignedWorker = allocation ? availableWorkers.find(w => Number(w.id) === allocation.workerId) : undefined;
+                              const assignedMachine = allocation ? (availableMachines || []).find(m => Number(m.id) === allocation.machineId) : undefined;
+                              const assignedWorker = allocation ? (availableWorkers || []).find(w => Number(w.id) === allocation.workerId) : undefined;
 
                               return (
                                 <MachineNode 

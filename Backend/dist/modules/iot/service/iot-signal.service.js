@@ -207,11 +207,12 @@ class IotSignalService {
                 where: { machine_id: machine.id, status: 'ACTIVE' },
                 data: {
                     status: 'REPLACED',
-                    logout_time: new Date(),
+                    logout_time: signal.event_timestamp ? new Date(signal.event_timestamp) : new Date(),
                     logout_reason: 'Replaced by new verified login'
                 }
             });
             // Create new active operator session
+            const eventTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
             const newSession = await prisma_1.default.operator_sessions.create({
                 data: {
                     session_uuid: sessionUuid,
@@ -220,7 +221,7 @@ class IotSignalService {
                     terminal_id: terminal.id,
                     seat_id: seatId,
                     nfc_card_id: signal.nfc_id,
-                    login_time: new Date(),
+                    login_time: eventTime,
                     status: 'ACTIVE'
                 }
             });
@@ -316,7 +317,7 @@ class IotSignalService {
             return { success: false, reason: "Terminal not mapped to machine" };
         }
         const machine = terminal.machine;
-        const logoutTime = new Date();
+        const logoutTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
         // Find active session
         const activeSession = await prisma_1.default.operator_sessions.findFirst({
             where: { machine_id: machine.id, status: 'ACTIVE' }
@@ -393,7 +394,7 @@ class IotSignalService {
         });
         if (openLog) {
             // CLOSING BUNDLE OPERATION (SCAN OUT)
-            const outTime = new Date();
+            const outTime = signal.event_timestamp ? new Date(signal.event_timestamp) : new Date();
             await prisma_1.default.bundleStageLog.update({
                 where: { id: openLog.id },
                 data: { outTime }

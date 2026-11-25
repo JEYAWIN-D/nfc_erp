@@ -6,6 +6,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="TEXNEX Smart Garments ERP & Production Management Platform — Powered by DASA Tech Software Solutions" />
     <title>TEXNEX — Smart Garments | Powered by DASA</title>
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('texnex_app_font_size');
+          var px = saved ? parseFloat(saved) : 17.5;
+          if (!isNaN(px) && px >= 12 && px <= 26) {
+            document.documentElement.style.fontSize = px + 'px';
+            document.documentElement.style.setProperty('--app-font-scale', (px / 16).toFixed(2));
+          } else {
+            document.documentElement.style.fontSize = '17.5px';
+            document.documentElement.style.setProperty('--app-font-scale', '1.09');
+          }
+        } catch(e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

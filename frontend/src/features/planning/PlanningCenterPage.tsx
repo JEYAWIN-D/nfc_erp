@@ -178,22 +178,22 @@ export default function PlanningCenterPage() {
   const [orderQueueFilter, setOrderQueueFilter] = useState<'ALL' | 'UNPLANNED' | 'ACTIVE'>('ALL');
 
   const pendingOrders = useMemo(() => {
-    return orders.filter(o => o.status === "planned" || (o.status as string) === 'PLANNED' || (o.status as string) === 'DRAFT' || (o.status as string) === 'draft');
+    return (orders || []).filter(o => o.status === "planned" || (o.status as string) === 'PLANNED' || (o.status as string) === 'DRAFT' || (o.status as string) === 'draft');
   }, [orders]);
 
   const activeOrders = useMemo(() => {
-    return orders.filter(o => o.status === "running" || o.status === "ready_for_production" || o.status === "in_progress" || o.status === "qc");
+    return (orders || []).filter(o => o.status === "running" || o.status === "ready_for_production" || o.status === "in_progress" || o.status === "qc");
   }, [orders]);
 
   const visibleOrders = useMemo(() => {
     if (orderQueueFilter === 'UNPLANNED') return pendingOrders;
     if (orderQueueFilter === 'ACTIVE') return activeOrders;
-    return orders.filter(o => o.status !== 'completed' && o.status !== 'closed');
+    return (orders || []).filter(o => o.status !== 'completed' && o.status !== 'closed');
   }, [orders, pendingOrders, activeOrders, orderQueueFilter]);
 
   const selectedOrder = useMemo(() => {
     if (!selectedOrderId) return undefined;
-    return orders.find(o => String(o.id) === String(selectedOrderId));
+    return (orders || []).find(o => String(o.id) === String(selectedOrderId));
   }, [orders, selectedOrderId]);
 
   const isRunningOrPlanned = useMemo(() => {
@@ -355,16 +355,16 @@ export default function PlanningCenterPage() {
 
     setSelectedOperations(sourceOpIds);
     setAssignments({}); // reset assignments for this shift so user allocates workers/machines for this shift
-    const sourceShiftName = activeShifts.find((s: any) => Number(s.id) === sourceShiftId)?.shiftName || `Shift ${sourceShiftId}`;
+    const sourceShiftName = (activeShifts || []).find((s: any) => Number(s.id) === sourceShiftId)?.shiftName || `Shift ${sourceShiftId}`;
     toast.success(`Copied ${sourceOpIds.length} operations from ${sourceShiftName}. Allocate workers & machines for this shift.`);
   };
 
   // Auto-select initial order if none selected
   useEffect(() => {
-    if (!loadingOrders && orders.length > 0) {
-      const exists = orders.some(o => String(o.id) === String(selectedOrderId));
+    if (!loadingOrders && (orders || []).length > 0) {
+      const exists = (orders || []).some(o => String(o.id) === String(selectedOrderId));
       if (!exists && !searchParams.get('orderId')) {
-        const first = orders.find(o => o.status === 'draft' || o.status === 'planned') || orders[0];
+        const first = (orders || []).find(o => o.status === 'draft' || o.status === 'planned') || (orders || [])[0];
         if (first) {
           handleSelectOrder(String(first.id));
         }
@@ -494,7 +494,7 @@ export default function PlanningCenterPage() {
 
       for(let i=0; i<requiredWorkers; i++) {
         // We find the next available qualified worker
-        const nextWorker = qualifiedWorkers.find(w => !usedWorkerIds.has(w.id));
+        const nextWorker = (qualifiedWorkers || []).find(w => !usedWorkerIds.has(w.id));
         let wId = null;
         if(nextWorker) {
           usedWorkerIds.add(nextWorker.id);
@@ -628,7 +628,7 @@ export default function PlanningCenterPage() {
     for (const a of cleanAssignments) {
       let finalMachineId = Number(a.machineId);
       let finalWorkerId = Number(a.workerId);
-      const opObj = operations.find(o => Number(o.id) === Number(a.operationId));
+      const opObj = (operations || []).find(o => Number(o.id) === Number(a.operationId));
       const op = (opObj as any)?.name || (opObj as any)?.operationName || `Operation #${a.operationId}`;
 
       // Machine conflict check
@@ -731,7 +731,7 @@ export default function PlanningCenterPage() {
     );
   }
 
-  const activeOp = activeOperationId ? operations.find(o => Number(o.id) === activeOperationId) : null;
+  const activeOp = activeOperationId ? (operations || []).find(o => Number(o.id) === activeOperationId) : null;
   const activeOpReqMinutes = activeOp && selectedOrder ? Math.ceil(selectedOrder.targetQuantity * (activeOp as any).smv) : 0;
 
   // Filter out resources already assigned to OTHER operations in this planning session
@@ -753,72 +753,72 @@ export default function PlanningCenterPage() {
   const filteredMachines = (resources?.machines || []) as any[];
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-white overflow-hidden relative">
+    <div className="flex flex-col h-full bg-slate-950 text-slate-100 overflow-hidden relative">
       
       {/* Dashboard Section */}
       {metrics && (
-        <div className="flex-shrink-0 p-4 border-b border-white/10 bg-zinc-900/30">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="flex-shrink-0 px-4 sm:px-6 py-3 border-b border-slate-800 bg-slate-900/40">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {/* Orders */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Orders</h3>
-                <Package className="w-4 h-4 text-blue-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Orders</span>
+                <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400"><Package className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.orders.active}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Active</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.orders.active}</span>
+                <span className="text-[10px] font-medium text-emerald-400 uppercase bg-emerald-500/10 px-1.5 py-0.5 rounded">Active</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span>Tot: {metrics.orders.total}</span>
-                <span className="text-emerald-500">Done: {metrics.orders.completed}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span>Total: {metrics.orders.total}</span>
+                <span className="text-emerald-400 font-medium">Done: {metrics.orders.completed}</span>
               </div>
             </motion.div>
 
             {/* Bundles */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Bundles</h3>
-                <Layers className="w-4 h-4 text-purple-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Bundles</span>
+                <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400"><Layers className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.bundles.active}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Running</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.bundles.active}</span>
+                <span className="text-[10px] font-medium text-purple-400 uppercase bg-purple-500/10 px-1.5 py-0.5 rounded">Running</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span className="text-amber-500 flex items-center"><Clock className="w-3 h-3 mr-1" /> Wait: {metrics.bundles.waiting}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span className="text-amber-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waiting: {metrics.bundles.waiting}</span>
               </div>
             </motion.div>
 
             {/* Workers */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Workers</h3>
-                <Users className="w-4 h-4 text-emerald-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Workers</span>
+                <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400"><Users className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.workers.available}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Avail</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.workers.available}</span>
+                <span className="text-[10px] font-medium text-emerald-400 uppercase bg-emerald-500/10 px-1.5 py-0.5 rounded">Avail</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span>Tot: {metrics.workers.total}</span>
-                <span className="text-amber-500">Busy: {metrics.workers.busy}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span>Total: {metrics.workers.total}</span>
+                <span className="text-amber-400 font-medium">Busy: {metrics.workers.busy}</span>
               </div>
             </motion.div>
 
             {/* Machines */}
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }} className="bg-zinc-900 border border-white/10 rounded-xl p-4 flex flex-col justify-between shadow-md">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-medium text-white/70 uppercase tracking-wider">Machines</h3>
-                <Cpu className="w-4 h-4 text-rose-500" />
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Machines</span>
+                <span className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400"><Cpu className="w-4 h-4" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-white">{metrics.machines.available}</span>
-                <span className="text-[10px] font-medium text-white/40 uppercase">Avail</span>
+                <span className="text-2xl font-bold text-slate-100">{metrics.machines.available}</span>
+                <span className="text-[10px] font-medium text-blue-400 uppercase bg-blue-500/10 px-1.5 py-0.5 rounded">Avail</span>
               </div>
-              <div className="flex items-center justify-between text-[10px] font-medium text-white/50 pt-1 border-t border-white/5 mt-1">
-                <span>Tot: {metrics.machines.total}</span>
-                <span className="text-amber-500">Busy: {metrics.machines.busy}</span>
+              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+                <span>Total: {metrics.machines.total}</span>
+                <span className="text-amber-400 font-medium">Busy: {metrics.machines.busy}</span>
               </div>
             </motion.div>
           </div>
@@ -836,28 +836,30 @@ export default function PlanningCenterPage() {
         bundles={generatedBundles || []}
       />
 
-      <AllocationWizardModal 
-        isOpen={activeOperationId !== null}
-        onClose={() => setActiveOperationId(null)}
-        operationName={(activeOp as any)?.name || ""}
-        availableWorkers={filteredWorkers}
-        availableMachines={filteredMachines}
-        initialAllocations={activeOperationId ? (assignments[activeOperationId] || []) : []}
-        allAssignments={assignments}
-        activeOperationId={activeOperationId}
-        selectedOperations={selectedOperations}
-        requiredSkillId={(activeOp as any)?.requiredSkillId}
-        compatibleMachines={(activeOp as any)?.compatibleMachines}
-        onSave={(allocations) => {
-          if (activeOperationId) {
-            setAssignments(prev => ({
-              ...prev,
-              [activeOperationId]: allocations
-            }));
-            setActiveOperationId(null);
-          }
-        }}
-      />
+      {activeOperationId !== null && (
+        <AllocationWizardModal 
+          isOpen={activeOperationId !== null}
+          onClose={() => setActiveOperationId(null)}
+          operationName={(activeOp as any)?.name || ""}
+          availableWorkers={filteredWorkers}
+          availableMachines={filteredMachines}
+          initialAllocations={activeOperationId ? (assignments[activeOperationId] || []) : []}
+          allAssignments={assignments}
+          activeOperationId={activeOperationId}
+          selectedOperations={selectedOperations}
+          requiredSkillId={(activeOp as any)?.requiredSkillId}
+          compatibleMachines={(activeOp as any)?.compatibleMachines}
+          onSave={(allocations) => {
+            if (activeOperationId) {
+              setAssignments(prev => ({
+                ...prev,
+                [activeOperationId]: allocations
+              }));
+              setActiveOperationId(null);
+            }
+          }}
+        />
+      )}
 
       {/* Left Sidebar: PO Queue */}
       <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-white/10 bg-zinc-900/30 flex flex-col overflow-hidden flex-shrink-0 md:h-full h-[250px]">
@@ -939,82 +941,60 @@ export default function PlanningCenterPage() {
       <div className="flex-1 flex flex-col overflow-hidden relative">
         {selectedOrder ? (
           <>
-            <div className="p-4 sm:p-6 border-b border-white/10 flex-shrink-0 bg-zinc-900/50">
-              <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                <div>
-                  <div className="flex items-center gap-3">
-                    <h1 className="text-xl sm:text-2xl font-bold">
-                      {selectedOrder.orderNumber} - {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Plan'}
-                    </h1>
-                    <OrderStatusBadge status={selectedOrder.status} />
-                  </div>
-                  <p className="text-xs sm:text-sm text-white/60 mt-1">
-                    {selectedOrder.customerName} | {selectedOrder.styleNumber} | Dept: {selectedOrder.department}
+            {/* Order Header & Action Bar */}
+            <div className="border-b border-slate-800 bg-slate-900/80 flex-shrink-0 backdrop-blur-md">
+              {/* Row 1: Order Identity Banner (Full Width, Zero Hyphen-Wrapping, Zero Truncation) */}
+              <div className="px-5 py-3.5 border-b border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap min-w-0">
+                  <span className="font-mono font-bold text-sm bg-blue-500/15 text-blue-400 px-3 py-1 rounded-md border border-blue-500/30 whitespace-nowrap shadow-sm">
+                    {selectedOrder.orderNumber}
+                  </span>
+                  <h1 className="text-base sm:text-lg font-bold text-slate-100 whitespace-nowrap">
+                    {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Production Plan'}
+                  </h1>
+                  <OrderStatusBadge status={selectedOrder.status} />
+                  <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
+                    <span className="text-slate-600 hidden sm:inline">•</span>
+                    <span className="font-semibold text-slate-200">{selectedOrder.customerName}</span>
+                    <span className="text-slate-600">•</span>
+                    <span className="text-slate-300">Style: {selectedOrder.styleNumber}</span>
+                    <span className="text-slate-600">•</span>
+                    <span className="bg-slate-800/90 border border-slate-700/60 px-2 py-0.5 rounded text-slate-300 text-[11px]">
+                      Dept: {selectedOrder.department}
+                    </span>
                     {isRunningOrPlanned && (
-                      <span className="ml-2 text-emerald-400 text-xs font-semibold">
-                        • Live plan loaded (edit operations & allocations below)
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full ml-1 whitespace-nowrap">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                        Live Plan Active
                       </span>
                     )}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 sm:gap-3 flex-wrap w-full lg:w-auto">
-                  <div className="flex items-center gap-2 bg-zinc-800 border border-white/10 px-3 py-2 rounded-lg text-xs">
-                    <Clock className="w-4 h-4 text-emerald-400" />
-                    <span className="text-white/60 font-semibold">Shift:</span>
-                    <select
-                      value={selectedShiftId}
-                      onChange={(e) => handleSelectShift(Number(e.target.value))}
-                      className="bg-transparent text-white font-bold outline-none cursor-pointer"
-                    >
-                      {activeShifts.map((s: any) => (
-                        <option key={s.id} value={Number(s.id)} className="bg-zinc-900 text-white">
-                          {s.shiftCode ? `${s.shiftCode} - ` : ''}{s.shiftName} ({s.startTime} - {s.endTime})
-                        </option>
-                      ))}
-                      {activeShifts.length === 0 && (
-                        <option value={1} className="bg-zinc-900 text-white">Shift A (Default)</option>
-                      )}
-                    </select>
                   </div>
-
-                  <button 
-                    onClick={() => {
-                      setAssignments({});
-                      toast.info("Assignments reset.");
-                    }}
-                    className="flex items-center gap-1.5 bg-zinc-800 text-white/70 hover:text-white hover:bg-zinc-700 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-white/10 cursor-pointer"
-                    title="Reset all assignments for this order"
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reset
-                  </button>
-
-                  <button 
-                    onClick={handleAutoPlan}
-                    className="flex items-center gap-2 bg-blue-600/20 text-blue-400 hover:bg-blue-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer"
-                  >
-                    <Wand2 className="w-4 h-4" /> Auto-Plan
-                  </button>
-                  <button
-                    onClick={() => setIsPrintModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-purple-600/20 text-purple-300 hover:bg-purple-600/30 px-3 py-2 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer"
-                    title="Print Production Plan with 14-Column QC Staff Allocation"
-                  >
-                    <Printer className="w-4 h-4 text-purple-400" />
-                    Print Plan
-                  </button>
-                  <button 
-                    onClick={handlePublish}
-                    disabled={isPublishing}
-                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-lg text-xs font-bold shadow-lg shadow-emerald-900/20 transition-all ml-auto sm:ml-0 cursor-pointer"
-                  >
-                    {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-                    {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
-                  </button>
                 </div>
 
-                {/* Shift Quick Switch Tabs */}
-                <div className="flex items-center gap-2 pt-3 mt-3 border-t border-white/10 w-full overflow-x-auto pb-1 custom-scrollbar">
-                  <span className="text-[11px] font-bold text-white/50 uppercase tracking-wider shrink-0 flex items-center gap-1.5 mr-1">
+                {/* Quick Target & Priority Indicator */}
+                <div className="flex items-center gap-2.5 text-xs text-slate-400 shrink-0 self-start lg:self-auto">
+                  <div className="bg-slate-800/70 border border-slate-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
+                    <span className="text-slate-400 text-[11px]">Target:</span>
+                    <span className="font-mono font-bold text-slate-100 text-xs">{(selectedOrder.targetQuantity || 0).toLocaleString()} Pcs</span>
+                  </div>
+                  <div className="bg-slate-800/70 border border-slate-700/50 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
+                    <span className="text-slate-400 text-[11px]">Priority:</span>
+                    <span className={cn(
+                      "font-semibold uppercase tracking-wider text-[11px]",
+                      selectedOrder.priority === 'high' || selectedOrder.priority === 'urgent' ? 'text-rose-400' :
+                      selectedOrder.priority === 'medium' ? 'text-amber-400' : 'text-blue-400'
+                    )}>
+                      {selectedOrder.priority || 'Normal'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Row 2: Shift Control Bar & Action Buttons Toolbar */}
+              <div className="px-5 py-2.5 bg-slate-950/60 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-x-auto custom-scrollbar">
+                {/* Shift Selector Tabs */}
+                <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar py-0.5 min-w-0">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 shrink-0 mr-1">
                     <Clock className="w-3.5 h-3.5 text-emerald-400" /> Shifts:
                   </span>
                   {activeShifts.map((s: any) => {
@@ -1031,26 +1011,82 @@ export default function PlanningCenterPage() {
                         type="button"
                         onClick={() => handleSelectShift(Number(s.id))}
                         className={cn(
-                          "px-3 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-2 shrink-0 border cursor-pointer",
+                          "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 shrink-0 border cursor-pointer whitespace-nowrap",
                           isSelected
-                            ? "bg-emerald-500/25 text-emerald-300 border-emerald-500/60 shadow-lg shadow-emerald-950/40 ring-1 ring-emerald-500/30"
-                            : "bg-zinc-800/80 hover:bg-zinc-800 text-white/70 hover:text-white border-white/10"
+                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-sm ring-1 ring-emerald-500/20"
+                            : "bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-800"
                         )}
                       >
                         <span className="flex items-center gap-1.5">
                           {isSelected && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />}
                           <span>{s.shiftName}</span>
                         </span>
-                        <span className="text-[10px] font-mono text-white/40">({s.startTime}-{s.endTime})</span>
+                        <span className="text-[10px] font-mono opacity-60">({s.startTime}-{s.endTime})</span>
                         <span className={cn(
-                          "text-[10px] px-1.5 py-0.5 rounded-full font-bold",
-                          opCount > 0 ? "bg-emerald-500/30 text-emerald-200 border border-emerald-500/40" : "bg-white/10 text-white/40"
+                          "text-[10px] px-1.5 py-0.2 rounded-md font-semibold",
+                          opCount > 0 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-slate-800 text-slate-400"
                         )}>
-                          {opCount} {opCount === 1 ? 'operation' : 'operations'}
+                          {opCount} {opCount === 1 ? 'op' : 'ops'}
                         </span>
                       </button>
                     );
                   })}
+
+                  {/* Copy helper if current shift is empty */}
+                  {selectedOperations.length === 0 && activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
+                    <div className="flex items-center gap-1.5 text-xs text-amber-400 shrink-0 ml-1">
+                      <span className="text-[11px] font-medium hidden lg:inline">Empty shift:</span>
+                      {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).map((s: any) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handleCopyOperationsFromShift(Number(s.id))}
+                          className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                        >
+                          Copy from {s.shiftName}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Actions Toolbar */}
+                <div className="flex items-center gap-2 shrink-0 self-end md:self-auto">
+                  <button 
+                    onClick={() => {
+                      setAssignments({});
+                      toast.info("Assignments reset.");
+                    }}
+                    className="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-slate-700/60 cursor-pointer"
+                    title="Reset all assignments for this order"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" /> Reset
+                  </button>
+
+                  <button 
+                    onClick={handleAutoPlan}
+                    className="flex items-center gap-1.5 bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer shadow-sm"
+                  >
+                    <Wand2 className="w-3.5 h-3.5" /> Auto-Plan
+                  </button>
+
+                  <button
+                    onClick={() => setIsPrintModalOpen(true)}
+                    className="flex items-center gap-1.5 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer shadow-sm"
+                    title="Print Production Plan with 14-Column QC Staff Allocation"
+                  >
+                    <Printer className="w-3.5 h-3.5 text-purple-400" />
+                    Print Plan
+                  </button>
+
+                  <button 
+                    onClick={handlePublish}
+                    disabled={isPublishing}
+                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-md shadow-emerald-950/40 transition-all cursor-pointer whitespace-nowrap"
+                  >
+                    {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                    {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
+                  </button>
                 </div>
               </div>
             </div>
@@ -1111,7 +1147,7 @@ export default function PlanningCenterPage() {
                     <div>
                       <h2 className="text-lg font-bold">1. Define Operation Routing &amp; Allocate</h2>
                       <p className="text-xs text-white/50">
-                        Configuring for Shift: <strong className="text-emerald-400">{activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> ({activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.startTime || '07:00'} - {activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.endTime || '15:00'})
+                        Configuring for Shift: <strong className="text-emerald-400">{(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> ({(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.startTime || '07:00'} - {(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.endTime || '15:00'})
                       </p>
                     </div>
                   </div>
@@ -1126,7 +1162,7 @@ export default function PlanningCenterPage() {
                     <div className="flex items-center gap-2.5 text-xs text-amber-300">
                       <Clock className="w-4 h-4 shrink-0 text-amber-400" />
                       <span>
-                        <strong>{activeShifts.find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> currently has no operations planned. Add operations below, or copy an existing routing sequence:
+                        <strong>{(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> currently has no operations planned. Add operations below, or copy an existing routing sequence:
                       </span>
                     </div>
                     {activeShifts.filter((s: any) => Number(s.id) !== selectedShiftId).length > 0 && (
@@ -1196,7 +1232,7 @@ export default function PlanningCenterPage() {
                     ) : (
                       <div className="space-y-2">
                         {selectedOperations.map((opId, stepIdx) => {
-                          const op = operations.find(o => Number(o.id) === opId);
+                          const op = (operations || []).find(o => Number(o.id) === opId);
                           if (!op) return null;
                           const alloc = assignments[opId] || [];
                           return (

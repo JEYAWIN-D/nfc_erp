@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import {
   UserCheck,
   UserX,
@@ -54,7 +55,7 @@ export function WorkerAttendanceModal({
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
 
   React.useEffect(() => {
-    if (isOpen && availableBundles.length > 0 && !selectedBundleId) {
+    if (isOpen && Array.isArray(availableBundles) && availableBundles.length > 0 && !selectedBundleId) {
       const firstReady = availableBundles.find((b: any) => b.status === 'CREATED') || availableBundles[0];
       if (firstReady) {
         setSelectedBundleId(firstReady.id);
@@ -73,8 +74,7 @@ export function WorkerAttendanceModal({
   const formatTime = (timeVal?: string | Date) => {
     if (!timeVal) return 'Not recorded today';
     try {
-      const date = new Date(timeVal);
-      return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+      return formatTimeToIST(timeVal, { includeSeconds: true });
     } catch {
       return 'Not recorded today';
     }
@@ -86,7 +86,7 @@ export function WorkerAttendanceModal({
     // Resolve assigned worker (nested object or fallback to allWorkers list)
     const assignedWorker =
       b.currentWorker ||
-      (allWorkers ? allWorkers.find((w: any) => w.id === b.currentWorkerId) : null);
+      (Array.isArray(allWorkers) ? allWorkers.find((w: any) => w.id === b.currentWorkerId) : null);
 
     const workerFullName = assignedWorker
       ? `${assignedWorker.firstName || ''} ${assignedWorker.lastName || ''}`.trim() || assignedWorker.employeeCode

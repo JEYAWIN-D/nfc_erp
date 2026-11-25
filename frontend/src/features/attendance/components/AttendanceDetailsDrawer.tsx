@@ -2,6 +2,8 @@ import { X, Calendar as CalendarIcon, BarChart3, Clock, User } from "lucide-reac
 import { motion, AnimatePresence } from "framer-motion";
 import { useAttendanceStore } from "../store/attendance.store";
 import { useAttendanceRecords } from "../hooks/useAttendanceData";
+import { useWorkersData } from "@/features/worker/hooks/useWorkersData";
+import { formatTimeToIST } from "@/shared/utils/date.utils";
 import { cn } from "@/lib/utils";
 import { AttendanceStatusBadge } from "./AttendanceUIHelpers";
 import { AttendanceCalendar } from "./drawer-tabs/AttendanceCalendar";
@@ -18,8 +20,10 @@ const TABS = [
 export function AttendanceDetailsDrawer() {
   const store = useAttendanceStore();
   const { records, isLoading } = useAttendanceRecords();
+  const { workers } = useWorkersData();
   
-  const record = records.find(r => r.workerId === store.selectedWorkerId);
+  const record = (records || []).find(r => r.workerId === store.selectedWorkerId);
+  const worker = (workers || []).find(w => String(w.rawId ?? w.id) === String(store.selectedWorkerId) || w.employeeCode === store.selectedWorkerId);
 
   return (
     <AnimatePresence>
@@ -113,13 +117,13 @@ export function AttendanceDetailsDrawer() {
                       <div className="p-4 bg-zinc-900/50 rounded-xl border border-white/5">
                         <p className="text-white/40 text-[10px] uppercase mb-1">Check In</p>
                         <p className="text-white text-sm font-mono">
-                          {record.checkIn ? new Date(record.checkIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "—"}
+                          {record.checkIn ? formatTimeToIST(record.checkIn) : "—"}
                         </p>
                       </div>
                       <div className="p-4 bg-zinc-900/50 rounded-xl border border-white/5">
                         <p className="text-white/40 text-[10px] uppercase mb-1">Check Out</p>
                         <p className="text-white text-sm font-mono">
-                          {record.checkOut ? new Date(record.checkOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "—"}
+                          {record.checkOut ? formatTimeToIST(record.checkOut) : "—"}
                         </p>
                       </div>
                       <div className="col-span-2 p-4 bg-zinc-900/50 rounded-xl border border-white/5 flex items-center justify-between">
@@ -157,8 +161,14 @@ export function AttendanceDetailsDrawer() {
                 </div>
               )}
 
-              {store.drawerTab === "calendar" && <AttendanceCalendar />}
-              {store.drawerTab === "analytics" && <AttendanceAnalytics />}
+              {store.drawerTab === "calendar" && (
+                <AttendanceCalendar
+                  workerId={record.workerId}
+                  worker={worker}
+                  record={record}
+                />
+              )}
+              {store.drawerTab === "analytics" && <AttendanceAnalytics workerId={record.workerId} />}
               {store.drawerTab === "timeline" && <AttendanceTimeline workerId={record.workerId} />}
             </div>
               </>

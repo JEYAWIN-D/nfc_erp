@@ -43,11 +43,15 @@ const pool = new pg_1.Pool({
     connectionString,
     max: parseInt(process.env.DB_POOL_MAX || "30", 10),
     idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 5000,
+    connectionTimeoutMillis: 10000, // 10s resilient timeout for serverless Neon cold starts
 });
 const adapter = new adapter_pg_1.PrismaPg(pool);
+// In production, suppress verbose query logs to prevent performance degradation and log pollution
+const logLevels = process.env.DEBUG_QUERIES === "true"
+    ? ["query", "info", "warn", "error"]
+    : ["error", "warn"];
 const prisma = new client_1.PrismaClient({
     adapter,
-    log: ["query", "info", "warn", "error"],
+    log: logLevels,
 });
 exports.default = prisma;

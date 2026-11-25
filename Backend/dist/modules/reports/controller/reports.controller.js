@@ -82,6 +82,24 @@ class ReportsController {
             next(error);
         }
     }
+    async getProjects(req, res, next) {
+        try {
+            const filters = this.getFilters(req);
+            const orderId = req.query.orderId ? Number(req.query.orderId) : undefined;
+            const status = req.query.status;
+            const search = req.query.search;
+            const data = await reports_service_1.reportsService.getProjectWiseAnalytics({
+                ...filters,
+                orderId,
+                status,
+                search
+            });
+            res.status(200).json(data);
+        }
+        catch (error) {
+            next(error);
+        }
+    }
     async exportReport(req, res, next) {
         try {
             const filters = this.getFilters(req);
@@ -94,9 +112,42 @@ class ReportsController {
             let data = [];
             let headersPdf = [];
             let rowsPdf = [];
-            // Only implementing a basic Workers export for demonstration
-            // In a real scenario, this would switch based on `reportType` and format data for all reports
-            if (reportType === 'workers') {
+            if (reportType === 'projects') {
+                title = "Project-Wise Production & QC Master Report";
+                const analytics = await reports_service_1.reportsService.getProjectWiseAnalytics(filters);
+                columns = [
+                    { header: 'Order Number', key: 'orderNumber', width: 22 },
+                    { header: 'Buyer / Customer', key: 'buyerName', width: 24 },
+                    { header: 'Style', key: 'styleNumber', width: 20 },
+                    { header: 'Target Qty', key: 'plannedQuantity', width: 14 },
+                    { header: 'Completed', key: 'completedQuantity', width: 14 },
+                    { header: 'Balance', key: 'remainingQuantity', width: 14 },
+                    { header: 'Progress %', key: 'completionRate', width: 14 },
+                    { header: 'Status', key: 'status', width: 14 },
+                    { header: 'Pass Rate %', key: 'passRate', width: 14 },
+                    { header: 'Defects', key: 'defects', width: 12 },
+                ];
+                headersPdf = columns.map(c => c.header);
+                data = analytics.data.map(p => ({
+                    ...p,
+                    passRate: `${p.qcStats.passRate}%`,
+                    defects: p.qcStats.totalDefects,
+                    completionRate: `${p.completionRate}%`
+                }));
+                rowsPdf = analytics.data.map(item => [
+                    item.orderNumber,
+                    item.buyerName,
+                    item.styleNumber,
+                    item.plannedQuantity.toString(),
+                    item.completedQuantity.toString(),
+                    item.remainingQuantity.toString(),
+                    `${item.completionRate}%`,
+                    item.status,
+                    `${item.qcStats.passRate}%`,
+                    item.qcStats.totalDefects.toString()
+                ]);
+            }
+            else if (reportType === 'workers') {
                 title = "Worker Productivity Report";
                 const analytics = await reports_service_1.reportsService.getWorkerAnalytics(filters);
                 columns = [
@@ -117,7 +168,18 @@ class ReportsController {
                 ]);
             }
             else {
-                throw new Error("Export for this report type is not fully implemented in the demo");
+                title = `${reportType.toUpperCase()} Report`;
+                const analytics = await reports_service_1.reportsService.getProjectWiseAnalytics(filters);
+                columns = [
+                    { header: 'Order #', key: 'orderNumber', width: 20 },
+                    { header: 'Buyer', key: 'buyerName', width: 20 },
+                    { header: 'Target', key: 'plannedQuantity', width: 12 },
+                    { header: 'Completed', key: 'completedQuantity', width: 12 },
+                    { header: 'Status', key: 'status', width: 15 }
+                ];
+                headersPdf = columns.map(c => c.header);
+                data = analytics.data;
+                rowsPdf = data.map(i => [i.orderNumber, i.buyerName, i.plannedQuantity.toString(), i.completedQuantity.toString(), i.status]);
             }
             if (format === 'excel' || format === 'csv') {
                 const buffer = await (0, excel_export_1.exportToExcel)(title, columns, data);

@@ -95,6 +95,8 @@ export interface WorkerData extends WorkerProfile {
   todayCheckIn?: string;
   todayCheckOut?: string;
   avgMinutesPerBundle?: number;
+  email?: string;
+  phone?: string;
 }
 
 // API Types based on Prisma Schema

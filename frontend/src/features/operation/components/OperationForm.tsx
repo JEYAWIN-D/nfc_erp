@@ -162,7 +162,7 @@ export function OperationForm() {
                       onValueChange={(val) => {
                         const id = Number(val);
                         field.onChange(id);
-                        const dept = departments.find(d => Number(d.id) === id);
+                        const dept = (departments || []).find(d => Number(d.id) === id);
                         if (dept) form.setValue("department", dept.name);
                       }}
                       value={field.value ? String(field.value) : undefined}
@@ -246,7 +246,7 @@ export function OperationForm() {
                       onValueChange={(val) => {
                         const id = Number(val);
                         field.onChange(id);
-                        const skill = skills.find(s => s.id === id);
+                        const skill = (skills || []).find(s => s.id === id);
                         if (skill) form.setValue("requiredSkill", skill.name);
                       }}
                       value={field.value ? String(field.value) : undefined}

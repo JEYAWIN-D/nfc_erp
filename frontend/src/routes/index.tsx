@@ -43,6 +43,7 @@ import AssignmentsPage from "@/features/assignment/AssignmentsPage";
 
 // Production
 import ProductionOrderPage from "@/features/production-order/ProductionOrderPage";
+import OrderTraceabilityPage from "@/features/production-order/traceability/OrderTraceabilityPage";
 import BundlePage from "@/features/bundle/BundlePage";
 
 // QC
@@ -106,6 +107,7 @@ export function AppRouter() {
           <Route path="/assignments" element={<AssignmentsPage />} />
           <Route path="/attendance" element={<AttendancePage />} />
           <Route path="/production-orders" element={<ProductionOrderPage />} />
+          <Route path="/production-orders/:id/traceability" element={<OrderTraceabilityPage />} />
           <Route path="/bundles" element={<BundlePage />} />
           <Route path="/qc" element={<QCPage />} />
           <Route path="/qc-staff" element={<QCStaffPage />} />

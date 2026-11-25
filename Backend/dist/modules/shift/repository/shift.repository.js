@@ -254,7 +254,8 @@ class ShiftRepository {
         const existing = await prisma_1.default.shiftDowntime.findUnique({ where: { id } });
         if (!existing)
             throw new Error("Downtime record not found");
-        const durationMinutes = Math.max(1, Math.round((endTime.getTime() - existing.startTime.getTime()) / (1000 * 60)));
+        const start = existing.startTime ? new Date(existing.startTime) : (existing.createdAt ? new Date(existing.createdAt) : new Date());
+        const durationMinutes = Math.max(1, Math.round((endTime.getTime() - start.getTime()) / (1000 * 60)));
         return prisma_1.default.shiftDowntime.update({
             where: { id },
             data: {

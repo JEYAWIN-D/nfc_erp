@@ -3,6 +3,7 @@ import { useWorkerStore } from '../store/worker.store';
 import { useWorker } from '../hooks/useWorker';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import { User, Wrench, Package, Clock, Loader2 } from 'lucide-react';
 
 export function WorkerDetailsDrawer() {
@@ -113,13 +114,13 @@ export function WorkerDetailsDrawer() {
                 <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl">
                   <p className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider mb-1">Work Start Time (Check-IN)</p>
                   <p className="text-lg font-bold font-mono text-emerald-300">
-                    {worker.todayCheckIn ? new Date(worker.todayCheckIn).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : "Not Checked IN Today"}
+                    {worker.todayCheckIn ? formatTimeToIST(worker.todayCheckIn, { includeSeconds: true }) : "Not Checked IN Today"}
                   </p>
                 </div>
                 <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl">
                   <p className="text-[10px] font-bold text-amber-400 uppercase tracking-wider mb-1">Work Ending Time (Check-OUT)</p>
                   <p className="text-lg font-bold font-mono text-amber-300">
-                    {worker.todayCheckOut ? new Date(worker.todayCheckOut).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : "Not Checked OUT Today"}
+                    {worker.todayCheckOut ? formatTimeToIST(worker.todayCheckOut, { includeSeconds: true }) : "Not Checked OUT Today"}
                   </p>
                 </div>
               </div>
@@ -173,13 +174,13 @@ export function WorkerDetailsDrawer() {
                     <div>
                       <span className="text-white/40 block mt-2">Work Start Time</span>
                       <span className="text-emerald-400 font-mono font-semibold">
-                        {worker.currentAssignment.checkInTime ? new Date(worker.currentAssignment.checkInTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Not Checked IN'}
+                        {worker.currentAssignment.checkInTime ? formatTimeToIST(worker.currentAssignment.checkInTime) : 'Not Checked IN'}
                       </span>
                     </div>
                     <div>
                       <span className="text-white/40 block mt-2">Work Ending Time</span>
                       <span className="text-amber-400 font-mono font-semibold">
-                        {worker.currentAssignment.checkOutTime ? new Date(worker.currentAssignment.checkOutTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'In Progress'}
+                        {worker.currentAssignment.checkOutTime ? formatTimeToIST(worker.currentAssignment.checkOutTime) : 'In Progress'}
                       </span>
                     </div>
                   </div>

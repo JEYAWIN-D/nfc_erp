@@ -150,11 +150,11 @@ export function useLiveFactory() {
 
   // Jump to machine by label (e.g. "A14")
   const jumpToMachine = useCallback((label: string): LiveMachine | null => {
-    for (const floor of floors) {
-      for (const room of floor.rooms) {
-        for (const row of room.rows) {
-          const found = row.machines.find(
-            (m) => m.machineLabel.toLowerCase() === label.toLowerCase()
+    for (const floor of (floors || [])) {
+      for (const room of (floor?.rooms || [])) {
+        for (const row of (room?.rows || [])) {
+          const found = (row?.machines || []).find(
+            (m) => m.machineLabel?.toLowerCase() === label.toLowerCase()
           );
           if (found) return found;
         }

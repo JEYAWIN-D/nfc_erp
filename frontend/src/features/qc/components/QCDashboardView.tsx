@@ -15,6 +15,7 @@ import {
   Sparkles
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import { useQCDashboard, useQCSessions } from '../hooks/useQCData';
 
 interface QCDashboardViewProps {
@@ -257,7 +258,7 @@ export function QCDashboardView({ onNavigateToConsole }: QCDashboardViewProps) {
                       ● AUDITING
                     </span>
                     <span className="text-[10px] text-white/40 font-mono">
-                      {new Date(s.firstTapTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      {formatTimeToIST(s.firstTapTime)}
                     </span>
                   </div>
                 </div>

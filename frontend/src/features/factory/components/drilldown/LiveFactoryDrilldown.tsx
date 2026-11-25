@@ -39,10 +39,10 @@ export function LiveFactoryDrilldown() {
   }
 
   // Find currently selected entities
-  const facility = config.buildings.find(b => b.id === selectedFacility) || config.buildings[0];
-  const floor = facility?.floors.find(f => f.id === selectedFloor);
-  const room = floor?.rooms.find(r => r.id === selectedRoom);
-  const row = room?.lines.find(l => l.id === selectedRow);
+  const facility = (config.buildings || []).find(b => b.id === selectedFacility) || (config.buildings || [])[0];
+  const floor = (facility?.floors || []).find(f => f.id === selectedFloor);
+  const room = (floor?.rooms || []).find(r => r.id === selectedRoom);
+  const row = (room?.lines || []).find(l => l.id === selectedRow);
 
   return (
     <div className="flex flex-col h-full bg-zinc-950">

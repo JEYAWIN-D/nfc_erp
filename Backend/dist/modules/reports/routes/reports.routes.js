@@ -5,6 +5,7 @@ const express_1 = require("express");
 const reports_controller_1 = require("../controller/reports.controller");
 const router = (0, express_1.Router)();
 router.get("/attendance", reports_controller_1.reportsController.getAttendance.bind(reports_controller_1.reportsController));
+router.get("/projects", reports_controller_1.reportsController.getProjects.bind(reports_controller_1.reportsController));
 router.get("/production", reports_controller_1.reportsController.getProduction.bind(reports_controller_1.reportsController));
 router.get("/workers", reports_controller_1.reportsController.getWorkers.bind(reports_controller_1.reportsController));
 router.get("/machines", reports_controller_1.reportsController.getMachines.bind(reports_controller_1.reportsController));

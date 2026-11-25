@@ -57,7 +57,7 @@ export function QCTransferModal({
 
   if (!isOpen || !allocation) return null;
 
-  const currentFloor = floors.find((f: any) => normalizeFloorId(f.id) === floorId) || floors[0];
+  const currentFloor = (floors || []).find((f: any) => normalizeFloorId(f.id) === floorId) || (floors || [])[0];
   const availableRooms = currentFloor?.rooms || [];
 
   const staff = allocation.qcStaff as any;
@@ -178,7 +178,7 @@ export function QCTransferModal({
                   onChange={(e) => {
                     const fid = normalizeFloorId(e.target.value);
                     setFloorId(fid);
-                    const fl = floors.find((f: any) => normalizeFloorId(f.id) === fid);
+                    const fl = (floors || []).find((f: any) => normalizeFloorId(f.id) === fid);
                     if (fl?.rooms?.length) setRoomId(normalizeRoomId(fl.rooms[0].id));
                   }}
                   className="w-full bg-zinc-950 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"

@@ -74,9 +74,9 @@ export class AttendanceController {
 
   async getWorkerAttendances(req: Request, res: Response) {
     try {
-      const workerId = parseInt(req.params.id as string);
-      if (isNaN(workerId)) throw new Error("Invalid Worker ID");
-      const result = await attendanceService.getWorkerAttendances(workerId);
+      const workerParam = req.params.id as string;
+      if (!workerParam) throw new Error("Worker ID or Code required");
+      const result = await attendanceService.getWorkerAttendances(workerParam);
       return res.status(200).json({
         success: true,
         data: result,

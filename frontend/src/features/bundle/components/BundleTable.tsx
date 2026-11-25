@@ -18,6 +18,7 @@ import { useBundleStore } from "../store/bundle.store";
 import { useBundles } from "../hooks/useBundles";
 import type { Bundle } from "../types/bundle.types";
 import { BundleStatusBadge, BundleProgressBar } from "./BundleUIHelpers";
+import { formatDateTimeToIST } from "@/shared/utils/date.utils";
 import { Loader2, Radio } from "lucide-react";
 import { BundleIoTSimulatorModal } from "./BundleIoTSimulatorModal";
 
@@ -118,7 +119,7 @@ export function BundleTable() {
       cell: (info) => {
         const val = info.getValue();
         if (!val) return <span className="text-white/20">-</span>;
-        return <span className="text-white/60 text-xs">{new Date(val).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span>;
+        return <span className="text-white/60 text-xs">{formatDateTimeToIST(val)}</span>;
       },
     }),
     columnHelper.accessor("completedTime", {
@@ -126,7 +127,7 @@ export function BundleTable() {
       cell: (info) => {
         const val = info.getValue();
         if (!val) return <span className="text-white/20">-</span>;
-        return <span className="text-emerald-400/80 text-xs font-medium">{new Date(val).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span>;
+        return <span className="text-emerald-400/80 text-xs font-medium">{formatDateTimeToIST(val)}</span>;
       },
     }),
     columnHelper.accessor("status", {

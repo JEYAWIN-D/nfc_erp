@@ -58,13 +58,27 @@ export const mapTerminalAPIToUI = (data: TerminalAPIResponse): Terminal => {
 
 export const terminalService = {
   async getTerminals() {
-    const { data } = await apiClient.get<{ success: boolean; data: { data: TerminalAPIResponse[] } }>('/terminals');
-    return data.data.data.map(mapTerminalAPIToUI);
+    const { data } = await apiClient.get<any>('/terminals');
+    const list = Array.isArray(data?.data?.data) ? data.data.data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []));
+    return list.map(mapTerminalAPIToUI);
   },
 
   async getTerminal(id: string) {
-    const { data } = await apiClient.get<{ success: boolean; data: { data: TerminalAPIResponse[] } }>(`/terminals?terminalCode=${id}`);
-    const terminal = data.data.data.find(t => t.terminalCode === id);
+    let terminal: TerminalAPIResponse | undefined;
+    try {
+      const { data } = await apiClient.get<any>(`/terminals?terminalCode=${encodeURIComponent(id)}`);
+      const list = Array.isArray(data?.data?.data) ? data.data.data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []));
+      terminal = list.find((t: any) => t.terminalCode === id || String(t.id) === String(id));
+    } catch {}
+
+    if (!terminal) {
+      try {
+        const { data } = await apiClient.get<any>('/terminals');
+        const list = Array.isArray(data?.data?.data) ? data.data.data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : []));
+        terminal = list.find((t: any) => t.terminalCode === id || String(t.id) === String(id));
+      } catch {}
+    }
+
     if (!terminal) throw new Error("Terminal not found");
     return mapTerminalAPIToUI(terminal);
   },
@@ -84,8 +98,9 @@ export const terminalService = {
   },
 
   async updateTerminal(id: string, terminal: Partial<Terminal>) {
-    const { data: searchData } = await apiClient.get<{ success: boolean; data: { data: TerminalAPIResponse[] } }>(`/terminals?terminalCode=${id}`);
-    const target = searchData.data.data.find(t => t.terminalCode === id);
+    const { data: searchData } = await apiClient.get<any>(`/terminals`);
+    const list = Array.isArray(searchData?.data?.data) ? searchData.data.data : (Array.isArray(searchData?.data) ? searchData.data : []);
+    const target = list.find((t: any) => t.terminalCode === id || String(t.id) === String(id));
     if (!target) throw new Error("Terminal not found");
 
     const payload: any = {};
@@ -99,8 +114,9 @@ export const terminalService = {
   },
 
   async deleteTerminal(id: string) {
-    const { data: searchData } = await apiClient.get<{ success: boolean; data: { data: TerminalAPIResponse[] } }>(`/terminals?terminalCode=${id}`);
-    const target = searchData.data.data.find(t => t.terminalCode === id);
+    const { data: searchData } = await apiClient.get<any>(`/terminals`);
+    const list = Array.isArray(searchData?.data?.data) ? searchData.data.data : (Array.isArray(searchData?.data) ? searchData.data : []);
+    const target = list.find((t: any) => t.terminalCode === id || String(t.id) === String(id));
     if (!target) throw new Error("Terminal not found");
 
     const { data } = await apiClient.patch<{ success: boolean; data: TerminalAPIResponse }>(`/terminals/${target.id}/status`, {

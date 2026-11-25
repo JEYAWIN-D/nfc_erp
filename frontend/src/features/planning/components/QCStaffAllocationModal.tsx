@@ -219,11 +219,11 @@ export function QCStaffAllocationModal({
 
   if (!isOpen) return null;
 
-  const currentFloor = floors.find((f: any) => normalizeFloorId(f.id) === floorId) || floors[0];
+  const currentFloor = (floors || []).find((f: any) => normalizeFloorId(f.id) === floorId) || (floors || [])[0];
   const availableRooms = currentFloor?.rooms || [];
 
-  const plannedShiftObj = shifts.find((s: any) => Number(s.id) === selectedShiftId);
-  const selectedShiftObj = shifts.find((s: any) => Number(s.id) === shiftId);
+  const plannedShiftObj = (shifts || []).find((s: any) => Number(s.id) === selectedShiftId);
+  const selectedShiftObj = (shifts || []).find((s: any) => Number(s.id) === shiftId);
 
   const toggleResponsibility = (respId: string) => {
     setResponsibilities((prev) =>
@@ -416,7 +416,7 @@ export function QCStaffAllocationModal({
 
             {/* Selected Inspector Badge */}
             {qcStaffId && (() => {
-              const selectedStaff = combinedStaffList.find((s: any) => Number(s.id) === Number(qcStaffId));
+              const selectedStaff = (combinedStaffList || []).find((s: any) => Number(s.id) === Number(qcStaffId));
               if (!selectedStaff) return null;
               return (
                 <div className="p-2.5 rounded-xl bg-purple-950/40 border border-purple-500/30 flex items-center justify-between text-xs animate-in fade-in">
@@ -499,7 +499,7 @@ export function QCStaffAllocationModal({
                   onChange={(e) => {
                     const fid = normalizeFloorId(e.target.value);
                     setFloorId(fid);
-                    const fl = floors.find((f: any) => normalizeFloorId(f.id) === fid);
+                    const fl = (floors || []).find((f: any) => normalizeFloorId(f.id) === fid);
                     if (fl?.rooms?.length) setRoomId(normalizeRoomId(fl.rooms[0].id));
                   }}
                   className="w-full bg-zinc-900 border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
