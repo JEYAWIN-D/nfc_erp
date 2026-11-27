@@ -476,10 +476,11 @@ export default function OrderTraceabilityPage() {
         {/* KPI Strip (Section 2 & 9) */}
         <section className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5">
           {/* Progress */}
-          <div className="bg-zinc-900/90 border border-white/10 border-t-2 border-t-emerald-500 rounded-2xl p-4 flex flex-col justify-between hover:border-emerald-500/40 transition-all shadow-md">
+          <div className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-emerald-500/40 group-hover:bg-emerald-500/70 transition-colors" />
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Order Progress</span>
-              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono font-bold">
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Order Progress</span>
+              <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 font-mono font-bold border border-emerald-500/30">
                 {kpis.completionPercentage}%
               </span>
             </div>
@@ -487,9 +488,9 @@ export default function OrderTraceabilityPage() {
               <div className="text-2xl font-bold text-white font-mono tracking-tight">
                 {kpis.completedQty} <span className="text-xs text-zinc-400 font-normal">/ {kpis.totalPlannedQty} pcs</span>
               </div>
-              <div className="w-full bg-zinc-800/90 h-2 rounded-full mt-2.5 overflow-hidden">
+              <div className="w-full bg-zinc-950 h-2 rounded-full mt-2.5 overflow-hidden border border-white/10 shadow-inner">
                 <div
-                  className="bg-emerald-500 h-full rounded-full transition-all duration-500 shadow-sm shadow-emerald-500/50"
+                  className="bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-400 h-full rounded-full transition-all duration-500"
                   style={{ width: `${Math.min(100, kpis.completionPercentage)}%` }}
                 />
               </div>
@@ -497,10 +498,13 @@ export default function OrderTraceabilityPage() {
           </div>
 
           {/* Shifts & Days */}
-          <div className="bg-zinc-900/90 border border-white/10 border-t-2 border-t-blue-500 rounded-2xl p-4 flex flex-col justify-between hover:border-blue-500/40 transition-all shadow-md">
+          <div className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-blue-500/40 group-hover:bg-blue-500/70 transition-colors" />
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Shifts & Days</span>
-              <Calendar className="w-4 h-4 text-blue-400" />
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Shifts &amp; Days</span>
+              <div className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
+                <Calendar className="w-3.5 h-3.5" />
+              </div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold text-white font-mono tracking-tight">
@@ -511,10 +515,13 @@ export default function OrderTraceabilityPage() {
           </div>
 
           {/* Production & QC Hours */}
-          <div className="bg-zinc-900/90 border border-white/10 border-t-2 border-t-purple-500 rounded-2xl p-4 flex flex-col justify-between hover:border-purple-500/40 transition-all shadow-md">
+          <div className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-purple-500/40 group-hover:bg-purple-500/70 transition-colors" />
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Total Hours</span>
-              <Clock className="w-4 h-4 text-purple-400" />
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Total Hours</span>
+              <div className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
+                <Clock className="w-3.5 h-3.5" />
+              </div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold text-white font-mono tracking-tight">{kpis.totalProductionHours}h</div>
@@ -525,10 +532,13 @@ export default function OrderTraceabilityPage() {
           </div>
 
           {/* Workforce */}
-          <div className="bg-zinc-900/90 border border-white/10 border-t-2 border-t-amber-500 rounded-2xl p-4 flex flex-col justify-between hover:border-amber-500/40 transition-all shadow-md">
+          <div className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-amber-500/40 group-hover:bg-amber-500/70 transition-colors" />
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Staff Involved</span>
-              <User className="w-4 h-4 text-amber-400" />
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Staff Involved</span>
+              <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                <User className="w-3.5 h-3.5" />
+              </div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold text-white font-mono tracking-tight">{kpis.totalStaffInvolved} Staff</div>
@@ -537,10 +547,13 @@ export default function OrderTraceabilityPage() {
           </div>
 
           {/* QC Pass Rate */}
-          <div className="bg-zinc-900/90 border border-white/10 border-t-2 border-t-teal-500 rounded-2xl p-4 flex flex-col justify-between hover:border-teal-500/40 transition-all shadow-md">
+          <div className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-teal-500/40 group-hover:bg-teal-500/70 transition-colors" />
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">QC Pass Rate</span>
-              <ShieldCheck className="w-4 h-4 text-teal-400" />
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">QC Pass Rate</span>
+              <div className="p-2 rounded-xl bg-teal-500/10 text-teal-400 border border-teal-500/20">
+                <ShieldCheck className="w-3.5 h-3.5" />
+              </div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold text-emerald-400 font-mono tracking-tight">{kpis.qcPassRate}%</div>
@@ -551,10 +564,13 @@ export default function OrderTraceabilityPage() {
           </div>
 
           {/* Rework & Scrap */}
-          <div className="bg-zinc-900/90 border border-white/10 border-t-2 border-t-rose-500 rounded-2xl p-4 flex flex-col justify-between hover:border-rose-500/40 transition-all shadow-md">
+          <div className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+            <div className="absolute top-0 left-0 right-0 h-[2px] bg-rose-500/40 group-hover:bg-rose-500/70 transition-colors" />
             <div className="flex items-center justify-between text-xs text-zinc-400">
-              <span className="font-semibold text-zinc-300">Rework / Scrap</span>
-              <RotateCcw className="w-4 h-4 text-rose-400" />
+              <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Rework / Scrap</span>
+              <div className="p-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20">
+                <RotateCcw className="w-3.5 h-3.5" />
+              </div>
             </div>
             <div className="mt-3">
               <div className="text-2xl font-bold text-rose-400 font-mono tracking-tight">
@@ -1026,26 +1042,26 @@ export default function OrderTraceabilityPage() {
               </div>
             ) : (
               /* Shift Matrix Table (Section 3 & 6) */
-              <div className="bg-zinc-900/60 border border-white/10 rounded-2xl overflow-hidden">
-                <div className="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-zinc-900/80 border border-white/10 rounded-2xl overflow-hidden shadow-sm">
+                <div className="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-zinc-900/90">
                   <div>
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       <Calendar className="w-4 h-4 text-blue-400" />
-                      <span>Date-Wise & Shift-Wise Manufacturing Matrix</span>
+                      <span>Date-Wise &amp; Shift-Wise Manufacturing Matrix</span>
                     </h3>
                     <p className="text-xs text-zinc-400 mt-0.5">
                       Displaying historical shifts for order {order.orderNumber} across entire production duration.
                     </p>
                   </div>
-                  <span className="text-xs px-2.5 py-1 rounded bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold font-mono">
-                    {filteredShifts.length} Shift Records Logged
+                  <span className="text-xs px-3 py-1 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20 font-semibold font-mono shadow-xs">
+                    {filteredShifts.length} {filteredShifts.length === 1 ? 'Shift Record' : 'Shift Records'} Logged
                   </span>
                 </div>
 
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="border-b border-white/10 bg-zinc-950/60 text-zinc-400 uppercase text-[11px] font-semibold tracking-wider">
+                      <tr className="border-b border-white/10 bg-zinc-950/80 text-zinc-400 uppercase text-[11px] font-bold tracking-wider">
                         <th className="p-4">Date</th>
                         <th className="p-4">Shift Details</th>
                         <th className="p-4">Staff Count</th>
@@ -1058,7 +1074,7 @@ export default function OrderTraceabilityPage() {
                         <th className="p-4 text-right">Action</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-white/5">
+                    <tbody className="divide-y divide-white/[0.04]">
                       {filteredShifts.length === 0 ? (
                         <tr>
                           <td colSpan={10} className="text-center py-12 text-zinc-500">
@@ -1077,12 +1093,12 @@ export default function OrderTraceabilityPage() {
                             </td>
                             <td className="p-4">
                               <div className="flex items-center gap-2">
-                                <span className="font-mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 text-zinc-300 font-semibold">
+                                <span className="font-mono text-[10px] px-2 py-0.5 rounded-md bg-zinc-800 border border-white/10 text-zinc-300 font-semibold">
                                   {ds.shiftCode}
                                 </span>
                                 <span className="font-semibold text-zinc-200">{ds.shiftName}</span>
                               </div>
-                              <span className="text-[11px] text-zinc-500 block mt-0.5">
+                              <span className="text-[11px] text-zinc-500 block mt-0.5 font-mono">
                                 {ds.startTime} – {ds.endTime} &bull; {ds.unitName}
                               </span>
                             </td>
@@ -1114,7 +1130,7 @@ export default function OrderTraceabilityPage() {
                                   e.stopPropagation();
                                   setSelectedShift(ds);
                                 }}
-                                className="px-3 py-1.5 text-xs font-semibold bg-blue-600/20 text-blue-400 border border-blue-500/30 group-hover:bg-blue-600 group-hover:text-white rounded-lg transition-all cursor-pointer"
+                                className="px-3.5 py-1.5 text-xs font-bold bg-blue-500/10 text-blue-400 border border-blue-500/25 group-hover:bg-blue-600 group-hover:text-white rounded-xl transition-all cursor-pointer shadow-xs whitespace-nowrap"
                               >
                                 View Shift &rarr;
                               </button>

@@ -753,72 +753,79 @@ export default function PlanningCenterPage() {
   const filteredMachines = (resources?.machines || []) as any[];
 
   return (
-    <div className="flex flex-col h-full bg-slate-950 text-slate-100 overflow-hidden relative">
+    <div className="flex flex-col h-full bg-zinc-950 text-zinc-100 overflow-hidden relative">
       
       {/* Dashboard Section */}
       {metrics && (
-        <div className="flex-shrink-0 px-4 sm:px-6 py-3 border-b border-slate-800 bg-slate-900/40">
+        <div className="flex-shrink-0 px-4 sm:px-6 py-3.5 border-b border-white/10 bg-zinc-950/80">
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             {/* Orders */}
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0 }} className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-blue-500/30 group-hover:bg-blue-500/60 transition-colors" />
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Orders</span>
-                <span className="p-1.5 rounded-lg bg-blue-500/10 text-blue-400"><Package className="w-4 h-4" /></span>
+                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Orders</span>
+                <span className="p-2 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20"><Package className="w-3.5 h-3.5" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-slate-100">{metrics.orders.active}</span>
-                <span className="text-[10px] font-medium text-emerald-400 uppercase bg-emerald-500/10 px-1.5 py-0.5 rounded">Active</span>
+                <span className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">{metrics.orders.active}</span>
+                <span className="text-[10px] font-bold text-emerald-400 uppercase bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  Active
+                </span>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
-                <span>Total: {metrics.orders.total}</span>
-                <span className="text-emerald-400 font-medium">Done: {metrics.orders.completed}</span>
+              <div className="flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-white/5 mt-1 font-mono">
+                <span>Total: <strong className="text-zinc-200">{metrics.orders.total}</strong></span>
+                <span className="text-emerald-400 font-semibold">Done: {metrics.orders.completed}</span>
               </div>
             </motion.div>
 
             {/* Bundles */}
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-purple-500/30 group-hover:bg-purple-500/60 transition-colors" />
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Bundles</span>
-                <span className="p-1.5 rounded-lg bg-purple-500/10 text-purple-400"><Layers className="w-4 h-4" /></span>
+                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Bundles</span>
+                <span className="p-2 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20"><Layers className="w-3.5 h-3.5" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-slate-100">{metrics.bundles.active}</span>
-                <span className="text-[10px] font-medium text-purple-400 uppercase bg-purple-500/10 px-1.5 py-0.5 rounded">Running</span>
+                <span className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">{metrics.bundles.active}</span>
+                <span className="text-[10px] font-bold text-purple-400 uppercase bg-purple-500/10 border border-purple-500/25 px-2 py-0.5 rounded-full">Running</span>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
+              <div className="flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-white/5 mt-1 font-mono">
                 <span className="text-amber-400 flex items-center gap-1"><Clock className="w-3 h-3" /> Waiting: {metrics.bundles.waiting}</span>
               </div>
             </motion.div>
 
             {/* Workers */}
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-emerald-500/30 group-hover:bg-emerald-500/60 transition-colors" />
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Workers</span>
-                <span className="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-400"><Users className="w-4 h-4" /></span>
+                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Workers</span>
+                <span className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><Users className="w-3.5 h-3.5" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-slate-100">{metrics.workers.available}</span>
-                <span className="text-[10px] font-medium text-emerald-400 uppercase bg-emerald-500/10 px-1.5 py-0.5 rounded">Avail</span>
+                <span className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">{metrics.workers.available}</span>
+                <span className="text-[10px] font-bold text-emerald-400 uppercase bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 rounded-full">Available</span>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
-                <span>Total: {metrics.workers.total}</span>
-                <span className="text-amber-400 font-medium">Busy: {metrics.workers.busy}</span>
+              <div className="flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-white/5 mt-1 font-mono">
+                <span>Total: <strong className="text-zinc-200">{metrics.workers.total}</strong></span>
+                <span className="text-amber-400 font-semibold">Busy: {metrics.workers.busy}</span>
               </div>
             </motion.div>
 
             {/* Machines */}
-            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="bg-slate-900/80 border border-slate-800 hover:border-slate-700/80 rounded-xl p-3 sm:p-4 flex flex-col justify-between shadow-sm transition-all">
+            <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.15 }} className="group bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 flex flex-col justify-between shadow-sm transition-all duration-200 relative overflow-hidden">
+              <div className="absolute top-0 left-0 right-0 h-[2px] bg-rose-500/30 group-hover:bg-rose-500/60 transition-colors" />
               <div className="flex items-center justify-between mb-2">
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Machines</span>
-                <span className="p-1.5 rounded-lg bg-rose-500/10 text-rose-400"><Cpu className="w-4 h-4" /></span>
+                <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider">Machines</span>
+                <span className="p-2 rounded-xl bg-rose-500/10 text-rose-400 border border-rose-500/20"><Cpu className="w-3.5 h-3.5" /></span>
               </div>
               <div className="flex items-baseline space-x-2 mb-1">
-                <span className="text-2xl font-bold text-slate-100">{metrics.machines.available}</span>
-                <span className="text-[10px] font-medium text-blue-400 uppercase bg-blue-500/10 px-1.5 py-0.5 rounded">Avail</span>
+                <span className="text-2xl sm:text-3xl font-mono font-bold text-white tracking-tight">{metrics.machines.available}</span>
+                <span className="text-[10px] font-bold text-blue-400 uppercase bg-blue-500/10 border border-blue-500/25 px-2 py-0.5 rounded-full">Available</span>
               </div>
-              <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1.5 border-t border-slate-800/80 mt-1">
-                <span>Total: {metrics.machines.total}</span>
-                <span className="text-amber-400 font-medium">Busy: {metrics.machines.busy}</span>
+              <div className="flex items-center justify-between text-xs text-zinc-400 pt-2 border-t border-white/5 mt-1 font-mono">
+                <span>Total: <strong className="text-zinc-200">{metrics.machines.total}</strong></span>
+                <span className="text-amber-400 font-semibold">Busy: {metrics.machines.busy}</span>
               </div>
             </motion.div>
           </div>
@@ -862,22 +869,22 @@ export default function PlanningCenterPage() {
       )}
 
       {/* Left Sidebar: PO Queue */}
-      <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-white/10 bg-zinc-900/30 flex flex-col overflow-hidden flex-shrink-0 md:h-full h-[250px]">
-        <div className="p-3 border-b border-white/10 flex-shrink-0 space-y-2">
+      <div className="w-full md:w-80 border-b md:border-b-0 md:border-r border-white/10 bg-zinc-950/80 flex flex-col overflow-hidden flex-shrink-0 md:h-full h-[250px]">
+        <div className="p-3.5 border-b border-white/10 flex-shrink-0 space-y-2.5">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-bold uppercase tracking-wider text-white/90">Orders Queue</h2>
-            <span className="text-[10px] font-mono bg-white/10 text-white/70 px-2 py-0.5 rounded-full">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-300">Orders Queue</h2>
+            <span className="text-[10px] font-mono font-semibold bg-white/5 border border-white/10 text-zinc-400 px-2.5 py-0.5 rounded-full">
               {visibleOrders.length}
             </span>
           </div>
           {/* Quick Filter: All vs Unplanned vs Active */}
-          <div className="grid grid-cols-3 gap-1 p-0.5 bg-zinc-950/80 rounded-lg border border-white/5 text-xs">
+          <div className="grid grid-cols-3 gap-1 p-1 bg-zinc-900 rounded-xl border border-white/10 text-xs">
             <button
               type="button"
               onClick={() => setOrderQueueFilter('ALL')}
               className={cn(
-                "py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
-                orderQueueFilter === 'ALL' ? "bg-white/15 text-white shadow-sm" : "text-white/40 hover:text-white"
+                "py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer",
+                orderQueueFilter === 'ALL' ? "bg-white/15 text-white shadow-xs" : "text-zinc-400 hover:text-white"
               )}
             >
               All
@@ -886,8 +893,8 @@ export default function PlanningCenterPage() {
               type="button"
               onClick={() => setOrderQueueFilter('UNPLANNED')}
               className={cn(
-                "py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
-                orderQueueFilter === 'UNPLANNED' ? "bg-white/15 text-white shadow-sm" : "text-white/40 hover:text-white"
+                "py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer",
+                orderQueueFilter === 'UNPLANNED' ? "bg-white/15 text-white shadow-xs" : "text-zinc-400 hover:text-white"
               )}
             >
               Unplanned
@@ -896,17 +903,17 @@ export default function PlanningCenterPage() {
               type="button"
               onClick={() => setOrderQueueFilter('ACTIVE')}
               className={cn(
-                "py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer",
-                orderQueueFilter === 'ACTIVE' ? "bg-white/15 text-white shadow-sm" : "text-white/40 hover:text-white"
+                "py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer",
+                orderQueueFilter === 'ACTIVE' ? "bg-white/15 text-white shadow-xs" : "text-zinc-400 hover:text-white"
               )}
             >
               Active
             </button>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto p-3 space-y-3 custom-scrollbar">
+        <div className="flex-1 overflow-y-auto p-3 space-y-2.5 custom-scrollbar">
           {visibleOrders.length === 0 ? (
-            <div className="text-center p-6 text-white/40 text-sm">
+            <div className="text-center p-6 text-zinc-500 text-xs">
               <CheckCircle className="w-8 h-8 mx-auto mb-2 opacity-20" />
               No orders found in this filter.
             </div>
@@ -916,20 +923,20 @@ export default function PlanningCenterPage() {
                 key={order.id}
                 onClick={() => handleSelectOrder(String(order.id))}
                 className={cn(
-                  "p-3 rounded-xl border cursor-pointer transition-all",
+                  "p-3.5 rounded-xl border cursor-pointer transition-all duration-150",
                   String(selectedOrderId) === String(order.id) 
-                    ? "bg-emerald-500/10 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.1)]" 
-                    : "bg-zinc-900 border-white/10 hover:border-white/30"
+                    ? "bg-blue-500/10 border-blue-500/40 shadow-sm shadow-blue-950/30" 
+                    : "bg-zinc-900/70 border-white/10 hover:border-white/20 hover:bg-zinc-900"
                 )}
               >
-                <div className="flex justify-between items-start mb-2">
-                  <span className="font-mono font-bold text-sm">{order.orderNumber}</span>
+                <div className="flex justify-between items-start mb-1.5">
+                  <span className="font-mono font-bold text-xs text-white">{order.orderNumber}</span>
                   <OrderStatusBadge status={order.status} />
                 </div>
-                <div className="text-sm font-medium mb-1 truncate">{order.customerName} - {order.styleNumber}</div>
-                <div className="text-xs text-white/60 flex items-center justify-between">
-                  <span>Qty: {order.targetQuantity}</span>
-                  <span className="text-emerald-400 font-medium">Priority: {order.priority}</span>
+                <div className="text-xs font-semibold text-zinc-200 mb-1 truncate">{order.customerName} - {order.styleNumber}</div>
+                <div className="text-[11px] text-zinc-400 font-mono flex items-center justify-between">
+                  <span>Qty: {order.targetQuantity} pcs</span>
+                  <span className="text-zinc-300 font-sans capitalize">{order.priority || 'Medium'}</span>
                 </div>
               </div>
             ))
@@ -942,28 +949,28 @@ export default function PlanningCenterPage() {
         {selectedOrder ? (
           <>
             {/* Order Header & Action Bar */}
-            <div className="border-b border-slate-800 bg-slate-900/80 flex-shrink-0 backdrop-blur-md">
-              {/* Row 1: Order Identity Banner (Full Width, Zero Hyphen-Wrapping, Zero Truncation) */}
-              <div className="px-5 py-3.5 border-b border-slate-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div className="border-b border-white/10 bg-zinc-900/90 flex-shrink-0 backdrop-blur-md">
+              {/* Row 1: Order Identity Banner */}
+              <div className="px-5 py-3.5 border-b border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap min-w-0">
-                  <span className="font-mono font-bold text-sm bg-blue-500/15 text-blue-400 px-3 py-1 rounded-md border border-blue-500/30 whitespace-nowrap shadow-sm">
+                  <span className="font-mono font-bold text-xs bg-blue-500/15 text-blue-400 px-3 py-1 rounded-xl border border-blue-500/30 whitespace-nowrap shadow-xs">
                     {selectedOrder.orderNumber}
                   </span>
-                  <h1 className="text-base sm:text-lg font-bold text-slate-100 whitespace-nowrap">
+                  <h1 className="text-base sm:text-lg font-bold text-white whitespace-nowrap">
                     {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Production Plan'}
                   </h1>
                   <OrderStatusBadge status={selectedOrder.status} />
-                  <div className="flex items-center gap-2 text-xs text-slate-400 flex-wrap">
-                    <span className="text-slate-600 hidden sm:inline">•</span>
-                    <span className="font-semibold text-slate-200">{selectedOrder.customerName}</span>
-                    <span className="text-slate-600">•</span>
-                    <span className="text-slate-300">Style: {selectedOrder.styleNumber}</span>
-                    <span className="text-slate-600">•</span>
-                    <span className="bg-slate-800/90 border border-slate-700/60 px-2 py-0.5 rounded text-slate-300 text-[11px]">
+                  <div className="flex items-center gap-2 text-xs text-zinc-400 flex-wrap">
+                    <span className="text-zinc-600 hidden sm:inline">&bull;</span>
+                    <span className="font-semibold text-zinc-200">{selectedOrder.customerName}</span>
+                    <span className="text-zinc-600">&bull;</span>
+                    <span className="text-zinc-300">Style: {selectedOrder.styleNumber}</span>
+                    <span className="text-zinc-600">&bull;</span>
+                    <span className="bg-zinc-800/80 border border-white/10 px-2 py-0.5 rounded-md text-zinc-300 text-[11px]">
                       Dept: {selectedOrder.department}
                     </span>
                     {isRunningOrPlanned && (
-                      <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-medium bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full ml-1 whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 rounded-full ml-1 whitespace-nowrap">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                         Live Plan Active
                       </span>
@@ -972,17 +979,17 @@ export default function PlanningCenterPage() {
                 </div>
 
                 {/* Quick Target & Priority Indicator */}
-                <div className="flex items-center gap-2.5 text-xs text-slate-400 shrink-0 self-start lg:self-auto">
-                  <div className="bg-slate-800/70 border border-slate-700/50 px-3 py-1 rounded-lg flex items-center gap-1.5">
-                    <span className="text-slate-400 text-[11px]">Target:</span>
-                    <span className="font-mono font-bold text-slate-100 text-xs">{(selectedOrder.targetQuantity || 0).toLocaleString()} Pcs</span>
+                <div className="flex items-center gap-2 text-xs text-zinc-400 shrink-0 self-start lg:self-auto">
+                  <div className="bg-zinc-800/80 border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-xs">
+                    <span className="text-zinc-400 text-[11px]">Target:</span>
+                    <span className="font-mono font-bold text-white text-xs">{(selectedOrder.targetQuantity || 0).toLocaleString()} Pcs</span>
                   </div>
-                  <div className="bg-slate-800/70 border border-slate-700/50 px-2.5 py-1 rounded-lg flex items-center gap-1.5">
-                    <span className="text-slate-400 text-[11px]">Priority:</span>
+                  <div className="bg-zinc-800/80 border border-white/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-xs">
+                    <span className="text-zinc-400 text-[11px]">Priority:</span>
                     <span className={cn(
                       "font-semibold uppercase tracking-wider text-[11px]",
                       selectedOrder.priority === 'high' || selectedOrder.priority === 'urgent' ? 'text-rose-400' :
-                      selectedOrder.priority === 'medium' ? 'text-amber-400' : 'text-blue-400'
+                      selectedOrder.priority === 'medium' ? 'text-blue-400' : 'text-zinc-300'
                     )}>
                       {selectedOrder.priority || 'Normal'}
                     </span>
@@ -991,10 +998,10 @@ export default function PlanningCenterPage() {
               </div>
 
               {/* Row 2: Shift Control Bar & Action Buttons Toolbar */}
-              <div className="px-5 py-2.5 bg-slate-950/60 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-x-auto custom-scrollbar">
+              <div className="px-5 py-2.5 bg-zinc-950/70 flex flex-col md:flex-row md:items-center justify-between gap-3 overflow-x-auto custom-scrollbar">
                 {/* Shift Selector Tabs */}
                 <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar py-0.5 min-w-0">
-                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5 shrink-0 mr-1">
+                  <span className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-1.5 shrink-0 mr-1">
                     <Clock className="w-3.5 h-3.5 text-emerald-400" /> Shifts:
                   </span>
                   {activeShifts.map((s: any) => {
@@ -1011,20 +1018,20 @@ export default function PlanningCenterPage() {
                         type="button"
                         onClick={() => handleSelectShift(Number(s.id))}
                         className={cn(
-                          "px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-2 shrink-0 border cursor-pointer whitespace-nowrap",
+                          "px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 shrink-0 border cursor-pointer whitespace-nowrap shadow-xs",
                           isSelected
-                            ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-sm ring-1 ring-emerald-500/20"
-                            : "bg-slate-900/80 hover:bg-slate-800 text-slate-400 hover:text-slate-200 border-slate-800"
+                            ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/40 shadow-xs ring-1 ring-emerald-500/20"
+                            : "bg-zinc-900/80 hover:bg-zinc-800 text-zinc-400 hover:text-white border-white/10"
                         )}
                       >
                         <span className="flex items-center gap-1.5">
-                          {isSelected && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />}
+                          {isSelected && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />}
                           <span>{s.shiftName}</span>
                         </span>
                         <span className="text-[10px] font-mono opacity-60">({s.startTime}-{s.endTime})</span>
                         <span className={cn(
                           "text-[10px] px-1.5 py-0.2 rounded-md font-semibold",
-                          opCount > 0 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-slate-800 text-slate-400"
+                          opCount > 0 ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-zinc-800 text-zinc-400"
                         )}>
                           {opCount} {opCount === 1 ? 'op' : 'ops'}
                         </span>
@@ -1041,7 +1048,7 @@ export default function PlanningCenterPage() {
                           key={s.id}
                           type="button"
                           onClick={() => handleCopyOperationsFromShift(Number(s.id))}
-                          className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                          className="px-2.5 py-1 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap"
                         >
                           Copy from {s.shiftName}
                         </button>
@@ -1057,22 +1064,22 @@ export default function PlanningCenterPage() {
                       setAssignments({});
                       toast.info("Assignments reset.");
                     }}
-                    className="flex items-center gap-1.5 bg-slate-800/90 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-slate-700/60 cursor-pointer"
+                    className="flex items-center gap-1.5 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 px-3 py-1.5 rounded-xl text-xs font-semibold transition-all border border-white/10 cursor-pointer shadow-xs"
                     title="Reset all assignments for this order"
                   >
-                    <RotateCcw className="w-3.5 h-3.5" /> Reset
+                    <RotateCcw className="w-3.5 h-3.5 text-zinc-400" /> Reset
                   </button>
 
                   <button 
                     onClick={handleAutoPlan}
-                    className="flex items-center gap-1.5 bg-blue-500/15 hover:bg-blue-500/25 text-blue-400 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer shadow-sm"
+                    className="flex items-center gap-1.5 bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-blue-500/25 cursor-pointer shadow-xs"
                   >
-                    <Wand2 className="w-3.5 h-3.5" /> Auto-Plan
+                    <Wand2 className="w-3.5 h-3.5 text-blue-400" /> Auto-Plan
                   </button>
 
                   <button
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer shadow-sm"
+                    className="flex items-center gap-1.5 bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 px-3 py-1.5 rounded-xl text-xs font-bold transition-all border border-purple-500/25 cursor-pointer shadow-xs"
                     title="Print Production Plan with 14-Column QC Staff Allocation"
                   >
                     <Printer className="w-3.5 h-3.5 text-purple-400" />
@@ -1082,7 +1089,7 @@ export default function PlanningCenterPage() {
                   <button 
                     onClick={handlePublish}
                     disabled={isPublishing}
-                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-lg text-xs font-bold shadow-md shadow-emerald-950/40 transition-all cursor-pointer whitespace-nowrap"
+                    className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-1.5 rounded-xl text-xs font-bold shadow-lg shadow-emerald-950/40 border border-emerald-400/30 transition-all cursor-pointer whitespace-nowrap hover:scale-[1.02] active:scale-[0.98]"
                   >
                     {isPublishing ? <Activity className="w-4 h-4 animate-spin" /> : isRunningOrPlanned ? <CheckSquare className="w-4 h-4" /> : <Play className="w-4 h-4" />}
                     {isRunningOrPlanned ? 'Update Plan & Allocation' : 'Publish to IoT'}
@@ -1092,20 +1099,23 @@ export default function PlanningCenterPage() {
             </div>
 
             {/* Workflow Allocation Category Selector: Production Staff vs QC Staff Allocation */}
-            <div className="px-4 sm:px-6 pt-3 bg-zinc-900/80 border-b border-white/10 flex items-center justify-between">
-              <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="px-4 sm:px-6 pt-3 bg-zinc-950/80 border-b border-white/10 flex items-center justify-between">
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setPlanningCategory('PRODUCTION')}
                   className={cn(
                     "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
                     planningCategory === 'PRODUCTION'
-                      ? "border-emerald-500 text-emerald-400 bg-emerald-500/10 shadow-sm"
-                      : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
+                      ? "border-emerald-500 text-emerald-400 bg-emerald-500/10 shadow-xs"
+                      : "border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
                   )}
                 >
                   <Users className="w-4 h-4 text-emerald-400" />
                   <span>1. Production Staff Allocation</span>
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 ml-1">
+                    {selectedOperations.length} ops
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -1113,8 +1123,8 @@ export default function PlanningCenterPage() {
                   className={cn(
                     "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
                     planningCategory === 'QC'
-                      ? "border-purple-500 text-purple-400 bg-purple-500/10 shadow-sm"
-                      : "border-transparent text-white/50 hover:text-white hover:bg-white/5"
+                      ? "border-purple-500 text-purple-400 bg-purple-500/10 shadow-xs"
+                      : "border-transparent text-zinc-400 hover:text-white hover:bg-white/5"
                   )}
                 >
                   <ShieldCheck className="w-4 h-4 text-purple-400" />
@@ -1137,22 +1147,22 @@ export default function PlanningCenterPage() {
                 />
               </div>
             ) : (
-            <div className="flex-1 overflow-y-auto p-6 space-y-8 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto p-6 space-y-6 custom-scrollbar">
               
               {/* Step 1: Operation Routing & Allocation */}
-              <section className="bg-zinc-900 border border-white/10 rounded-2xl p-6">
+              <section className="bg-zinc-900/80 border border-white/10 rounded-2xl p-6 shadow-sm">
                 <div className="flex items-center justify-between gap-3 mb-6 flex-wrap">
                   <div className="flex items-center gap-3">
-                    <div className="bg-emerald-500/20 text-emerald-400 p-2 rounded-lg"><CheckSquare className="w-5 h-5" /></div>
+                    <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20"><CheckSquare className="w-5 h-5" /></div>
                     <div>
-                      <h2 className="text-lg font-bold">1. Define Operation Routing &amp; Allocate</h2>
-                      <p className="text-xs text-white/50">
+                      <h2 className="text-base sm:text-lg font-bold text-white">1. Define Operation Routing &amp; Allocate</h2>
+                      <p className="text-xs text-zinc-400">
                         Configuring for Shift: <strong className="text-emerald-400">{(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.shiftName || `Shift ${selectedShiftId}`}</strong> ({(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.startTime || '07:00'} - {(activeShifts || []).find((s: any) => Number(s.id) === selectedShiftId)?.endTime || '15:00'})
                       </p>
                     </div>
                   </div>
-                  <div className="text-xs bg-zinc-800/80 border border-white/10 px-3 py-1.5 rounded-lg text-white/70">
-                    <span className="font-semibold text-emerald-300">{selectedOperations.length}</span> operations active in this shift
+                  <div className="text-xs bg-zinc-800/80 border border-white/10 px-3 py-1.5 rounded-xl text-zinc-300 font-mono shadow-xs">
+                    <span className="font-bold text-emerald-400">{selectedOperations.length}</span> operations active in this shift
                   </div>
                 </div>
 
@@ -1172,7 +1182,7 @@ export default function PlanningCenterPage() {
                             key={s.id}
                             type="button"
                             onClick={() => handleCopyOperationsFromShift(Number(s.id))}
-                            className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all cursor-pointer"
+                            className="px-2.5 py-1 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs font-semibold transition-all cursor-pointer"
                           >
                             Copy from {s.shiftName}
                           </button>
@@ -1186,7 +1196,7 @@ export default function PlanningCenterPage() {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
                   {/* Left: available operations to add */}
                   <div>
-                    <p className="text-xs text-white/40 uppercase tracking-wider mb-3">Available Operations</p>
+                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-3">Available Operations</p>
                     <div className="space-y-2">
                       {operations.map(op => {
                         const isSelected = selectedOperations.includes(Number(op.id));
@@ -1195,10 +1205,10 @@ export default function PlanningCenterPage() {
                             key={op.id}
                             onClick={() => handleToggleOperation(Number(op.id))}
                             className={cn(
-                              "w-full p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 text-left",
+                              "w-full p-3 rounded-xl border cursor-pointer transition-all flex items-center gap-3 text-left shadow-xs",
                               isSelected
-                                ? "bg-emerald-500/10 border-emerald-500/50 opacity-60 cursor-default"
-                                : "bg-zinc-950 border-white/5 hover:border-emerald-500/40 hover:bg-emerald-500/5"
+                                ? "bg-emerald-500/10 border-emerald-500/40 opacity-60 cursor-default"
+                                : "bg-zinc-950/80 border-white/5 hover:border-emerald-500/40 hover:bg-emerald-500/5"
                             )}
                             disabled={isSelected}
                           >
@@ -1209,25 +1219,25 @@ export default function PlanningCenterPage() {
                               {isSelected && <CheckCircle className="w-3 h-3" />}
                             </div>
                             <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium truncate text-white/80">{(op as any).name}</div>
-                              <div className="text-[10px] text-white/40 font-mono">{op.operationCode} | SMV: {(op as any).smv}</div>
+                              <div className="text-sm font-semibold truncate text-zinc-200">{(op as any).name}</div>
+                              <div className="text-[11px] text-zinc-400 font-mono mt-0.5">{op.operationCode} &bull; SMV: {(op as any).smv}</div>
                             </div>
                           </button>
                         );
                       })}
                       {operations.length === 0 && (
-                        <div className="text-center py-4 text-white/40 text-sm">No operations found in the system.</div>
+                        <div className="text-center py-6 text-zinc-500 text-xs">No operations found in the system.</div>
                       )}
                     </div>
                   </div>
 
                   {/* Right: ordered step sequence */}
                   <div>
-                    <p className="text-xs text-white/40 uppercase tracking-wider mb-3">Operation Routing Sequence</p>
+                    <p className="text-[11px] font-bold text-zinc-400 uppercase tracking-wider mb-3">Operation Routing Sequence</p>
                     {selectedOperations.length === 0 ? (
-                      <div className="border-2 border-dashed border-white/10 rounded-xl p-6 text-center text-white/30 text-sm">
-                        <ChevronRight className="w-8 h-8 mx-auto mb-2 opacity-20" />
-                        Click operations on the left to add steps
+                      <div className="border border-dashed border-white/10 rounded-2xl p-8 text-center text-zinc-500 text-xs">
+                        <ChevronRight className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                        Click operations on the left to add steps to this shift routing.
                       </div>
                     ) : (
                       <div className="space-y-2">
@@ -1238,17 +1248,17 @@ export default function PlanningCenterPage() {
                           return (
                             <div key={opId}>
                               <div
-                                className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-3"
+                                className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-3 flex items-center gap-3 shadow-xs"
                               >
                               {/* Step badge */}
-                              <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold text-xs flex items-center justify-center shrink-0">
+                              <div className="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-400 font-bold font-mono text-xs flex items-center justify-center shrink-0 border border-emerald-500/30">
                                 {stepIdx + 1}
                               </div>
                               <div className="flex-1 min-w-0">
-                                <div className="text-sm font-medium text-emerald-300 truncate">{(op as any).name}</div>
+                                <div className="text-sm font-semibold text-emerald-300 truncate">{(op as any).name}</div>
                                 <div className="flex items-center gap-3 mt-0.5">
-                                  <span className="text-[10px] text-white/40 font-mono">{op.operationCode} | SMV: {(op as any).smv}</span>
-                                  <span className="text-[10px] text-emerald-400/70 flex items-center gap-1"><Users className="w-2.5 h-2.5" />{alloc.length} <Cpu className="w-2.5 h-2.5 ml-1" />{alloc.length}</span>
+                                  <span className="text-[10px] text-zinc-400 font-mono">{op.operationCode} &bull; SMV: {(op as any).smv}</span>
+                                  <span className="text-[10px] text-emerald-400 font-mono flex items-center gap-1"><Users className="w-2.5 h-2.5" />{alloc.length} <Cpu className="w-2.5 h-2.5 ml-1" />{alloc.length}</span>
                                 </div>
                               </div>
                               {/* Reorder buttons */}
@@ -1256,34 +1266,34 @@ export default function PlanningCenterPage() {
                                 <button
                                   onClick={() => handleMoveStep(opId, 'up')}
                                   disabled={stepIdx === 0}
-                                  className="p-0.5 rounded text-white/40 hover:text-white disabled:opacity-20 transition-colors"
+                                  className="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white disabled:opacity-20 transition-colors"
                                   title="Move up"
                                 >
-                                  <ChevronUp className="w-4 h-4" />
+                                  <ChevronUp className="w-3.5 h-3.5" />
                                 </button>
                                 <button
                                   onClick={() => handleMoveStep(opId, 'down')}
                                   disabled={stepIdx === selectedOperations.length - 1}
-                                  className="p-0.5 rounded text-white/40 hover:text-white disabled:opacity-20 transition-colors"
+                                  className="p-1 rounded hover:bg-white/10 text-zinc-400 hover:text-white disabled:opacity-20 transition-colors"
                                   title="Move down"
                                 >
-                                  <ChevronDown className="w-4 h-4" />
+                                  <ChevronDown className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                               {/* Edit allocation */}
                               <button
                                 onClick={(e) => { e.stopPropagation(); setActiveOperationId(opId); }}
-                                className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded hover:bg-emerald-500/30 transition-colors"
+                                className="text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-lg transition-all cursor-pointer shadow-xs"
                               >
                                 Allocate
                               </button>
                               {/* Remove */}
                               <button
                                 onClick={() => handleToggleOperation(opId)}
-                                className="text-xs text-red-400/70 hover:text-red-400 px-1 py-1 rounded transition-colors"
+                                className="text-xs text-rose-400/80 hover:text-rose-300 px-1.5 py-1 rounded transition-colors"
                                 title="Remove step"
                               >
-                                ×
+                                &times;
                               </button>
                             </div>
                             
@@ -1300,26 +1310,26 @@ export default function PlanningCenterPage() {
                 </div>
 
                 {selectedOperations.length === 0 && operations.length > 0 && (
-                  <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-sm flex items-center gap-2">
-                    <ShieldAlert className="w-4 h-4" />
+                  <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-400 text-xs flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 shrink-0" />
                     Please select at least one operation to define the routing plan.
                   </div>
                 )}
               </section>
 
               {/* Step 2: Segregation */}
-              <section className="bg-zinc-900 border border-white/10 rounded-2xl p-6">
+              <section className="bg-zinc-900/80 border border-white/10 rounded-2xl p-6 shadow-sm">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="bg-blue-500/20 text-blue-400 p-2 rounded-lg"><Layers className="w-5 h-5" /></div>
+                  <div className="p-2.5 rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20"><Layers className="w-5 h-5" /></div>
                   <div>
-                    <h2 className="text-lg font-bold">2. Bundle Segregation</h2>
-                    <p className="text-xs text-white/50">Split {selectedOrder.targetQuantity} items into trackable bundles</p>
+                    <h2 className="text-base sm:text-lg font-bold text-white">2. Bundle Segregation</h2>
+                    <p className="text-xs text-zinc-400">Split {selectedOrder.targetQuantity} items into trackable bundles</p>
                   </div>
                 </div>
                 
-                <div className="flex items-center gap-6">
+                <div className="flex flex-col md:flex-row items-stretch md:items-center gap-6">
                   <div className="flex-1 max-w-sm">
-                    <label className="text-sm text-white/70 block mb-2">Pieces per Bundle (Bundle Size)</label>
+                    <label className="text-xs font-semibold text-zinc-300 block mb-2">Pieces per Bundle (Bundle Size)</label>
                     <input 
                       type="number" 
                       min="1"
@@ -1336,19 +1346,19 @@ export default function PlanningCenterPage() {
                           setPiecesPerBundle(Math.max(1, Math.min(raw, selectedOrder.targetQuantity)));
                         }
                       }}
-                      className="w-full bg-zinc-950 border border-white/10 rounded-lg px-4 py-2 text-white outline-none focus:border-blue-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                      className="w-full bg-zinc-950/80 border border-white/10 rounded-xl px-4 py-2.5 text-white outline-none focus:border-blue-500 text-sm font-mono [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none shadow-inner"
                     />
                   </div>
                   <div className="flex-1">
-                    <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-xl flex items-center justify-between">
+                    <div className="bg-blue-500/10 border border-blue-500/20 p-4 rounded-xl flex items-center justify-between shadow-xs">
                       <div>
-                        <div className="text-sm text-blue-400 font-medium mb-1">Generated Bundles</div>
-                        <div className="text-2xl font-bold">{piecesPerBundle ? Math.ceil(selectedOrder.targetQuantity / (piecesPerBundle as number)) : 0}</div>
+                        <div className="text-xs text-blue-400 font-semibold mb-1">Generated Bundles</div>
+                        <div className="text-2xl font-mono font-bold text-white">{piecesPerBundle ? Math.ceil(selectedOrder.targetQuantity / (piecesPerBundle as number)) : 0}</div>
                       </div>
-                      <ArrowRight className="w-6 h-6 text-blue-500/50" />
+                      <ArrowRight className="w-5 h-5 text-blue-400/60" />
                       <div>
-                        <div className="text-sm text-blue-400 font-medium mb-1">Items per Bundle</div>
-                        <div className="text-2xl font-bold">{piecesPerBundle || "-"}</div>
+                        <div className="text-xs text-blue-400 font-semibold mb-1">Items per Bundle</div>
+                        <div className="text-2xl font-mono font-bold text-white">{piecesPerBundle || "-"}</div>
                       </div>
                     </div>
                   </div>
@@ -1356,12 +1366,12 @@ export default function PlanningCenterPage() {
               </section>
 
               {/* Planning History */}
-              <section className="bg-zinc-900 border border-white/10 rounded-2xl p-6">
+              <section className="bg-zinc-900/80 border border-white/10 rounded-2xl p-6 shadow-sm">
                 <div className="flex items-center gap-3 mb-6">
-                  <div className="bg-purple-500/20 text-purple-400 p-2 rounded-lg"><Clock className="w-5 h-5" /></div>
+                  <div className="p-2.5 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20"><Clock className="w-5 h-5" /></div>
                   <div>
-                    <h2 className="text-lg font-bold">Shop Floor Tracking Logs</h2>
-                    <p className="text-xs text-white/50">Live terminal scans and activity for {selectedOrder.orderNumber}</p>
+                    <h2 className="text-base sm:text-lg font-bold text-white">Shop Floor Tracking Logs</h2>
+                    <p className="text-xs text-zinc-400">Live terminal scans and activity for {selectedOrder.orderNumber}</p>
                   </div>
                 </div>
                 
@@ -1371,40 +1381,40 @@ export default function PlanningCenterPage() {
                       .filter((h: any) => h.bundle?.productionOrderId === Number(selectedOrder.id))
                       .slice(0, 5)
                       .map((log: any) => (
-                        <div key={log.id} className="p-4 bg-zinc-950 border border-white/5 rounded-xl flex flex-col gap-2">
+                        <div key={log.id} className="p-4 bg-zinc-950/80 border border-white/10 rounded-xl flex flex-col gap-2 shadow-xs">
                           <div className="flex justify-between items-start">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-0.5 rounded font-mono">
+                              <span className="text-xs bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 px-2.5 py-0.5 rounded-md font-mono font-semibold">
                                 Tag: {log.tag?.tagCode || 'N/A'}
                               </span>
-                              <span className="text-xs bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded">
+                              <span className="text-xs bg-blue-500/15 text-blue-400 border border-blue-500/30 px-2.5 py-0.5 rounded-md font-mono font-semibold">
                                 Bundle: {log.bundle?.bundleNumber}
                               </span>
                             </div>
-                            <span className="text-[10px] text-white/40">{new Date(log.createdAt).toLocaleString()}</span>
+                            <span className="text-[11px] text-zinc-400 font-mono">{new Date(log.createdAt).toLocaleString()}</span>
                           </div>
                           
-                          <div className="flex items-center gap-2 text-sm mt-1">
-                            <span className="text-white/60">Operation:</span>
-                            <span className="text-white font-medium">{log.operation?.name || log.operation?.operationName || 'Unknown'}</span>
+                          <div className="flex items-center gap-2 text-xs mt-1">
+                            <span className="text-zinc-400">Operation:</span>
+                            <span className="text-white font-semibold">{log.operation?.name || log.operation?.operationName || 'Unknown'}</span>
                           </div>
                           
-                          <div className="flex items-center gap-4 text-sm mt-1 bg-white/5 p-2 rounded-lg">
+                          <div className="flex items-center gap-4 text-xs mt-1 bg-white/5 p-2 rounded-lg border border-white/5">
                             <div className="flex items-center gap-2">
-                              <Users className="w-4 h-4 text-emerald-500" />
-                              <span className="text-white/80">{log.operator ? `${log.operator.firstName} ${log.operator.lastName}` : 'System Assigned'}</span>
+                              <Users className="w-3.5 h-3.5 text-emerald-400" />
+                              <span className="text-zinc-200">{log.operator ? `${log.operator.firstName} ${log.operator.lastName}` : 'System Assigned'}</span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <Cpu className="w-4 h-4 text-blue-500" />
-                              <span className="text-white/80">Assigned Machine</span>
+                              <Cpu className="w-3.5 h-3.5 text-blue-400" />
+                              <span className="text-zinc-200">Assigned Machine</span>
                             </div>
                           </div>
                         </div>
                       ))
                   ) : (
-                    <div className="text-center py-12 border border-white/5 border-dashed rounded-xl flex flex-col items-center gap-3 bg-zinc-950">
-                      <Clock className="w-8 h-8 text-white/10" />
-                      <p className="text-sm text-white/40 max-w-sm">No activity logged yet. Tracking logs will appear here once workers scan bundles on the shop floor.</p>
+                    <div className="text-center py-12 border border-white/10 border-dashed rounded-xl flex flex-col items-center gap-3 bg-zinc-950/60">
+                      <Clock className="w-8 h-8 text-zinc-600" />
+                      <p className="text-xs text-zinc-400 max-w-sm">No activity logged yet. Tracking logs will appear here once workers scan bundles on the shop floor.</p>
                     </div>
                   )}
                 </div>
