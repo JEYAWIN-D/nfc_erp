@@ -3,13 +3,13 @@ import { Users, UserX, Clock, UserMinus, LogOut, Timer, Percent } from "lucide-r
 import { useAttendanceRecords } from "../hooks/useAttendanceData";
 
 const KPI_CONFIG = [
-  { id: "present", label: "Workers Present", icon: Users, color: "text-emerald-400", bg: "bg-emerald-500/10", border: "border-emerald-500/20" },
-  { id: "absent", label: "Workers Absent", icon: UserX, color: "text-rose-400", bg: "bg-rose-500/10", border: "border-rose-500/20" },
-  { id: "late", label: "Late Arrivals", icon: Clock, color: "text-amber-400", bg: "bg-amber-500/10", border: "border-amber-500/20" },
-  { id: "onLeave", label: "On Leave", icon: UserMinus, color: "text-blue-400", bg: "bg-blue-500/10", border: "border-blue-500/20" },
-  { id: "checkedOut", label: "Checked Out", icon: LogOut, color: "text-purple-400", bg: "bg-purple-500/10", border: "border-purple-500/20" },
-  { id: "overtime", label: "Overtime", icon: Timer, color: "text-orange-400", bg: "bg-orange-500/10", border: "border-orange-500/20" },
-  { id: "attendancePercentage", label: "Attendance %", icon: Percent, color: "text-cyan-400", bg: "bg-cyan-500/10", border: "border-cyan-500/20" },
+  { id: "present", label: "Present", icon: Users, accent: "via-emerald-500/50", color: "text-emerald-400" },
+  { id: "absent", label: "Absent", icon: UserX, accent: "via-rose-500/50", color: "text-rose-400" },
+  { id: "late", label: "Late", icon: Clock, accent: "via-amber-500/50", color: "text-amber-400" },
+  { id: "onLeave", label: "On Leave", icon: UserMinus, accent: "via-blue-500/50", color: "text-blue-400" },
+  { id: "checkedOut", label: "Checked Out", icon: LogOut, accent: "via-purple-500/50", color: "text-purple-400" },
+  { id: "overtime", label: "Overtime", icon: Timer, accent: "via-orange-500/50", color: "text-orange-400" },
+  { id: "attendancePercentage", label: "Rate", icon: Percent, accent: "via-cyan-500/50", color: "text-cyan-400" },
 ];
 
 export function AttendanceKPIs() {
@@ -27,10 +27,10 @@ export function AttendanceKPIs() {
 
   if (isLoading) {
     return (
-      <div className="flex-shrink-0 px-6 py-4 border-b border-white/[0.05] bg-zinc-950 opacity-50 pointer-events-none">
+      <div className="flex-shrink-0 px-6 py-4 border-b border-white/10 bg-zinc-950 opacity-50 pointer-events-none">
         <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
           {[...Array(7)].map((_, i) => (
-            <div key={i} className="h-[68px] rounded-xl border border-white/10 bg-zinc-900 animate-pulse" />
+            <div key={i} className="h-20 rounded-2xl border border-white/10 bg-zinc-900/60 animate-pulse" />
           ))}
         </div>
       </div>
@@ -38,29 +38,31 @@ export function AttendanceKPIs() {
   }
 
   return (
-    <div className="flex-shrink-0 px-6 py-4 border-b border-white/[0.05] bg-zinc-950">
+    <div className="flex-shrink-0 px-6 py-4 border-b border-white/10 bg-zinc-950">
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
         {KPI_CONFIG.map((kpi, idx) => {
           const Icon = kpi.icon;
           return (
             <motion.div
               key={kpi.id}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.04 }}
-              whileHover={{ y: -2, transition: { duration: 0.15 } }}
-              className={`flex items-center gap-3 p-3 rounded-xl border ${kpi.bg} ${kpi.border} shadow-lg shadow-black/20`}
+              transition={{ delay: idx * 0.03 }}
+              className="bg-zinc-900/80 border border-white/10 hover:border-white/20 p-3 rounded-2xl shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all"
             >
-              <div className={`p-2 rounded-lg bg-zinc-950/60 ${kpi.color} flex-shrink-0`}>
-                <Icon className="w-4 h-4" />
-              </div>
-              <div className="min-w-0">
-                <p className={`text-xl font-black leading-none ${kpi.color}`}>
-                  {values[kpi.id]}{kpi.id === 'attendancePercentage' ? '%' : ''}
-                </p>
-                <p className="text-[10px] font-semibold text-white/40 mt-1 uppercase tracking-wider truncate">
+              <div className={`absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent ${kpi.accent} to-transparent pointer-events-none`} />
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-white/40 font-mono truncate">
                   {kpi.label}
-                </p>
+                </span>
+                <div className={`w-6 h-6 rounded-lg bg-white/5 border border-white/10 ${kpi.color} flex items-center justify-center shrink-0`}>
+                  <Icon className="w-3.5 h-3.5" />
+                </div>
+              </div>
+              <div className="flex items-baseline gap-1 mt-0.5">
+                <span className={`text-xl sm:text-2xl font-extrabold font-mono tracking-tight ${kpi.color}`}>
+                  {values[kpi.id]}{kpi.id === 'attendancePercentage' ? '%' : ''}
+                </span>
               </div>
             </motion.div>
           );

@@ -150,66 +150,72 @@ export default function LiveFactoryPage() {
       {/* Main Content Area */}
       <div className="p-4 md:p-6 flex-1 flex flex-col">
         {!selectedFloorId && (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-            <div className="bg-zinc-900 border border-white/10 p-4 rounded-xl">
-              <div className="text-3xl font-bold text-white mb-1">{totalGlobalFloors}</div>
-              <div className="text-xs text-white/50 uppercase font-semibold">Total Floors</div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 p-4 rounded-2xl shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+              <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-blue-500/50 to-transparent pointer-events-none" />
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white mb-1">{totalGlobalFloors}</div>
+              <div className="text-[10px] text-white/40 uppercase font-mono font-bold tracking-wider">Total Floors</div>
             </div>
-            <div className="bg-zinc-900 border border-white/10 p-4 rounded-xl">
-              <div className="text-3xl font-bold text-white mb-1">{totalGlobalMachines}</div>
-              <div className="text-xs text-white/50 uppercase font-semibold">Total Machines</div>
+            <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 p-4 rounded-2xl shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+              <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-purple-500/50 to-transparent pointer-events-none" />
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-white mb-1">{totalGlobalMachines}</div>
+              <div className="text-[10px] text-white/40 uppercase font-mono font-bold tracking-wider">Total Machines</div>
             </div>
-            <div className="bg-emerald-500/10 border border-emerald-500/30 p-4 rounded-xl">
-              <div className="text-3xl font-bold text-emerald-400 mb-1">{assignedGlobalMachines}</div>
-              <div className="text-xs text-emerald-500/70 uppercase font-semibold">Assigned (Running)</div>
+            <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 p-4 rounded-2xl shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+              <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent pointer-events-none" />
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-300 mb-1">{assignedGlobalMachines}</div>
+              <div className="text-[10px] text-emerald-400/80 uppercase font-mono font-bold tracking-wider">Active Running</div>
             </div>
-            <div className="bg-amber-500/10 border border-amber-500/30 p-4 rounded-xl">
-              <div className="text-3xl font-bold text-amber-400 mb-1">{idleGlobalMachines}</div>
-              <div className="text-xs text-amber-500/70 uppercase font-semibold">Idle / Offline / Empty</div>
+            <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 p-4 rounded-2xl shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+              <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-500/50 to-transparent pointer-events-none" />
+              <div className="text-2xl sm:text-3xl font-extrabold font-mono text-amber-300 mb-1">{idleGlobalMachines}</div>
+              <div className="text-[10px] text-amber-400/80 uppercase font-mono font-bold tracking-wider">Idle / Standby</div>
             </div>
           </div>
         )}
 
         {/* Factory Operating Order Status Banner */}
         {!hasRunningOrder ? (
-          <div className="mb-6 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg">
+          <div className="mb-6 p-4 rounded-2xl bg-zinc-900/80 border border-amber-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-lg relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-500/60 to-transparent pointer-events-none" />
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 shrink-0">
+              <div className="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shrink-0">
                 <Clock className="w-5 h-5 animate-pulse" />
               </div>
               <div>
                 <div className="text-sm font-bold text-amber-300 flex items-center gap-2">
                   <span>Factory Status: IDLE</span>
-                  <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/40 uppercase font-bold tracking-wider">
-                    No Active Production Order
+                  <span className="text-[10px] bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/40 uppercase font-bold font-mono tracking-wider">
+                    Standby Mode
                   </span>
                 </div>
-                <p className="text-xs text-white/60 mt-0.5">
-                  All machines, operators, seats, bundles, and QC monitors are on standby. No operations run until an order is active.
+                <p className="text-xs text-white/50 mt-0.5">
+                  Machinery, seats, and QC terminals are ready. Production activates when an order is running.
                 </p>
               </div>
             </div>
             <Link to="/planning/center">
-              <button className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition-all shadow-md shrink-0">
-                Go to Production Planning →
+              <button className="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition-all shadow-md shrink-0 cursor-pointer">
+                Production Planning →
               </button>
             </Link>
           </div>
         ) : (
-          <div className="mb-6 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-4 shadow-lg">
+          <div className="mb-6 p-4 rounded-2xl bg-zinc-900/80 border border-emerald-500/30 flex items-center justify-between gap-4 shadow-lg relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/60 to-transparent pointer-events-none" />
             <div className="flex items-center gap-3">
-              <div className="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+              <div className="p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 shrink-0">
                 <CheckCircle2 className="w-5 h-5 animate-pulse" />
               </div>
               <div>
                 <div className="text-sm font-bold text-emerald-300 flex items-center gap-2">
                   <span>Factory Status: RUNNING</span>
-                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/40 uppercase font-bold tracking-wider">
-                    {activeRunningOrders.length} Order(s) Running
+                  <span className="text-[10px] bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/40 uppercase font-bold font-mono tracking-wider">
+                    {activeRunningOrders.length} Order(s) Active
                   </span>
                 </div>
-                <p className="text-xs text-white/60 mt-0.5">
-                  Live Orders: {activeRunningOrders.map((o: any) => o.orderNumber || `PO-${o.id}`).join(', ')}
+                <p className="text-xs text-white/50 mt-0.5 font-mono">
+                  Active POs: {activeRunningOrders.map((o: any) => o.orderNumber || `PO-${o.id}`).join(', ')}
                 </p>
               </div>
             </div>
@@ -217,22 +223,22 @@ export default function LiveFactoryPage() {
         )}
 
         {/* Legend */}
-        <div className="flex items-center gap-6 mb-6 px-4 py-3 bg-white/5 border border-white/10 rounded-xl w-max shadow-inner flex-wrap">
+        <div className="flex items-center gap-6 mb-6 px-4 py-2.5 bg-zinc-900/80 border border-white/10 rounded-2xl w-max shadow-sm flex-wrap text-xs font-mono">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-emerald-500 border border-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
-            <span className="text-sm font-medium text-white/80">Worker Present / Running (Green)</span>
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.8)]" />
+            <span className="text-white/80">Worker Present / Running</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-blue-500 border border-blue-400 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
-            <span className="text-sm font-medium text-white/80">Worker Assigned (Blue)</span>
+            <div className="w-2.5 h-2.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(59,130,246,0.8)]" />
+            <span className="text-white/80">Worker Assigned</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-red-500 border border-red-400 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
-            <span className="text-sm font-medium text-white/80">Worker Checked Out / Absent (Red)</span>
+            <div className="w-2.5 h-2.5 rounded-full bg-rose-400 shadow-[0_0_8px_rgba(239,68,68,0.8)]" />
+            <span className="text-white/80">Absent / Checked-OUT</span>
           </div>
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full border-2 border-dashed border-white/20 bg-white/[0.02]" />
-            <span className="text-sm font-medium text-white/80">Unassigned Seat</span>
+            <div className="w-2.5 h-2.5 rounded-full border-2 border-dashed border-white/20 bg-white/[0.02]" />
+            <span className="text-white/40">Unassigned Seat</span>
           </div>
         </div>
 

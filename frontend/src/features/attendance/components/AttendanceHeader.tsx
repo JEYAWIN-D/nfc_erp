@@ -6,50 +6,51 @@ export function AttendanceHeader() {
   const store = useAttendanceStore();
 
   return (
-    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 px-6 py-4 bg-zinc-950 border-b border-white/[0.05] flex-shrink-0">
+    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 px-6 py-4 bg-zinc-950 border-b border-white/10 flex-shrink-0">
       <div>
-        <h1 className="text-2xl font-black text-white tracking-tight flex items-center gap-3">
-          Attendance Management
-        </h1>
-        <p className="text-sm text-white/50 mt-1">
-          Track worker attendance, shifts, and live NFC events.
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 uppercase tracking-wider">
+            Workforce Presence
+          </span>
+          <h1 className="text-xl font-extrabold text-white tracking-tight">
+            Attendance Tracking Console
+          </h1>
+        </div>
+        <p className="text-xs text-white/40 mt-0.5 font-sans">
+          Live NFC badge telemetry, shift rosters, overtime metrics &amp; manual attendance overrides
         </p>
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 flex-wrap">
         <button
           onClick={store.toggleLivePanel}
           className={cn(
-            "flex items-center gap-2 px-3 py-2 text-sm font-bold rounded-md border transition-colors",
+            "flex items-center gap-2 px-3 py-1.5 text-xs font-bold font-mono rounded-xl border transition-all cursor-pointer",
             store.isLivePanelOpen
-              ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-              : "bg-zinc-900 text-white/60 border-white/10 hover:bg-zinc-800"
+              ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30 shadow-sm"
+              : "bg-zinc-900 border-white/10 text-white/60 hover:text-white hover:bg-zinc-800"
           )}
         >
-          <Radio className={cn("w-4 h-4", store.isLivePanelOpen && "animate-pulse")} />
-          Live Feed
+          <Radio className={cn("w-3.5 h-3.5", store.isLivePanelOpen && "animate-pulse text-emerald-400")} />
+          <span>Live Taps Feed</span>
         </button>
 
-        <div className="w-px h-6 bg-white/10 mx-1" />
+        <div className="w-px h-5 bg-white/10 mx-1 hidden sm:block" />
 
-        <button className="flex items-center gap-2 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium rounded-md border border-white/10 transition-colors">
-          <FileText className="w-4 h-4 text-white/60" />
-          Report
+        <button className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white/70 hover:text-white text-xs font-semibold rounded-xl border border-white/10 transition-colors cursor-pointer">
+          <FileText className="w-3.5 h-3.5 text-white/40" />
+          <span>Report</span>
         </button>
-        <button className="flex items-center gap-2 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium rounded-md border border-white/10 transition-colors">
-          <Download className="w-4 h-4 text-white/60" />
-          Export
-        </button>
-        <button className="flex items-center gap-2 px-3 py-2 bg-zinc-900 hover:bg-zinc-800 text-white text-sm font-medium rounded-md border border-white/10 transition-colors">
-          <Upload className="w-4 h-4 text-white/60" />
-          Import
+        <button className="flex items-center gap-1.5 px-3 py-1.5 bg-zinc-900 hover:bg-zinc-800 text-white/70 hover:text-white text-xs font-semibold rounded-xl border border-white/10 transition-colors cursor-pointer">
+          <Download className="w-3.5 h-3.5 text-white/40" />
+          <span>Export</span>
         </button>
         <button
           onClick={() => store.setManualModalOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white text-sm font-bold rounded-md shadow-lg shadow-blue-900/20 transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold font-mono rounded-xl shadow-lg shadow-blue-950/30 transition-all cursor-pointer active:scale-95"
         >
-          <UserPlus className="w-4 h-4" />
-          Manual Entry
+          <UserPlus className="w-3.5 h-3.5" />
+          <span>Manual Entry</span>
         </button>
       </div>
     </div>

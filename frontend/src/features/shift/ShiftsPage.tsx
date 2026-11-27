@@ -221,92 +221,99 @@ export default function ShiftsPage() {
       {/* 2. REAL-TIME KPI STRIP */}
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
         {/* KPI 1: Active Orders */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
-            <Layers className="w-3.5 h-3.5 text-blue-400" /> Running Orders
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-blue-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+            <Layers className="w-3.5 h-3.5 text-blue-400" /> Orders
           </span>
-          <div className="text-xl font-black text-white mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-white mt-1">
             {kpis.activeOrders}{" "}
-            <span className="text-xs font-normal text-white/40">Active</span>
+            <span className="text-[10px] font-mono font-normal text-white/40">Active</span>
           </div>
-          <div className="text-[10px] text-white/40 mt-1">Across all floors & rows</div>
+          <div className="text-[10px] font-mono text-white/40 mt-1">Across all lines</div>
         </div>
 
         {/* KPI 2: Operators Working */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-cyan-400" /> Operators Present
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+            <Users className="w-3.5 h-3.5 text-cyan-400" /> Operators
           </span>
-          <div className="text-xl font-black text-cyan-400 mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-cyan-300 mt-1">
             {kpis.employeesWorking}{" "}
-            <span className="text-xs font-normal text-white/40">Staff</span>
+            <span className="text-[10px] font-mono font-normal text-white/40">Staff</span>
           </div>
-          <div className="text-[10px] text-emerald-400 mt-1">Allocated in this shift</div>
+          <div className="text-[10px] font-mono text-emerald-400 mt-1">Present on floor</div>
         </div>
 
         {/* KPI 3: Machines Status */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
-            <Cpu className="w-3.5 h-3.5 text-emerald-400" /> Machines Running
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+            <Cpu className="w-3.5 h-3.5 text-emerald-400" /> Machines
           </span>
-          <div className="text-xl font-black text-emerald-400 mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-emerald-300 mt-1">
             {kpis.machinesRunning}{" "}
-            <span className="text-xs font-normal text-white/40">/ {kpis.totalMachines}</span>
+            <span className="text-[10px] font-mono font-normal text-white/40">/ {kpis.totalMachines}</span>
           </div>
-          <div className="text-[10px] text-white/40 mt-1 flex items-center gap-2">
+          <div className="text-[10px] font-mono text-white/40 mt-1 flex items-center gap-1.5">
             <span className="text-amber-400 font-bold">{kpis.machinesIdle} Idle</span>
             <span className="text-rose-400 font-bold">{kpis.machinesBreakdown} Down</span>
           </div>
         </div>
 
         {/* KPI 4: Output vs Target */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
             <TrendingUp className="w-3.5 h-3.5 text-emerald-400" /> Output Today
           </span>
-          <div className="text-xl font-black text-white mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-white mt-1">
             {kpis.productionToday}{" "}
-            <span className="text-xs font-normal text-white/40">/ {kpis.targetProduction} pcs</span>
+            <span className="text-[10px] font-mono font-normal text-white/40">/ {kpis.targetProduction}</span>
           </div>
-          <div className="w-full bg-zinc-950 h-1.5 rounded-full mt-1.5 overflow-hidden">
+          <div className="w-full bg-zinc-950 h-1.5 rounded-full mt-1.5 overflow-hidden border border-white/5">
             <div
-              className="bg-emerald-500 h-full rounded-full"
+              className="bg-gradient-to-r from-emerald-500 to-teal-400 h-full rounded-full transition-all duration-500"
               style={{ width: `${Math.min(100, kpis.efficiencyPct)}%` }}
             ></div>
           </div>
         </div>
 
         {/* KPI 5: Pending Production */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5 text-amber-400" /> Pending Work
           </span>
-          <div className="text-xl font-black text-amber-400 mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-amber-300 mt-1">
             {kpis.pendingProduction}{" "}
-            <span className="text-xs font-normal text-white/40">pcs</span>
+            <span className="text-[10px] font-mono font-normal text-white/40">pcs</span>
           </div>
-          <div className="text-[10px] text-white/40 mt-1">Carried to next shift</div>
+          <div className="text-[10px] font-mono text-white/40 mt-1">Carried to next shift</div>
         </div>
 
         {/* KPI 6: QC Defects */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-purple-400" /> QC Defects
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-rose-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-rose-400" /> Defects
           </span>
-          <div className="text-xl font-black text-rose-400 mt-1">
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-rose-300 mt-1">
             {kpis.qcDefects}{" "}
-            <span className="text-xs font-normal text-white/40">Detected</span>
+            <span className="text-[10px] font-mono font-normal text-white/40">Defects</span>
           </div>
-          <div className="text-[10px] text-white/40 mt-1">Logged by inspectors</div>
+          <div className="text-[10px] font-mono text-white/40 mt-1">Inspection logs</div>
         </div>
 
         {/* KPI 7: Efficiency Rate */}
-        <div className="p-3.5 rounded-2xl bg-zinc-900/90 border border-white/10 shadow-lg flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-white/50 flex items-center gap-1.5">
-            <TrendingUp className="w-3.5 h-3.5 text-cyan-400" /> Shift Efficiency
+        <div className="p-3.5 rounded-2xl bg-zinc-900/80 border border-white/10 hover:border-white/20 shadow-sm flex flex-col justify-between backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent pointer-events-none" />
+          <span className="text-[10px] font-bold font-mono text-white/50 uppercase tracking-wider flex items-center gap-1.5">
+            <TrendingUp className="w-3.5 h-3.5 text-cyan-400" /> Efficiency
           </span>
-          <div className="text-xl font-black text-cyan-400 mt-1">{kpis.efficiencyPct}%</div>
-          <div className="text-[10px] text-white/40 mt-1">{kpis.currentDowntimeMinutes}m total stoppage</div>
+          <div className="text-xl sm:text-2xl font-extrabold font-mono text-cyan-300 mt-1">{kpis.efficiencyPct}%</div>
+          <div className="text-[10px] font-mono text-white/40 mt-1">{kpis.currentDowntimeMinutes}m stoppage</div>
         </div>
       </div>
 
