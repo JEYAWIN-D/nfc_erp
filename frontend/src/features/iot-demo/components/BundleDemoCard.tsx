@@ -29,26 +29,30 @@ export function BundleDemoCard({
     ? `${currentWorker.firstName || ''} ${currentWorker.lastName || ''}`.trim() || currentWorker.employeeCode
     : null;
 
-  const statusConfig: Record<string, { label: string; badge: string; nextLabel: string }> = {
+  const statusConfig: Record<string, { label: string; badge: string; dot: string; nextLabel: string }> = {
     CREATED: {
       label: isLocked ? 'Locked' : 'Ready',
-      badge: isLocked ? 'bg-zinc-800/80 text-zinc-500 border-white/5' : 'bg-blue-500/15 text-blue-400 border-blue-500/25',
-      nextLabel: isLocked ? 'Locked (Complete Previous Bundle First)' : 'Click to Pick Bundle & Start →',
+      badge: isLocked ? 'bg-zinc-800 text-zinc-500 border-zinc-700' : 'bg-blue-500/10 text-blue-400 border-blue-500/25',
+      dot: isLocked ? 'bg-zinc-500' : 'bg-blue-400',
+      nextLabel: isLocked ? 'Complete Previous Bundle First' : 'Click to Pick Bundle & Start →',
     },
     IN_PROGRESS: {
-      label: assignedWorkerName ? `In Use` : 'In Progress',
-      badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-      nextLabel: 'Click to Complete Bundle → 100%',
+      label: assignedWorkerName ? 'In Use' : 'In Progress',
+      badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+      dot: 'bg-emerald-400 animate-pulse',
+      nextLabel: 'Click to Complete Bundle (100%) →',
     },
     COMPLETED: {
       label: 'Completed',
-      badge: 'bg-purple-500/15 text-purple-400 border-purple-500/25',
-      nextLabel: 'Click to Close & Transfer to QC',
+      badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
+      dot: 'bg-purple-400',
+      nextLabel: 'Transfer to QC Inspection →',
     },
     QC_COMPLETED: {
-      label: 'Closed',
-      badge: 'bg-purple-500/15 text-purple-400 border-purple-500/25',
-      nextLabel: 'Completed & Closed',
+      label: 'QC Verified',
+      badge: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
+      dot: 'bg-teal-400',
+      nextLabel: 'Inspection Verified & Closed',
     },
   };
 
@@ -73,107 +77,76 @@ export function BundleDemoCard({
     <div
       onClick={handleClick}
       className={cn(
-        'group relative p-4 rounded-2xl border transition-all duration-300 overflow-hidden select-none',
+        'group relative p-4 rounded-2xl border transition-all duration-200 overflow-hidden select-none bg-zinc-900/90 shadow-sm flex flex-col justify-between min-w-0',
         isLocked
           ? 'bg-zinc-950/40 border-white/5 opacity-50 cursor-not-allowed'
           : status === 'IN_PROGRESS'
-          ? 'bg-emerald-950/20 border-emerald-500/40 hover:border-emerald-500/70 shadow-lg shadow-emerald-950/30 cursor-pointer'
+          ? 'border-emerald-500/40 hover:border-emerald-500/70 shadow-emerald-950/20 cursor-pointer bg-zinc-900'
           : status === 'COMPLETED' || status === 'QC_COMPLETED'
-          ? 'bg-purple-950/20 border-purple-500/30 hover:border-purple-500/60 cursor-pointer'
-          : 'bg-zinc-900/60 border-white/8 hover:border-blue-500/40 cursor-pointer hover:bg-zinc-900/90',
-        isLoading && 'opacity-70 pointer-events-none'
+          ? 'border-purple-500/30 hover:border-purple-500/60 cursor-pointer bg-zinc-900'
+          : 'border-white/10 hover:border-blue-500/40 cursor-pointer hover:bg-zinc-900',
+        isLoading && 'opacity-60 pointer-events-none'
       )}
     >
-      <div className="flex items-start justify-between gap-3 mb-2">
-        <div className="flex items-center gap-2">
-          <div className="p-1.5 rounded-lg bg-zinc-800 border border-white/10 text-violet-400">
-            <Layers className="w-3.5 h-3.5" />
+      {/* Top state hairline */}
+      <div
+        className={cn(
+          'absolute top-0 left-0 right-0 h-[2px] transition-colors',
+          status === 'IN_PROGRESS' ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' :
+          status === 'COMPLETED' || status === 'QC_COMPLETED' ? 'bg-purple-500' :
+          isLocked ? 'bg-zinc-800' : 'bg-blue-500/50'
+        )}
+      />
+
+      <div className="min-w-0">
+        <div className="flex items-start justify-between gap-2.5 mb-2.5 pt-0.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="p-2 rounded-xl bg-violet-500/10 border border-violet-500/20 text-violet-400 shrink-0">
+              <Layers className="w-3.5 h-3.5" />
+            </div>
+            <div className="min-w-0">
+              <h4 className="text-xs font-bold font-mono text-white group-hover:text-blue-300 transition-colors truncate">
+                {bundle.bundleNumber}
+              </h4>
+              <p className="text-[10px] text-zinc-400 font-mono">
+                {bundle.quantity} Pcs Batch
+              </p>
+            </div>
           </div>
-          <div>
-            <h4 className="text-xs font-bold font-mono text-white group-hover:text-violet-300 transition-colors">
-              {bundle.bundleNumber}
-            </h4>
-            <p className="text-[10px] text-white/40 truncate max-w-[110px]">
-              {bundle.quantity} Pcs Batch
-            </p>
-          </div>
-        </div>
 
-        <span
-          className={cn(
-            'inline-flex items-center gap-1 text-[9px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider shrink-0',
-            currentConfig.badge
-          )}
-        >
-          {isLocked ? <Lock className="w-2.5 h-2.5" /> : null}
-          {currentConfig.label}
-        </span>
-      </div>
-
-      {/* In Use By Worker Indicator - only displayed when bundle is active IN_PROGRESS */}
-      {status === 'IN_PROGRESS' && assignedWorkerName ? (
-        <div className="my-2 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-between text-[10px]">
-          <span className="text-emerald-400 font-bold flex items-center gap-1">
-            <UserCheck className="w-3 h-3 text-emerald-400 shrink-0" />
-            In Use By:
-          </span>
-          <span className="font-semibold font-mono text-emerald-200 truncate max-w-[120px]">
-            {assignedWorkerName}
-          </span>
-        </div>
-      ) : status === 'CREATED' && !isLocked && presentWorkers.length > 0 ? (
-        <div
-          className="my-2 flex items-center gap-1 text-[10px]"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <span className="text-white/40 text-[9px] font-medium shrink-0">Worker:</span>
-          <select
-            value={selectedWorkerId || ''}
-            onChange={(e) => setSelectedWorkerId(e.target.value ? Number(e.target.value) : undefined)}
-            className="w-full bg-zinc-950 border border-white/10 rounded px-1.5 py-0.5 text-[10px] text-white font-medium focus:outline-none"
-          >
-            <option value="">Auto-Assign Active Worker</option>
-            {presentWorkers.map((w: any) => (
-              <option key={w.id} value={w.id}>
-                {w.firstName} {w.lastName} ({w.employeeCode})
-              </option>
-            ))}
-          </select>
-        </div>
-      ) : null}
-
-      {/* Progress Bar */}
-      <div className="my-2">
-        <div className="flex items-center justify-between text-[9px] text-white/40 mb-1">
-          <span>Production Progress</span>
-          <span className="font-bold text-white/70">
-            {completedQty} / {totalQty} ({percent}%)
-          </span>
-        </div>
-        <div className="h-1.5 bg-zinc-800 rounded-full overflow-hidden border border-white/5">
-          <div
+          <span
             className={cn(
-              'h-full transition-all duration-500 rounded-full',
-              status === 'COMPLETED' || status === 'QC_COMPLETED'
-                ? 'bg-gradient-to-r from-purple-500 to-violet-400'
-                : 'bg-gradient-to-r from-blue-500 to-emerald-400'
+              'inline-flex items-center gap-1.5 text-[9px] font-bold px-2.5 py-0.5 rounded-full border uppercase tracking-wider shrink-0 shadow-xs',
+              currentConfig.badge
             )}
-            style={{ width: `${percent}%` }}
-          />
+          >
+            <span className={cn("w-1.5 h-1.5 rounded-full shrink-0", currentConfig.dot)} />
+            <span>{currentConfig.label}</span>
+          </span>
+        </div>
+
+        {/* Progress readout */}
+        <div className="space-y-1.5 pt-2 border-t border-white/5 text-xs font-mono">
+          <div className="flex items-center justify-between text-[11px] text-zinc-400">
+            <span>Completed: <strong className="text-white">{completedQty}</strong> / {totalQty}</span>
+            <span className="font-bold text-emerald-400">{percent}%</span>
+          </div>
+          <div className="h-1.5 w-full bg-zinc-950 rounded-full overflow-hidden border border-white/10 shadow-inner">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* Action Footer */}
-      <div className="pt-2 border-t border-white/5 flex items-center justify-between text-[9px] text-white/40">
-        <span className="truncate group-hover:text-white/80 transition-colors font-medium">
-          {currentConfig.nextLabel}
-        </span>
-        {isLoading ? (
-          <Loader2 className="w-3 h-3 text-violet-400 animate-spin shrink-0" />
-        ) : isLocked ? (
-          <Lock className="w-3 h-3 text-white/20 shrink-0" />
+      {/* Footer next action */}
+      <div className="mt-3 pt-2.5 border-t border-white/5 flex items-center justify-between text-[10px] text-zinc-400 group-hover:text-blue-300 transition-colors">
+        <span className="font-medium truncate">{currentConfig.nextLabel}</span>
+        {isLocked ? (
+          <Lock className="w-3 h-3 text-zinc-600 shrink-0 ml-1" />
         ) : (
-          <ArrowRight className="w-3 h-3 text-white/30 group-hover:text-violet-400 group-hover:translate-x-0.5 transition-all shrink-0" />
+          <ArrowRight className="w-3 h-3 group-hover:translate-x-0.5 transition-transform shrink-0 ml-1" />
         )}
       </div>
     </div>

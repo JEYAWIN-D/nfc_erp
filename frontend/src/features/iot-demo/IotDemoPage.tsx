@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Zap,
   Users,
   Cpu,
   Layers,
@@ -14,6 +13,11 @@ import {
   Percent,
   ArrowLeft,
   Play,
+  ArrowUpRight,
+  ShieldCheck,
+  Radio,
+  Clock,
+  Sparkles,
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -220,202 +224,289 @@ export default function IotDemoPage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-white" style={{ height: 'calc(100vh - 56px)' }}>
-      {/* ── Header Bar ── */}
-      <header className="shrink-0 border-b border-white/[0.08] bg-zinc-900/80 backdrop-blur px-4 py-2.5 flex items-center justify-between gap-4">
-        {/* Left: Back + Title */}
-        <div className="flex items-center gap-3 min-w-0">
+    <div className="flex flex-col h-full bg-zinc-950 text-white min-h-[calc(100vh-56px)]">
+      {/* ── Corporate Header Bar ── */}
+      <header className="shrink-0 border-b border-white/10 bg-zinc-900/90 backdrop-blur-xl px-5 py-3 flex items-center justify-between gap-4 sticky top-0 z-20">
+        {/* Left: Back + Badge + Title */}
+        <div className="flex items-center gap-3.5 min-w-0">
           <button
             onClick={() => navigate(-1)}
-            className="p-2 rounded-lg hover:bg-white/10 text-white/40 hover:text-white transition-colors shrink-0"
-            title="Back"
+            className="p-2 rounded-xl bg-zinc-800/80 hover:bg-zinc-700/80 text-white/50 hover:text-white border border-white/5 hover:border-white/20 transition-all shrink-0 cursor-pointer"
+            title="Go Back"
           >
             <ArrowLeft className="w-4 h-4" />
           </button>
-          <div className="w-px h-6 bg-white/10 shrink-0" />
-          <div className="bg-gradient-to-br from-emerald-500 to-teal-600 p-2 rounded-xl shadow-lg shadow-emerald-950/40 shrink-0">
-            <Play className="w-4 h-4 text-white fill-white" />
+          
+          <div className="w-px h-7 bg-white/10 shrink-0" />
+          
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500/20 to-teal-500/10 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-lg shadow-emerald-950/40">
+            <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
           </div>
+
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                IoT Mesh Active
+              </span>
               <h1 className="text-sm font-extrabold text-white tracking-tight">Production Execution Console</h1>
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/25">
-                <Wifi className="w-2.5 h-2.5 text-emerald-400 animate-pulse" />
-                <span className="text-[10px] font-bold text-emerald-400 uppercase tracking-wider">Live</span>
-              </div>
             </div>
-            <p className="text-[10px] text-white/40 mt-0.5 truncate">
-              Worker NFC Check-In · Machine Auto-Sync · Sequential Bundles · Real-Time Floor Sync
+            <p className="text-[11px] text-white/40 mt-0.5 truncate font-sans">
+              Autonomous RFID/NFC edge telemetry · Machine sync · Sequential bundle pipeline
             </p>
           </div>
         </div>
 
-        {/* Center: Order Selector with Style Name First */}
-        <div className="flex items-center gap-2 bg-zinc-950 px-3 py-1.5 rounded-xl border border-white/10">
-          <FileText className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span className="text-xs font-semibold text-white/50 shrink-0">Order:</span>
-          <select
-            value={selectedOrder?.id || ''}
-            onChange={(e) => handleOrderChange(Number(e.target.value))}
-            className="bg-transparent text-xs text-white font-bold font-mono appearance-none cursor-pointer focus:outline-none max-w-[240px]"
-          >
-            {orders.map((po: any) => {
-              const customer = po.buyerName || po.customerName || 'Customer';
-              const style = po.styleName || po.styleNumber || 'Style';
-              return (
-                <option key={po.id} value={po.id} className="bg-zinc-900">
-                  {customer} — {style} ({po.orderNumber})
-                </option>
-              );
-            })}
-          </select>
-        </div>
+        {/* Right Controls: Order Dropdown + Traceability link + Reset */}
+        <div className="flex items-center gap-3 shrink-0">
+          {/* Order Selector */}
+          <div className="flex items-center gap-2 bg-zinc-950/80 px-3 py-1.5 rounded-xl border border-white/10 shadow-inner">
+            <FileText className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+            <span className="text-[11px] font-semibold text-white/40 uppercase tracking-wider shrink-0">Order:</span>
+            <select
+              value={selectedOrder?.id || ''}
+              onChange={(e) => handleOrderChange(Number(e.target.value))}
+              className="bg-transparent text-xs text-white font-bold font-mono appearance-none cursor-pointer focus:outline-none max-w-[260px] pr-2"
+            >
+              {orders.map((po: any) => {
+                const customer = po.buyerName || po.customerName || 'Customer';
+                const style = po.styleName || po.styleNumber || 'Style';
+                return (
+                  <option key={po.id} value={po.id} className="bg-zinc-900 text-white py-1">
+                    {customer} — {style} ({po.orderNumber})
+                  </option>
+                );
+              })}
+            </select>
+          </div>
 
-        {/* Right: Reset */}
-        <button
-          onClick={() => setShowResetConfirm(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 text-xs font-bold transition-all active:scale-95 shrink-0"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reset
-        </button>
+          {/* Traceability Link Button */}
+          {selectedOrder && (
+            <button
+              onClick={() => navigate(`/production-orders/${selectedOrder.id}/traceability`)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-zinc-800/80 border border-white/10 hover:border-white/20 text-white/70 hover:text-white text-xs font-semibold transition-all cursor-pointer"
+              title="Open Full Shift Traceability Matrix"
+            >
+              <span>Traceability</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-white/40" />
+            </button>
+          )}
+
+          {/* Reset Environment Button */}
+          <button
+            onClick={() => setShowResetConfirm(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 hover:bg-rose-500/20 text-xs font-bold transition-all active:scale-95 cursor-pointer shrink-0"
+            title="Reset Floor Execution State"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Floor</span>
+          </button>
+        </div>
       </header>
 
-      {/* ── Order Context Banner with Customer Name Prominent ── */}
+      {/* ── Order Context & Health Banner ── */}
       {selectedOrder && (
-        <div className="shrink-0 bg-zinc-900/60 border-b border-white/[0.06] px-4 py-2 flex items-center gap-4 flex-wrap">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[10px] font-bold text-white/40 uppercase tracking-wider shrink-0">Customer</span>
-            <span className="text-sm font-extrabold text-cyan-400 shrink-0">
-              {(selectedOrder as any).buyerName || (selectedOrder as any).customerName || 'Customer'}
+        <div className="shrink-0 bg-zinc-900/60 border-b border-white/8 px-6 py-2.5 flex items-center justify-between gap-4 flex-wrap">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="text-[10px] font-bold text-white/40 uppercase tracking-wider shrink-0">Active Order:</span>
+            <span className="text-sm font-extrabold text-white shrink-0 tracking-tight">
+              {(selectedOrder as any).buyerName || (selectedOrder as any).customerName || 'TEXNEX Global'}
             </span>
-            <span className="text-white/20">·</span>
+            <span className="text-white/20">/</span>
             <span className="text-xs text-white/70 font-semibold truncate">
               {(selectedOrder as any).styleName || (selectedOrder as any).styleNumber || 'Style'}
             </span>
-            <span className="text-white/20">·</span>
-            <span className="text-xs text-white/40 font-mono shrink-0">{(selectedOrder as any).orderNumber}</span>
+            <span className="text-white/20">/</span>
+            <span className="text-xs text-cyan-400 font-mono font-bold bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20 shrink-0">
+              {(selectedOrder as any).orderNumber}
+            </span>
+            {(selectedOrder as any).department?.name && (
+              <>
+                <span className="text-white/20 hidden sm:inline">·</span>
+                <span className="text-xs text-white/40 hidden sm:inline">{(selectedOrder as any).department.name}</span>
+              </>
+            )}
           </div>
-          <div className="flex items-center gap-1.5 ml-auto shrink-0">
+
+          <div className="flex items-center gap-3 ml-auto shrink-0">
+            <span className="text-xs text-white/50 font-mono">
+              Target: <strong className="text-white font-bold">{totalTargetPcs} pcs</strong>
+            </span>
+            <div className="w-px h-4 bg-white/10" />
             {(selectedOrder as any).status === 'RUNNING' || (selectedOrder as any).status === 'running' ? (
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold uppercase tracking-wider">
+              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold uppercase tracking-wider font-mono">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                 Production Running
               </span>
             ) : (selectedOrder as any).status === 'READY_FOR_PRODUCTION' || (selectedOrder as any).status === 'ready_for_production' ? (
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] font-bold uppercase tracking-wider">
+              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] font-bold uppercase tracking-wider font-mono">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />
                 Ready for Production
               </span>
             ) : (selectedOrder as any).status === 'QC' || (selectedOrder as any).status === 'qc' ? (
-              <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider">
+              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[10px] font-bold uppercase tracking-wider font-mono">
                 <CheckCircle2 className="w-3 h-3 text-amber-400" />
-                QC Pending
+                QC Verification
               </span>
-            ) : null}
+            ) : (
+              <span className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-800 border border-white/10 text-white/70 text-[10px] font-bold uppercase tracking-wider font-mono">
+                {(selectedOrder as any).status || 'PLANNED'}
+              </span>
+            )}
           </div>
         </div>
       )}
 
-      {/* ── Order Metrics Progress Bar ── */}
-      <div className="bg-zinc-900/40 border-b border-white/8 px-6 py-3 grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
-        <div className="flex items-center gap-3 bg-zinc-950/60 p-2.5 rounded-xl border border-white/5">
-          <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-            <Users className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase tracking-wider font-bold text-white/40">Workers Present</p>
-            <p className="text-sm font-bold font-mono text-white">
-              {presentWorkersCount} / {assignedWorkersList.length || 1}{' '}
-              <span className="text-[10px] text-emerald-400 font-normal">
-                ({Math.round((presentWorkersCount / (assignedWorkersList.length || 1)) * 100)}%)
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 bg-zinc-950/60 p-2.5 rounded-xl border border-white/5">
-          <div className="p-2 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-400">
-            <Cpu className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase tracking-wider font-bold text-white/40">Machines Running</p>
-            <p className="text-sm font-bold font-mono text-white">
-              {runningMachinesCount} / {assignedMachinesList.length || 1}{' '}
-              <span className="text-[10px] text-blue-400 font-normal">
-                ({Math.round((runningMachinesCount / (assignedMachinesList.length || 1)) * 100)}%)
-              </span>
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 bg-zinc-950/60 p-2.5 rounded-xl border border-white/5">
-          <div className="p-2 rounded-lg bg-violet-500/10 border border-violet-500/20 text-violet-400">
-            <Layers className="w-4 h-4" />
-          </div>
-          <div>
-            <p className="text-[10px] uppercase tracking-wider font-bold text-white/40">Bundles Done</p>
-            <p className="text-sm font-bold font-mono text-white">
-              {completedBundlesCount} / {bundles.length || 1}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 bg-zinc-950/60 p-2.5 rounded-xl border border-white/5">
-          <div className="p-2 rounded-lg bg-teal-500/10 border border-teal-500/20 text-teal-400">
-            <Percent className="w-4 h-4" />
-          </div>
-          <div className="flex-1">
-            <div className="flex items-center justify-between">
-              <p className="text-[10px] uppercase tracking-wider font-bold text-white/40">Order Progress</p>
-              <span className="text-xs font-bold font-mono text-teal-400">{completionPercent}%</span>
+      {/* ── 4 Executive KPI Metric Tiles ── */}
+      <div className="bg-zinc-900/40 border-b border-white/8 px-6 py-4 grid grid-cols-2 md:grid-cols-4 gap-4 shrink-0">
+        {/* Metric 1: Workers Present */}
+        <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-emerald-500/50 to-transparent pointer-events-none" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider font-bold text-white/40 font-mono">Workers Present</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-2xl font-bold font-mono text-white tracking-tight">
+                  {presentWorkersCount}
+                </span>
+                <span className="text-xs font-mono text-white/40">
+                  / {assignedWorkersList.length || 1}
+                </span>
+              </div>
             </div>
-            <div className="h-1.5 bg-zinc-800 rounded-full mt-1.5 overflow-hidden border border-white/5">
-              <div
-                className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
-                style={{ width: `${completionPercent}%` }}
-              />
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+              <Users className="w-4 h-4" />
             </div>
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="text-[10px] font-bold font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+              {Math.round((presentWorkersCount / (assignedWorkersList.length || 1)) * 100)}% Checked-IN
+            </span>
+          </div>
+        </div>
+
+        {/* Metric 2: Machines Running */}
+        <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-500/50 to-transparent pointer-events-none" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider font-bold text-white/40 font-mono">Machines Running</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-2xl font-bold font-mono text-white tracking-tight">
+                  {runningMachinesCount}
+                </span>
+                <span className="text-xs font-mono text-white/40">
+                  / {assignedMachinesList.length || 1}
+                </span>
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0">
+              <Cpu className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="text-[10px] font-bold font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/20">
+              {Math.round((runningMachinesCount / (assignedMachinesList.length || 1)) * 100)}% Telemetry Sync
+            </span>
+          </div>
+        </div>
+
+        {/* Metric 3: Bundles Completed */}
+        <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-violet-500/50 to-transparent pointer-events-none" />
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider font-bold text-white/40 font-mono">Bundles Processed</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-2xl font-bold font-mono text-white tracking-tight">
+                  {completedBundlesCount}
+                </span>
+                <span className="text-xs font-mono text-white/40">
+                  / {bundleList.length || 1}
+                </span>
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-violet-500/10 border border-violet-500/20 text-violet-400 flex items-center justify-center shrink-0">
+              <Layers className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="mt-2.5 flex items-center gap-2">
+            <span className="text-[10px] font-bold font-mono text-violet-400 bg-violet-500/10 px-2 py-0.5 rounded-full border border-violet-500/20">
+              {totalCompletedPcs} / {totalTargetPcs} Pcs Complete
+            </span>
+          </div>
+        </div>
+
+        {/* Metric 4: Order Progress */}
+        <div className="bg-zinc-900/80 border border-white/10 hover:border-white/20 rounded-2xl p-4 shadow-sm backdrop-blur-sm relative overflow-hidden group transition-all">
+          <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-amber-500/50 to-transparent pointer-events-none" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex-1 min-w-0">
+              <p className="text-[10px] uppercase tracking-wider font-bold text-white/40 font-mono">Order Progress</p>
+              <div className="flex items-baseline gap-2 mt-1">
+                <span className="text-2xl font-bold font-mono text-amber-300 tracking-tight">
+                  {completionPercent}%
+                </span>
+                <span className="text-[11px] text-white/40 font-mono truncate">Overall Execution</span>
+              </div>
+            </div>
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0">
+              <Percent className="w-4 h-4" />
+            </div>
+          </div>
+          <div className="h-1.5 bg-zinc-800 rounded-full mt-3 overflow-hidden border border-white/5">
+            <div
+              className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-400 transition-all duration-500"
+              style={{ width: `${completionPercent}%` }}
+            />
           </div>
         </div>
       </div>
 
       {/* ── Main Workspace ── */}
       <div className="flex-1 flex overflow-hidden p-6 gap-6">
-        {/* Left Column: Workflow Operations, Workers, Machines, Bundles */}
+        {/* Left Column: Operations Filter + Workers + Machines + Bundles */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden space-y-4">
-          {/* Operation Step Filter Tabs */}
+          {/* Operation Step Filter Pills */}
           {operations.length > 0 && (
             <div className="shrink-0 flex items-center gap-2 border-b border-white/8 pb-3 overflow-x-auto hide-scrollbar">
-              <span className="text-xs font-bold text-white/40 uppercase tracking-wider mr-2 flex items-center gap-1.5">
+              <span className="text-xs font-bold text-white/40 uppercase tracking-wider mr-2 flex items-center gap-1.5 shrink-0">
                 <Wrench className="w-3.5 h-3.5 text-emerald-400" />
                 Operations:
               </span>
               <button
                 onClick={() => setActiveOperationId(null)}
                 className={cn(
-                  'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap cursor-pointer',
+                  'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap cursor-pointer shrink-0 font-mono',
                   activeOpId === 'ALL'
-                    ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300 shadow-md shadow-emerald-950/30'
-                    : 'bg-zinc-900/60 border-white/5 text-white/40 hover:text-white hover:bg-zinc-900'
+                    ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-md shadow-emerald-950/30'
+                    : 'bg-zinc-900/60 border-white/5 text-white/40 hover:text-white hover:bg-zinc-800'
                 )}
               >
-                All Operations ({tasks.length})
+                All Operations ({taskList.length})
               </button>
-              {operations.map((op: any) => (
-                <button
-                  key={op.id}
-                  onClick={() => setActiveOperationId(op.id)}
-                  className={cn(
-                    'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap cursor-pointer',
-                    activeOpId === op.id
-                      ? 'bg-emerald-500/20 border-emerald-500/30 text-emerald-300 shadow-md shadow-emerald-950/30'
-                      : 'bg-zinc-900/60 border-white/5 text-white/40 hover:text-white hover:bg-zinc-900'
-                  )}
-                >
-                  {op.operationName}
-                </button>
-              ))}
+              {operations.map((op: any) => {
+                const opTasksCount = taskList.filter((t: any) => t.operationId === op.id).length;
+                return (
+                  <button
+                    key={op.id}
+                    onClick={() => setActiveOperationId(op.id)}
+                    className={cn(
+                      'px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border whitespace-nowrap cursor-pointer shrink-0 flex items-center gap-2',
+                      activeOpId === op.id
+                        ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300 shadow-md shadow-emerald-950/30'
+                        : 'bg-zinc-900/60 border-white/5 text-white/40 hover:text-white hover:bg-zinc-800'
+                    )}
+                  >
+                    <span>{op.operationName}</span>
+                    {opTasksCount > 0 && (
+                      <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-white/60">
+                        {opTasksCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
 
@@ -425,22 +516,26 @@ export default function IotDemoPage() {
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-emerald-400" />
+                  <div className="w-6 h-6 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
+                    <Users className="w-3.5 h-3.5 text-emerald-400" />
+                  </div>
                   <h2 className="text-xs font-bold text-white uppercase tracking-wider">
-                    Assigned Workers ({assignedWorkersList.length}) — Click to Check-IN / Check-OUT
+                    Assigned Floor Operators ({assignedWorkersList.length})
                   </h2>
+                  <span className="text-[10px] text-white/30 font-sans hidden sm:inline">
+                    · Tap card to clock IN/OUT or assign bundle
+                  </span>
                 </div>
               </div>
 
               {assignedWorkersList.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
-                  No workers assigned to this operation task in Planning.
+                <div className="p-8 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
+                  No workers assigned to this operation task in Production Planning.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
                   {assignedWorkersList.map((w: any) => {
                     const latestAttendance = getLatestWorkerAttendance(w.id);
-                    const isCheckedIn = latestAttendance?.attendanceType === 'IN';
                     const matchingTask = (activeTasks || []).find((t: any) => t.workerId === w.id);
                     const orderStatus = (selectedOrder as any)?.status;
                     const orderIsCompleted = orderStatus === 'QC' || orderStatus === 'qc' || orderStatus === 'COMPLETED' || orderStatus === 'completed' || matchingTask?.status === 'COMPLETED';
@@ -469,19 +564,24 @@ export default function IotDemoPage() {
             <section className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Cpu className="w-4 h-4 text-blue-400" />
+                  <div className="w-6 h-6 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
+                    <Cpu className="w-3.5 h-3.5 text-cyan-400" />
+                  </div>
                   <h2 className="text-xs font-bold text-white uppercase tracking-wider">
-                    Assigned Machines ({assignedMachinesList.length}) — Idle ↔ Ready ↔ Running
+                    Edge Connected Machines ({assignedMachinesList.length})
                   </h2>
+                  <span className="text-[10px] text-white/30 font-sans hidden sm:inline">
+                    · Tap card to switch telemetry state (Idle ↔ Running)
+                  </span>
                 </div>
               </div>
 
               {assignedMachinesList.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
-                  No machines assigned to this operation task in Planning.
+                <div className="p-8 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
+                  No machines assigned to this operation task in Production Planning.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
                   {assignedMachinesList.map((m: any) => {
                     const isRunning = m.status === 'ACTIVE' || (m.status as string) === 'running';
                     const assignedWorker = (activeTasks || []).find((t: any) => t.machineId === m.id)?.worker
@@ -498,6 +598,8 @@ export default function IotDemoPage() {
                         isRunning={isRunning}
                         isWorkerPresent={isWorkerPresent}
                         assignedWorker={assignedWorker}
+                        onToggle={() => handleToggleMachine(m.id, m.status)}
+                        isLoading={isTogglingMachine}
                       />
                     );
                   })}
@@ -509,26 +611,31 @@ export default function IotDemoPage() {
             <section className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-violet-400" />
+                  <div className="w-6 h-6 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
+                    <Layers className="w-3.5 h-3.5 text-violet-400" />
+                  </div>
                   <h2 className="text-xs font-bold text-white uppercase tracking-wider">
-                    Sequential Bundle Queue ({bundles.length}) — Only 1 Active at a time
+                    Sequential Bundle Pipeline ({bundleList.length})
                   </h2>
+                  <span className="text-[10px] text-white/30 font-sans hidden sm:inline">
+                    · Strictly enforces 1 active bundle per station (Sequential Gating)
+                  </span>
                 </div>
               </div>
 
-              {bundles.length === 0 ? (
-                <div className="p-6 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
+              {bundleList.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
                   No bundles generated for this production order. Generate bundles in the Bundle module.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3">
-                  {bundles.map((b: any, idx: number) => {
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                  {bundleList.map((b: any, idx: number) => {
                     // Sequential Gating: Bundle is locked if previous bundle is not completed
                     const isLocked =
                       idx > 0 &&
                       b.status === 'CREATED' &&
-                      bundles[idx - 1].status !== 'COMPLETED' &&
-                      bundles[idx - 1].status !== 'QC_COMPLETED';
+                      bundleList[idx - 1].status !== 'COMPLETED' &&
+                      bundleList[idx - 1].status !== 'QC_COMPLETED';
 
                     return (
                       <BundleDemoCard
@@ -588,31 +695,38 @@ export default function IotDemoPage() {
 
       {/* ── Reset Confirmation Modal ── */}
       {showResetConfirm && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-white/10 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-zinc-900 border border-white/10 rounded-3xl max-w-md w-full p-6 shadow-2xl space-y-4 relative overflow-hidden">
+            <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-rose-500/50 to-transparent pointer-events-none" />
+            
             <div className="flex items-center gap-3 text-rose-400">
-              <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h3 className="text-base font-bold text-white">Reset Production Order Demo?</h3>
+              <div className="w-10 h-10 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5 text-rose-400" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-white tracking-tight">Reset Floor Simulation?</h3>
+                <p className="text-[11px] text-white/40">Restore default edge test conditions</p>
+              </div>
             </div>
 
             <p className="text-xs text-white/60 leading-relaxed">
-              This will set all workers assigned to this order to <span className="text-white font-semibold">Absent</span>, machines to{' '}
-              <span className="text-white font-semibold">Idle</span>, bundles to <span className="text-white font-semibold">Allocated</span>, and clear activity logs.
+              This action resets all assigned operators to <span className="text-white font-semibold">Absent</span>, machines to{' '}
+              <span className="text-white font-semibold">Idle</span>, bundles to <span className="text-white font-semibold">Allocated</span>, and clears real-time event logs for this order.
             </p>
 
-            <div className="flex items-center justify-end gap-3 pt-2">
+            <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/5">
               <button
                 onClick={() => setShowResetConfirm(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold text-white/50 hover:text-white hover:bg-white/5 transition-colors"
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-white/50 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 disabled={isResettingDemo}
                 onClick={handleResetDemo}
-                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-950/30 transition-all flex items-center gap-2"
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shadow-lg shadow-rose-950/30 transition-all flex items-center gap-2 cursor-pointer active:scale-95 disabled:opacity-50"
               >
-                {isResettingDemo ? 'Resetting…' : 'Yes, Reset Order Demo'}
+                {isResettingDemo ? 'Resetting…' : 'Confirm Reset'}
               </button>
             </div>
           </div>
