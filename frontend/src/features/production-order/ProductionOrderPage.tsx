@@ -8,7 +8,7 @@ import { EditProductionOrderDialog } from "./components/EditProductionOrderDialo
 
 export default function ProductionOrderPage() {
   return (
-    <div className="h-full flex flex-col bg-zinc-950 overflow-hidden relative">
+    <div className="flex flex-col flex-1 min-h-[calc(100vh-3.5rem)] bg-zinc-950 relative">
       <ProductionOrderHeader />
       <ProductionOrderKPIs />
       <ProductionOrderFilter />

@@ -1,4 +1,4 @@
-import { Search, RotateCcw } from "lucide-react";
+import { Search, RotateCcw, Filter, X } from "lucide-react";
 import { useProductionOrderStore } from "../store/production-order.store";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,69 +15,92 @@ export function ProductionOrderFilter() {
   const CUSTOMERS = Array.from(new Set(orders.map(o => o.customerName))).filter(Boolean);
   const DEPARTMENTS = Array.from(new Set(orders.map(o => o.department))).filter(Boolean);
 
+  const activeFiltersCount = [
+    store.customerFilter !== "all",
+    store.departmentFilter !== "all",
+    store.statusFilter !== "all",
+    store.priorityFilter !== "all",
+    Boolean(store.searchQuery),
+  ].filter(Boolean).length;
+
   return (
-    <div className="flex flex-col md:flex-row items-start md:items-center gap-3 px-4 sm:px-6 py-4 border-b border-white/[0.05] bg-zinc-950 flex-shrink-0 flex-wrap">
-      {/* Search */}
-      <div className="relative w-full md:w-64">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
+    <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-white/10 bg-zinc-950/90 flex-shrink-0">
+      {/* Search Bar */}
+      <div className="relative w-full lg:w-72">
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400" />
         <Input
-          placeholder="Search order or style..."
+          placeholder="Search order #, style, customer..."
           value={store.searchQuery}
           onChange={(e) => store.setSearchQuery(e.target.value)}
-          className="pl-9 bg-zinc-900/50 border-white/10 text-white placeholder:text-white/30 h-10 w-full"
+          className="pl-9 pr-8 bg-zinc-900/80 border-white/10 hover:border-white/20 focus:border-blue-500/50 text-white placeholder:text-zinc-500 text-xs h-9 rounded-xl transition-all"
         />
+        {store.searchQuery && (
+          <button
+            onClick={() => store.setSearchQuery("")}
+            className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
 
+      {/* Dropdown Filters & Controls */}
       <div className="flex items-center gap-2 flex-wrap">
+        {/* Customer Select */}
         <Select value={store.customerFilter} onValueChange={sv(store.setCustomerFilter)}>
-          <SelectTrigger className="w-[160px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Customer:</span>
+          <SelectTrigger className="w-[160px] bg-zinc-900/80 border-white/10 hover:border-white/20 h-9 text-xs rounded-xl text-zinc-300">
+            <span className="text-zinc-500 mr-1">Customer:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+          <SelectContent className="bg-zinc-900 border-white/10 text-white">
+            <SelectItem value="all">All Customers</SelectItem>
             {CUSTOMERS.map((c) => (
               <SelectItem key={c} value={c}>{c}</SelectItem>
             ))}
           </SelectContent>
         </Select>
 
+        {/* Department Select */}
         <Select value={store.departmentFilter} onValueChange={sv(store.setDepartmentFilter)}>
-          <SelectTrigger className="w-[170px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Department:</span>
+          <SelectTrigger className="w-[165px] bg-zinc-900/80 border-white/10 hover:border-white/20 h-9 text-xs rounded-xl text-zinc-300">
+            <span className="text-zinc-500 mr-1">Dept:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+          <SelectContent className="bg-zinc-900 border-white/10 text-white">
+            <SelectItem value="all">All Departments</SelectItem>
             {DEPARTMENTS.map((d) => (
               <SelectItem key={d} value={d}>{d}</SelectItem>
             ))}
           </SelectContent>
         </Select>
 
+        {/* Status Select */}
         <Select value={store.statusFilter} onValueChange={sv(store.setStatusFilter)}>
-          <SelectTrigger className="w-[150px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Status:</span>
+          <SelectTrigger className="w-[150px] bg-zinc-900/80 border-white/10 hover:border-white/20 h-9 text-xs rounded-xl text-zinc-300">
+            <span className="text-zinc-500 mr-1">Status:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+          <SelectContent className="bg-zinc-900 border-white/10 text-white">
+            <SelectItem value="all">All Statuses</SelectItem>
             <SelectItem value="draft">Draft</SelectItem>
             <SelectItem value="planned">Planned</SelectItem>
+            <SelectItem value="ready_for_production">Ready For Prod</SelectItem>
             <SelectItem value="running">Running</SelectItem>
+            <SelectItem value="in_progress">In Progress</SelectItem>
             <SelectItem value="paused">Paused</SelectItem>
             <SelectItem value="completed">Completed</SelectItem>
             <SelectItem value="delayed">Delayed</SelectItem>
           </SelectContent>
         </Select>
 
+        {/* Priority Select */}
         <Select value={store.priorityFilter} onValueChange={sv(store.setPriorityFilter)}>
-          <SelectTrigger className="w-[150px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Priority:</span>
+          <SelectTrigger className="w-[145px] bg-zinc-900/80 border-white/10 hover:border-white/20 h-9 text-xs rounded-xl text-zinc-300">
+            <span className="text-zinc-500 mr-1">Priority:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
+          <SelectContent className="bg-zinc-900 border-white/10 text-white">
+            <SelectItem value="all">All Priorities</SelectItem>
             <SelectItem value="low">Low</SelectItem>
             <SelectItem value="medium">Medium</SelectItem>
             <SelectItem value="high">High</SelectItem>
@@ -85,13 +108,25 @@ export function ProductionOrderFilter() {
           </SelectContent>
         </Select>
 
-        <button
-          onClick={store.resetFilters}
-          className="flex items-center gap-2 px-3 py-2 text-sm text-white/50 hover:text-white transition-colors h-10 rounded-md hover:bg-white/5 whitespace-nowrap"
-        >
-          <RotateCcw className="w-4 h-4" />
-          Reset
-        </button>
+        {/* Reset Button */}
+        {activeFiltersCount > 0 ? (
+          <button
+            onClick={store.resetFilters}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-amber-400 bg-amber-500/10 border border-amber-500/25 hover:bg-amber-500/20 rounded-xl transition-all cursor-pointer whitespace-nowrap"
+            title="Reset active filters"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset ({activeFiltersCount})</span>
+          </button>
+        ) : (
+          <button
+            onClick={store.resetFilters}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-zinc-500 hover:text-zinc-300 hover:bg-white/5 rounded-xl transition-colors whitespace-nowrap"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset</span>
+          </button>
+        )}
       </div>
     </div>
   );
