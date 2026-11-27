@@ -1,24 +1,28 @@
-import prisma from './src/config/prisma';
+import prisma from '../src/config/prisma';
 import { TagStatus } from '@prisma/client';
 
 async function seedTags() {
-  console.log('Seeding NFC Tags...');
-  
-  const tagsToCreate = [];
-  for (let i = 1; i <= 500; i++) {
-    tagsToCreate.push({
-      tagCode: `NFC-TAG-${String(i).padStart(4, '0')}`,
-      status: TagStatus.AVAILABLE,
-    });
-  }
+  console.log('Seeding single physical NFC Tag (62E9695C)...');
 
   try {
-    const result = await prisma.bundleTagAssignment.createMany({
-      data: tagsToCreate,
-      skipDuplicates: true,
+    const tag = await prisma.bundleTagAssignment.upsert({
+      where: { tagCode: '62E9695C' },
+      update: {
+        status: TagStatus.AVAILABLE,
+        bundleId: null,
+        releasedAt: null,
+        assignedAt: null,
+        nfcUid: '62E9695C',
+      },
+      create: {
+        tagCode: '62E9695C',
+        nfcUid: '62E9695C',
+        status: TagStatus.AVAILABLE,
+        assignedBy: 'System Administrator',
+      },
     });
 
-    console.log(`Successfully seeded ${result.count} tags.`);
+    console.log(`Successfully ensured single tag 62E9695C (id: ${tag.id}).`);
   } catch (error) {
     console.error('Error seeding tags:', error);
   } finally {

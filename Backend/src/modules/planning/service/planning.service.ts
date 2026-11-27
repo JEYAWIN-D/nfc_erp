@@ -245,33 +245,11 @@ export class PlanningService {
       const newBundles = [];
       const hasExistingBundles = order.bundles && order.bundles.length > 0;
       if (!hasExistingBundles && data.bundles && data.bundles.length > 0) {
-        let availableTags = await tx.bundleTagAssignment.findMany({
+        const availableTags = await tx.bundleTagAssignment.findMany({
           where: { status: "AVAILABLE" },
           take: data.bundles.length,
           orderBy: { tagCode: 'asc' }
         });
-        
-        if (availableTags.length < data.bundles.length) {
-          const needed = data.bundles.length - availableTags.length;
-          const maxTag = await tx.bundleTagAssignment.findFirst({ orderBy: { id: 'desc' } });
-          let nextNum = (maxTag?.id || 0) + 1;
-          const tagsToCreate = [];
-          for (let i = 0; i < Math.max(needed, 100); i++) {
-            tagsToCreate.push({
-              tagCode: `NFC-TAG-${String(nextNum++).padStart(4, '0')}`,
-              status: "AVAILABLE" as const
-            });
-          }
-          await tx.bundleTagAssignment.createMany({
-            data: tagsToCreate,
-            skipDuplicates: true
-          });
-          availableTags = await tx.bundleTagAssignment.findMany({
-            where: { status: "AVAILABLE" },
-            take: data.bundles.length,
-            orderBy: { tagCode: 'asc' }
-          });
-        }
 
         const bundleNumbers = await this.generateUniqueBundleNumbers(tx, order.orderNumber, data.bundles.length);
         let bundleIdx = 0;
@@ -303,10 +281,14 @@ export class PlanningService {
           
           newBundles.push(...createdChunk);
           
-          tagUpdatesToPerform.push(...createdChunk.map((bundle: any, idx: number) => ({
-            tagId: chunkTags[idx].id,
-            bundleId: bundle.id
-          })));
+          createdChunk.forEach((bundle: any, idx: number) => {
+            if (chunkTags[idx]) {
+              tagUpdatesToPerform.push({
+                tagId: chunkTags[idx].id,
+                bundleId: bundle.id
+              });
+            }
+          });
         }
       }
 

@@ -308,30 +308,33 @@ async function main() {
     const po = productionOrders[0];
 
     try {
-      // Ensure a tag assignment exists for this bundle
-      const tagCode = `NFC-TAG-${String(i + 1).padStart(4, '0')}`;
-      const tag = await prisma.bundleTagAssignment.upsert({
-        where: { tagCode },
-        update: { bundleId: bundle.id, status: 'ASSIGNED', assignedAt: new Date() },
-        create: {
-          tagCode,
-          bundleId: bundle.id,
-          status: 'ASSIGNED',
-          assignedAt: new Date()
-        }
-      });
+      // Ensure single physical NFC tag is assigned to first bundle if desired
+      if (i === 0) {
+        const tagCode = '62E9695C';
+        const tag = await prisma.bundleTagAssignment.upsert({
+          where: { tagCode },
+          update: { bundleId: bundle.id, status: 'ASSIGNED', assignedAt: new Date(), nfcUid: tagCode },
+          create: {
+            tagCode,
+            nfcUid: tagCode,
+            bundleId: bundle.id,
+            status: 'ASSIGNED',
+            assignedAt: new Date()
+          }
+        });
 
-      await prisma.bundleStageLog.create({
-        data: {
-          bundleId: bundle.id,
-          tagId: tag.id,
-          operationId: opCollar.id,
-          operatorId: worker.id,
-          inTime: new Date(Date.now() - 3600000),
-          outTime: new Date(),
-          remarks: 'Collar sewing operation'
-        }
-      });
+        await prisma.bundleStageLog.create({
+          data: {
+            bundleId: bundle.id,
+            tagId: tag.id,
+            operationId: opCollar.id,
+            operatorId: worker.id,
+            inTime: new Date(Date.now() - 3600000),
+            outTime: new Date(),
+            remarks: 'Collar sewing operation'
+          }
+        });
+      }
 
       // QC for some bundles
       if (i % 3 === 0) {

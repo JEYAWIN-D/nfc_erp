@@ -20,21 +20,18 @@ async function main() {
     console.log('✅ Cleared Bundle Stage Logs.');
   } catch (e) {}
 
-  // 3. Delete & Re-seed Bundle Tag Assignments (Tag Pool)
+  // 3. Delete & Re-seed Single Physical NFC Tag (62E9695C)
   try {
     await prisma.bundleTagAssignment.deleteMany({});
-    const tagsToCreate = [];
-    for (let i = 1; i <= 500; i++) {
-      tagsToCreate.push({
-        tagCode: `NFC-TAG-${String(i).padStart(4, '0')}`,
+    await prisma.bundleTagAssignment.create({
+      data: {
+        tagCode: '62E9695C',
+        nfcUid: '62E9695C',
         status: 'AVAILABLE' as const,
-      });
-    }
-    await prisma.bundleTagAssignment.createMany({
-      data: tagsToCreate,
-      skipDuplicates: true,
+        assignedBy: 'System Administrator'
+      }
     });
-    console.log('✅ Cleared & re-seeded 500 Available Bundle Tag Assignments.');
+    console.log('✅ Cleared & seeded single real NFC Tag (62E9695C).');
   } catch (e) {}
 
   // 4. Delete Bundles
