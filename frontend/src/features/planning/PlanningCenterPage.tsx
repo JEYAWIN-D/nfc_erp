@@ -8,7 +8,7 @@ import { useLivePlanningResources } from "./hooks/useLivePlanningResources";
 import { useOperations } from "../operation/hooks/useOperations";
 import { useOperationBundles } from "./hooks/useOperationBundles";
 import { usePlanningMutations } from "./hooks/usePlanningMutations";
-import { usePlanningDashboard, usePlanningHistory } from "./hooks/usePlanning";
+import { usePlanningHistory } from "./hooks/usePlanning";
 import { planningService } from "./services/planning.service";
 import { useShifts } from "../shift/hooks/useShifts";
 import { toast } from "sonner";
@@ -80,7 +80,6 @@ export default function PlanningCenterPage() {
   const { data: resources, isLoading: loadingResources } = useLivePlanningResources(selectedShiftId);
   const { data: operations = [], isLoading: loadingOps } = useOperations({ status: 'ACTIVE' });
   const { publishPlan } = usePlanningMutations();
-  const { data: metrics, isLoading: loadingMetrics } = usePlanningDashboard();
   const { data: historyData = [], isLoading: loadingHistory } = usePlanningHistory();
 
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(() => {
@@ -579,7 +578,7 @@ export default function PlanningCenterPage() {
     });
   };
 
-  const isLoading = loadingOrders || loadingResources || loadingOps || loadingMetrics || loadingHistory;
+  const isLoading = loadingOrders || loadingResources || loadingOps || loadingHistory;
   const isPublishing = publishPlan.isPending;
 
   if (isLoading) {
@@ -728,16 +727,16 @@ export default function PlanningCenterPage() {
           {selectedOrder ? (
             <>
               {/* Clean, Properly Aligned Planning Header */}
-              <div className="p-4 sm:p-5 border-b border-border flex-shrink-0 bg-card/50">
+              <div className="px-4 sm:px-6 py-3.5 border-b border-border flex-shrink-0 bg-card/60">
                 <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3">
                   {/* Left: Order Info & Title */}
                   <div className="min-w-0">
                     <div className="flex items-center gap-2.5 flex-wrap">
-                      <span className="font-mono font-black text-lg sm:text-xl text-foreground tracking-tight">
+                      <span className="font-mono font-black text-lg sm:text-xl text-foreground tracking-tight whitespace-nowrap">
                         {selectedOrder.orderNumber}
                       </span>
                       <OrderStatusBadge status={selectedOrder.status} />
-                      <span className="text-xs px-2 py-0.5 rounded-md bg-muted text-muted-foreground font-semibold">
+                      <span className="text-xs px-2.5 py-0.5 rounded-md bg-muted text-muted-foreground font-semibold whitespace-nowrap">
                         {isRunningOrPlanned ? 'Plan & Allocation Editor' : 'Smart Plan'}
                       </span>
                     </div>
@@ -756,11 +755,11 @@ export default function PlanningCenterPage() {
                   </div>
 
                   {/* Right: Shift Selector, Custom Shift & Main Action Button */}
-                  <div className="flex items-center gap-2.5 flex-wrap w-full lg:w-auto justify-end">
+                  <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap w-full lg:w-auto justify-end shrink-0">
                     {/* Shift Selector */}
-                    <div className="flex items-center gap-1.5 bg-background border border-border px-3 py-1.5 rounded-xl text-xs shadow-xs">
+                    <div className="h-9 flex items-center gap-1.5 bg-background border border-border px-3 rounded-lg text-xs shadow-xs">
                       <Clock className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-                      <span className="text-muted-foreground font-medium">Shift:</span>
+                      <span className="text-muted-foreground font-medium shrink-0">Shift:</span>
                       <select
                         value={selectedShiftId}
                         onChange={(e) => handleSelectShift(Number(e.target.value))}
@@ -781,7 +780,7 @@ export default function PlanningCenterPage() {
                     <button
                       type="button"
                       onClick={() => setIsCustomShiftModalOpen(true)}
-                      className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-500 border border-emerald-500/30 transition-all flex items-center gap-1 shrink-0 cursor-pointer shadow-xs hover:border-emerald-500/50"
+                      className="h-9 px-3 rounded-lg text-xs font-semibold bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 transition-all flex items-center gap-1.5 shrink-0 cursor-pointer shadow-xs hover:border-emerald-500/50 whitespace-nowrap"
                       title="Configure General Shift or Custom Shift timings"
                     >
                       <Plus className="w-3.5 h-3.5" />
@@ -792,7 +791,7 @@ export default function PlanningCenterPage() {
                     <button
                       onClick={handlePublish}
                       disabled={isPublishing}
-                      className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white px-4 py-2 rounded-xl text-xs font-bold shadow-md shadow-emerald-950/20 transition-all cursor-pointer shrink-0"
+                      className="h-9 px-4 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white flex items-center gap-2 shadow-sm transition-all cursor-pointer shrink-0 whitespace-nowrap"
                     >
                       {isPublishing ? (
                         <Activity className="w-4 h-4 animate-spin" />
@@ -808,14 +807,14 @@ export default function PlanningCenterPage() {
               </div>
 
               {/* Second Row: Workflow Tabs on Left + Utility Buttons on Right */}
-              <div className="px-4 sm:px-6 bg-card border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
+              <div className="px-4 sm:px-6 bg-card/40 border-b border-border flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
                 {/* Workflow Tabs */}
-                <div className="flex items-center gap-1 pt-1.5">
+                <div className="flex items-center gap-1 pt-1">
                   <button
                     type="button"
                     onClick={() => setPlanningCategory('PRODUCTION')}
                     className={cn(
-                      "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+                      "h-10 px-4 rounded-t-lg text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap",
                       planningCategory === 'PRODUCTION'
                         ? "border-emerald-500 text-emerald-500 bg-emerald-500/10 shadow-xs"
                         : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
@@ -828,7 +827,7 @@ export default function PlanningCenterPage() {
                     type="button"
                     onClick={() => setPlanningCategory('QC')}
                     className={cn(
-                      "px-4 py-2.5 rounded-t-xl text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer",
+                      "h-10 px-4 rounded-t-lg text-xs sm:text-sm font-bold flex items-center gap-2 border-b-2 transition-all cursor-pointer whitespace-nowrap",
                       planningCategory === 'QC'
                         ? "border-purple-500 text-purple-400 bg-purple-500/10 shadow-xs"
                         : "border-transparent text-muted-foreground hover:text-foreground hover:bg-muted/50"
@@ -850,7 +849,7 @@ export default function PlanningCenterPage() {
                           key={s.id}
                           type="button"
                           onClick={() => handleCopyOperationsFromShift(Number(s.id))}
-                          className="px-2 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[10px] font-semibold transition-all cursor-pointer whitespace-nowrap"
+                          className="h-8 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1"
                         >
                           Copy from {s.shiftName}
                         </button>
@@ -863,7 +862,7 @@ export default function PlanningCenterPage() {
                       setAssignments({});
                       toast.info("Assignments reset.");
                     }}
-                    className="flex items-center gap-1.5 bg-muted/60 text-muted-foreground hover:text-foreground hover:bg-muted px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-border cursor-pointer shadow-xs"
+                    className="h-8 px-3 rounded-lg text-xs font-semibold bg-muted/70 text-muted-foreground hover:text-foreground hover:bg-muted transition-all border border-border cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
                     title="Reset all assignments for this order"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
@@ -872,7 +871,7 @@ export default function PlanningCenterPage() {
 
                   <button
                     onClick={handleAutoPlan}
-                    className="flex items-center gap-1.5 bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-blue-500/30 cursor-pointer shadow-xs"
+                    className="h-8 px-3 rounded-lg text-xs font-semibold bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 hover:text-blue-300 transition-all border border-blue-500/30 cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <Wand2 className="w-3.5 h-3.5" />
                     <span>Auto-Plan</span>
@@ -880,7 +879,7 @@ export default function PlanningCenterPage() {
 
                   <button
                     onClick={() => setIsPrintModalOpen(true)}
-                    className="flex items-center gap-1.5 bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all border border-purple-500/30 cursor-pointer shadow-xs"
+                    className="h-8 px-3 rounded-lg text-xs font-semibold bg-purple-500/10 text-purple-400 hover:bg-purple-500/20 hover:text-purple-300 transition-all border border-purple-500/30 cursor-pointer shadow-xs flex items-center gap-1.5 whitespace-nowrap"
                     title="Print Production Plan with 14-Column QC Staff Allocation"
                   >
                     <Printer className="w-3.5 h-3.5 text-purple-400" />

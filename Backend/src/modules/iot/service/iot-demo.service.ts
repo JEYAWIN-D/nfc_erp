@@ -662,7 +662,7 @@ export class IotDemoService {
         const nextOp = orderedOperations[nextOpIdx];
         const prevOp = orderedOperations[safeCurrentIdx];
 
-        // STRICT GATE: Operator MUST be assigned to nextOp in Production Planning
+        // STRICT GATE: Operator or QC Inspector MUST be assigned to nextOp in Production Planning
         const nextOpTask = orderTasks.find((t) => t.operationId === nextOp.operationId && t.workerId !== null);
         let nextWorkerId = nextOpTask?.workerId || nextOp.workerId;
 
@@ -675,28 +675,51 @@ export class IotDemoService {
           }
         }
 
-        if (!nextWorkerId) {
-          throw new Error(
-            `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): No operator is assigned to this operation. Please assign an operator in Production Planning first.`
-          );
+        // If next step is Final QC Inspection, check for active QC Inspector allocation
+        let qcStaffAlloc: any = null;
+        if (nextOp.isFinalQC) {
+          qcStaffAlloc = await prisma.qCStaffAllocation.findFirst({
+            where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+            include: { qcStaff: true },
+          });
+        }
+
+        if (!nextWorkerId && !qcStaffAlloc) {
+          if (nextOp.isFinalQC) {
+            throw new Error(
+              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): No QC Inspector is allocated to this order. Please allocate a QC Inspector under "2. QC Staff Allocation" in Production Planning first.`
+            );
+          } else {
+            throw new Error(
+              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): No operator is assigned to this operation. Please assign an operator in Production Planning first.`
+            );
+          }
         }
 
         // STRICT ATTENDANCE: Assigned operator MUST be Checked IN (Present)
-        const latestAtt = await prisma.attendance.findFirst({
-          where: { workerId: nextWorkerId },
-          orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
-        });
-        if (latestAtt?.attendanceType !== 'IN') {
-          const w = nextOpTask?.worker || (await prisma.worker.findUnique({ where: { id: nextWorkerId } }));
-          const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${nextWorkerId}`;
-          throw new Error(
-            `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): Assigned operator ${wName} is currently Absent. Please check in the operator first.`
-          );
+        if (nextWorkerId) {
+          const latestAtt = await prisma.attendance.findFirst({
+            where: { workerId: nextWorkerId },
+            orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+          });
+          if (latestAtt?.attendanceType !== 'IN') {
+            const w = nextOpTask?.worker || (await prisma.worker.findUnique({ where: { id: nextWorkerId } }));
+            const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${nextWorkerId}`;
+            throw new Error(
+              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): Assigned operator ${wName} is currently Absent. Please check in the operator first.`
+            );
+          }
+        } else if (qcStaffAlloc?.qcStaff) {
+          if (qcStaffAlloc.qcStaff.status !== 'ACTIVE') {
+            throw new Error(
+              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): Assigned QC Inspector ${qcStaffAlloc.qcStaff.name} is inactive. Please assign an active QC Inspector in Planning.`
+            );
+          }
         }
 
         nextStatus = 'IN_PROGRESS';
         targetOperationId = nextOp.operationId;
-        targetWorkerId = nextWorkerId;
+        targetWorkerId = nextWorkerId || bundle.currentWorkerId || undefined;
         targetMachineId = nextOp.machineId || nextOpTask?.machineId || bundle.currentMachineId || undefined;
         nextCompletedQty = Math.round((nextOpIdx / totalSteps) * bundle.quantity);
 
