@@ -3,7 +3,7 @@ import { z } from "zod";
 // Shared Enums
 export type WorkerStatus = "active" | "inactive" | "on_leave" | "terminated";
 export type WorkerGrade = "A" | "B" | "C" | "D";
-export type WorkerShift = "Morning" | "Evening" | "Night";
+export type WorkerShift = "General Shift" | "Custom Shift" | "Morning" | "Evening" | "Night";
 
 // Zod Schema for the Add Worker Form Validation
 export const workerFormSchema = z.object({
@@ -15,9 +15,13 @@ export const workerFormSchema = z.object({
   grade: z.enum(["A", "B", "C", "D"]),
   primarySkill: z.string().min(2, "Primary skill is required"),
   secondarySkills: z.array(z.string()).optional(),
-  shift: z.enum(["Morning", "Evening", "Night"]),
+  shift: z.string().default("General Shift"),
   phone: z.string().optional(),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
+  emergencyContactName: z.string().optional(),
+  emergencyContactPhone: z.string().optional(),
+  bloodGroup: z.string().optional(),
+  gender: z.string().optional(),
   nfcCardId: z.string().optional(),
   joiningDate: z.date(),
   status: z.enum(["active", "inactive", "on_leave", "terminated"]).default("active"),
@@ -97,6 +101,10 @@ export interface WorkerData extends WorkerProfile {
   avgMinutesPerBundle?: number;
   email?: string;
   phone?: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
+  bloodGroup?: string;
+  gender?: string;
 }
 
 // API Types based on Prisma Schema

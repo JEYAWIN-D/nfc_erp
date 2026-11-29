@@ -69,7 +69,7 @@ export const NAV_GROUPS: NavGroup[] = [
     title: "Workforce & Shifts",
     items: [
       { label: "Shifts & Monitoring", icon: Clock, path: "/shifts" },
-      { label: "Factory Workers", icon: Users, path: "/workers" },
+      { label: "Operators", icon: Users, path: "/workers" },
       { label: "Attendance Tracking", icon: ScanLine, path: "/attendance" },
       { label: "Worker Assignments", icon: ClipboardList, path: "/assignments" },
     ],

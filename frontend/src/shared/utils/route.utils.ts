@@ -9,7 +9,7 @@ const routeLabels: Record<string, string> = {
   dashboard: "Dashboard",
   "live-factory": "Live Factory",
   departments: "Departments",
-  workers: "Workers",
+  workers: "Operators",
   machines: "Machines",
   "machine-types": "Machine Types",
   terminals: "Terminals",

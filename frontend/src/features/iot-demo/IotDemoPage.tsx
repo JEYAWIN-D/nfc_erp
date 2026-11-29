@@ -643,6 +643,7 @@ export default function IotDemoPage() {
                         bundle={b}
                         isLocked={isLocked}
                         presentWorkers={presentWorkersList}
+                        operations={operations}
                         onAdvance={(workerId) => handleAdvanceBundle(b.id, workerId)}
                         isLoading={isAdvancingBundle}
                       />
@@ -669,21 +670,22 @@ export default function IotDemoPage() {
         latestAttendance={activeModalWorker ? getLatestWorkerAttendance(activeModalWorker.id) : null}
         operationName={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.operation?.operationName}
         machineCode={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.machine?.machineCode}
-        activeBundles={bundleList.filter((b: any) => b.currentWorkerId === activeModalWorker?.id && b.status === 'IN_PROGRESS')}
-        availableBundles={bundleList.filter((b: any) => {
-          if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || b.status === 'CLOSED') {
-            return false;
-          }
-          if (b.currentWorkerId === activeModalWorker?.id && b.status === 'IN_PROGRESS') {
-            return false;
-          }
-          return true;
-        })}
+        activeBundles={bundleList.filter((b: any) => Number(b.currentWorkerId) === Number(activeModalWorker?.id) && (b.status === 'IN_PROGRESS' || b.status === 'CREATED'))}
+        availableBundles={(() => {
+          if (!activeModalWorker) return [];
+          // Keep ALL bundles from B001 onwards sorted by bundleNumber so none are missing
+          return [...bundleList].sort((a: any, b: any) =>
+            (a.bundleNumber || '').localeCompare(b.bundleNumber || '', undefined, { numeric: true })
+          );
+        })()}
         avgMinutesPerBundle={activeModalWorker ? (workerTimingStats[activeModalWorker.id]?.avgMinutesPerBundle || 14.5) : 14.5}
         onToggleAttendance={(workerId, selectedBundleId) => {
           handleToggleWorker(workerId);
           if (selectedBundleId) {
-            handleAdvanceBundle(selectedBundleId, workerId);
+            const targetB = bundleList.find((b: any) => b.id === selectedBundleId);
+            if (targetB && (targetB.status === 'CREATED' || targetB.status === 'WAITING' || !targetB.currentWorkerId)) {
+              handleAdvanceBundle(selectedBundleId, workerId);
+            }
           }
           setActiveModalWorker(null);
         }}

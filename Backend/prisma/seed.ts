@@ -51,15 +51,15 @@ async function main() {
   });
 
   console.log('Creating shifts...');
-  const shiftMorning = await prisma.shift.upsert({
-    where: { shiftCode: 'SH-A' },
+  const shiftGeneral = await prisma.shift.upsert({
+    where: { shiftCode: 'GEN-01' },
     update: {},
-    create: { shiftCode: 'SH-A', shiftName: 'Morning Shift A', startTime: '07:00', endTime: '15:00', breakStart: '12:00', breakEnd: '12:30', workingHours: 7.5 }
+    create: { shiftCode: 'GEN-01', shiftName: 'General Shift', startTime: '09:00', endTime: '17:30', breakStart: '13:00', breakEnd: '13:30', workingHours: 8.0 }
   });
-  const shiftEvening = await prisma.shift.upsert({
-    where: { shiftCode: 'SH-B' },
+  const shiftCustom = await prisma.shift.upsert({
+    where: { shiftCode: 'CUST-01' },
     update: {},
-    create: { shiftCode: 'SH-B', shiftName: 'Evening Shift B', startTime: '15:00', endTime: '23:00', breakStart: '19:00', breakEnd: '19:30', workingHours: 7.5 }
+    create: { shiftCode: 'CUST-01', shiftName: 'Custom Shift', startTime: '08:00', endTime: '16:30', breakStart: '12:30', breakEnd: '13:00', workingHours: 8.0 }
   });
 
   console.log('Creating worker grades...');
@@ -124,8 +124,8 @@ async function main() {
   });
   const opFinalQC = await prisma.operation.upsert({
     where: { operationCode: 'OP-FQC' },
-    update: {},
-    create: { operationCode: 'OP-FQC', operationName: 'Final QC Inspection', standardMinuteValue: 0.5, displayOrder: 6 }
+    update: { operationName: 'Final QC Check', displayOrder: 6 },
+    create: { operationCode: 'OP-FQC', operationName: 'Final QC Check', standardMinuteValue: 0.5, displayOrder: 6 }
   });
 
   // =============================================
@@ -367,18 +367,18 @@ async function main() {
         data: {
           workerId: workers[i].id, machineId: machines[i].id,
           operationId: i % 2 === 0 ? opCollar.id : opSleeve.id,
-          shiftId: i % 2 === 0 ? shiftMorning.id : shiftEvening.id,
+          shiftId: i % 2 === 0 ? shiftGeneral.id : shiftCustom.id,
           status: 'ACTIVE'
         }
       });
 
       // Machine operation assignment
       await prisma.machineOperationAssignment.upsert({
-        where: { machineId_shiftId: { machineId: machines[i].id, shiftId: i % 2 === 0 ? shiftMorning.id : shiftEvening.id } },
+        where: { machineId_shiftId: { machineId: machines[i].id, shiftId: i % 2 === 0 ? shiftGeneral.id : shiftCustom.id } },
         update: {},
         create: {
           machineId: machines[i].id, operationId: i % 2 === 0 ? opCollar.id : opSleeve.id,
-          shiftId: i % 2 === 0 ? shiftMorning.id : shiftEvening.id, status: 'ACTIVE'
+          shiftId: i % 2 === 0 ? shiftGeneral.id : shiftCustom.id, status: 'ACTIVE'
         }
       });
 
@@ -388,7 +388,7 @@ async function main() {
         data: {
           workerId: workers[i].id, assignmentId: assignment.id,
           terminalId: terminal.id, machineId: machines[i].id,
-          shiftId: shiftMorning.id, attendanceType: 'IN',
+          shiftId: shiftGeneral.id, attendanceType: 'IN',
           tapTime: new Date(Date.now() - 6 * 60 * 60 * 1000) // 6 hours ago
         }
       });
@@ -414,7 +414,7 @@ async function main() {
           departmentId: deptSewing.id,
           machineId: i <= 10 ? machines[i % machines.length].id : undefined,
           workerId: i <= 8 ? workers[i % workers.length].id : undefined,
-          shiftId: i % 2 === 0 ? shiftMorning.id : shiftEvening.id,
+          shiftId: i % 2 === 0 ? shiftGeneral.id : shiftCustom.id,
           estimatedTime: [60, 90, 120, 75, 45][i % 5],
           targetQuantity: 50, priority: i <= 3 ? 1 : 0, status
         }

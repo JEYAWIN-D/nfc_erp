@@ -10,43 +10,42 @@ export function FactorySettingsTab() {
     resolver: zodResolver(factorySettingsSchema),
     defaultValues: {
       factoryName: "Main Production Facility",
-      defaultShift: "morning",
+      defaultShift: "general",
     },
   });
 
   return (
     <div className="max-w-4xl space-y-8">
       <div>
-        <h2 className="text-xl font-bold text-white">Factory Structure</h2>
-        <p className="text-sm text-white/50 mt-1">Configure physical layouts, hierarchies, and production defaults.</p>
+        <h2 className="text-xl font-bold text-foreground">Factory Structure</h2>
+        <p className="text-sm text-muted-foreground mt-1">Configure physical layouts, hierarchies, and production defaults.</p>
       </div>
 
       <Form {...form}>
         <form className="space-y-6">
           <FormField control={form.control} name="factoryName" render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-white/70">Main Factory Designation</FormLabel>
+              <FormLabel className="text-foreground/80">Main Factory Designation</FormLabel>
               <FormControl>
-                <Input className="bg-zinc-900/50 border-white/10 text-white max-w-md" {...field} />
+                <Input className="bg-muted/40 border-input text-foreground max-w-md" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )} />
 
-          <div className="pt-4 mt-6 border-t border-white/5">
+          <div className="pt-4 mt-6 border-t border-border">
             <FormField control={form.control} name="defaultShift" render={({ field }) => (
               <FormItem className="max-w-xs">
-                <FormLabel className="text-white/70">Default Factory Shift</FormLabel>
-                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormLabel className="text-foreground/80">Default Factory Shift</FormLabel>
+                <Select onValueChange={field.onChange} defaultValue={field.value || "general"}>
                   <FormControl>
-                    <SelectTrigger className="bg-zinc-900/50 border-white/10 text-white">
+                    <SelectTrigger className="bg-muted/40 border-input text-foreground">
                       <SelectValue placeholder="Select Shift" />
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    <SelectItem value="morning">Morning (06:00 - 14:00)</SelectItem>
-                    <SelectItem value="afternoon">Afternoon (14:00 - 22:00)</SelectItem>
-                    <SelectItem value="night">Night (22:00 - 06:00)</SelectItem>
+                    <SelectItem value="general">General Shift (09:00 - 17:30)</SelectItem>
+                    <SelectItem value="custom">Custom Shift (08:00 - 16:30)</SelectItem>
                   </SelectContent>
                 </Select>
                 <FormMessage />

@@ -172,7 +172,14 @@ export function AllocationWizardModal({
 
   const [workerSearchQuery, setWorkerSearchQuery] = useState("");
 
-  // Filter & sort workers: available workers first, allocated/busy workers disabled at bottom
+  const isWorkerAbsent = (w: any) =>
+    w?.attendanceStatus === 'ABSENT' ||
+    w?.attendanceStatus === 'ON_LEAVE' ||
+    w?.status === 'on_leave' ||
+    w?.status === 'inactive' ||
+    w?.isEligibleProduction === false;
+
+  // Filter & sort workers: available present workers first, busy & absent workers disabled at bottom
   const filteredAndSortedWorkers = React.useMemo(() => {
     let result = availableWorkers;
 
@@ -186,6 +193,11 @@ export function AllocationWizardModal({
     }
 
     return [...result].sort((a, b) => {
+      const aAbsent = isWorkerAbsent(a);
+      const bAbsent = isWorkerAbsent(b);
+      if (!aAbsent && bAbsent) return -1;
+      if (aAbsent && !bAbsent) return 1;
+
       const aUsed = usedWorkerIds.has(Number(a.id)) || allocations.some(x => Number(x.workerId) === Number(a.id));
       const bUsed = usedWorkerIds.has(Number(b.id)) || allocations.some(x => Number(x.workerId) === Number(b.id));
       if (!aUsed && bUsed) return -1;
@@ -275,6 +287,12 @@ export function AllocationWizardModal({
     const selectedMachineId = Number(selectedMachineForSeat.id);
     const selectedWorkerId = Number(workerId);
     
+    const target = (availableWorkers || []).find(w => Number(w.id) === selectedWorkerId);
+    if (target && isWorkerAbsent(target)) {
+      toast.error(`Cannot allocate ${target.firstName} ${target.lastName}: Operator is marked ABSENT or ineligible.`);
+      return;
+    }
+
     setAllocations(prev => {
       // Remove any allocation that already used this machine, worker, or seat
       const cleaned = prev.filter(a => 
@@ -752,7 +770,8 @@ export function AllocationWizardModal({
                         const isAllocatedLocally = allocations.some(a => Number(a.workerId) === Number(w.id));
                         const isUsedInOtherOp = usedWorkerIds.has(Number(w.id)) && !isAllocatedLocally;
                         const isBusyInDB = (w.assignments && w.assignments.length > 0);
-                        const isBusy = isAllocatedLocally || isUsedInOtherOp || isBusyInDB;
+                        const isAbsent = isWorkerAbsent(w);
+                        const isBusy = isAllocatedLocally || isUsedInOtherOp || isBusyInDB || isAbsent;
 
                         return (
                           <button
@@ -761,13 +780,15 @@ export function AllocationWizardModal({
                             onClick={() => handleWorkerSelect(Number(w.id))}
                             className={cn(
                               "flex items-center gap-4 p-4 rounded-xl border text-left transition-all",
-                              isUsedInOtherOp
-                                ? "border-amber-500/30 bg-amber-500/5 opacity-50 cursor-not-allowed"
-                                : isBusyInDB
-                                  ? "border-red-500/30 bg-red-500/5 opacity-50 cursor-not-allowed"
-                                  : isAllocatedLocally 
-                                    ? "border-blue-500/30 bg-blue-500/5 opacity-50 cursor-not-allowed"
-                                    : "border-white/10 bg-zinc-900 hover:bg-white/5 hover:border-white/30 hover:-translate-y-0.5 shadow-lg"
+                              isAbsent
+                                ? "border-rose-500/40 bg-rose-500/10 opacity-70 cursor-not-allowed"
+                                : isUsedInOtherOp
+                                  ? "border-amber-500/30 bg-amber-500/5 opacity-50 cursor-not-allowed"
+                                  : isBusyInDB
+                                    ? "border-red-500/30 bg-red-500/5 opacity-50 cursor-not-allowed"
+                                    : isAllocatedLocally 
+                                      ? "border-blue-500/30 bg-blue-500/5 opacity-50 cursor-not-allowed"
+                                      : "border-white/10 bg-zinc-900 hover:bg-white/5 hover:border-white/30 hover:-translate-y-0.5 shadow-lg"
                             )}
                           >
                             <div className="w-12 h-12 rounded-full bg-zinc-800 flex items-center justify-center border border-white/10 shrink-0 shadow-inner">
@@ -779,13 +800,18 @@ export function AllocationWizardModal({
                                 {w.employeeCode} <span className="opacity-40 ml-1">|</span> <span className="ml-1 text-emerald-400/80">{w.grade?.name || 'Grade A - Expert'}</span>
                               </div>
                             </div>
-                            {isAllocatedLocally && (
+                            {isAbsent && (
+                              <div className="text-[10px] font-black text-rose-400 uppercase tracking-widest bg-rose-500/20 px-2 py-1 rounded border border-rose-500/30">
+                                ABSENT / LEAVE
+                              </div>
+                            )}
+                            {isAllocatedLocally && !isAbsent && (
                               <div className="text-[10px] font-black text-blue-400 uppercase tracking-widest bg-blue-500/10 px-2 py-1 rounded border border-blue-500/20">Assigned Here</div>
                             )}
-                            {isUsedInOtherOp && (
+                            {isUsedInOtherOp && !isAbsent && (
                               <div className="text-[10px] font-black text-amber-400 uppercase tracking-widest bg-amber-500/10 px-2 py-1 rounded border border-amber-500/20">Already Allocated</div>
                             )}
-                            {isBusyInDB && !isAllocatedLocally && !isUsedInOtherOp && (
+                            {isBusyInDB && !isAllocatedLocally && !isUsedInOtherOp && !isAbsent && (
                               <div className="text-[10px] font-black text-rose-400 uppercase tracking-widest bg-rose-500/10 px-2 py-1 rounded border border-rose-500/20">Busy</div>
                             )}
                           </button>

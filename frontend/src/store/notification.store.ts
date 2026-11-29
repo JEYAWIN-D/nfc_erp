@@ -15,7 +15,7 @@ const DEMO_NOTIFICATIONS: Notification[] = [
   {
     id: "2",
     title: "Worker Absent",
-    description: "John Doe (EMP-1023) has not clocked in for Morning Shift",
+    description: "John Doe (EMP-1023) has not clocked in for General Shift",
     type: "worker",
     priority: "medium",
     isRead: false,

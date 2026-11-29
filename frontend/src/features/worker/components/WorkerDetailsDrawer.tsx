@@ -15,50 +15,56 @@ export function WorkerDetailsDrawer() {
   if (!store.isDrawerOpen) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 w-full sm:max-w-md lg:max-w-xl bg-zinc-950 border-l border-white/10 p-0 text-white overflow-hidden flex flex-col shadow-2xl">
+    <div className="fixed inset-y-0 right-0 z-50 w-full sm:max-w-md lg:max-w-xl bg-card border-l border-border p-0 text-foreground overflow-hidden flex flex-col shadow-2xl">
       {isLoading || !worker ? (
         <div className="flex-1 flex flex-col items-center justify-center">
           <Loader2 className="w-8 h-8 text-blue-500 animate-spin mb-4" />
-          <p className="text-white/50">Loading worker details...</p>
+          <p className="text-muted-foreground">Loading operator details...</p>
         </div>
       ) : (
         <>
           {/* Header section with photo */}
-          <div className="bg-zinc-900/50 p-6 border-b border-white/10 flex-shrink-0 flex justify-between items-start">
+          <div className="bg-muted/30 p-6 border-b border-border flex-shrink-0 flex justify-between items-start">
             <div className="flex items-start gap-4">
               <div className="w-16 h-16 rounded-2xl bg-blue-500/20 border border-blue-500/40 flex items-center justify-center font-bold text-2xl text-blue-400">
                 {worker.firstName[0]}{worker.lastName[0]}
               </div>
               <div>
-                <div className="text-xl font-bold text-white">
-                  {worker.firstName} {worker.lastName}
+                {/* Operator Number as primary title (no "Operator" beside it) */}
+                <div className="text-xl font-mono font-black text-foreground tracking-tight">
+                  {(worker.nfcCardId || worker.employeeCode || '').replace(/^Operator\s*/i, '').replace(/^OP-/i, '') || worker.employeeCode}
                 </div>
-                <p className="text-sm text-white/50">{worker.employeeCode} • {worker.department}</p>
+                <p className="text-xs font-mono text-muted-foreground mt-0.5">
+                  {worker.employeeCode} • {worker.department}
+                </p>
+                <p className="text-sm font-semibold text-emerald-400 mt-0.5">
+                  {worker.firstName} {worker.lastName}
+                </p>
                 
                 <div className="flex gap-2 mt-3 flex-wrap items-center">
-                  <Badge variant="outline" className="bg-purple-500/10 text-purple-300 border-purple-500/30">
+                  <Badge variant="outline" className="bg-purple-500/10 text-purple-400 border-purple-500/30">
                     {worker.designation || 'Operator'}
                   </Badge>
                   <Badge className="bg-emerald-500/10 text-emerald-400 border-emerald-500/20">Grade {worker.grade}</Badge>
-                  <Badge variant="outline" className="text-white/60 border-white/10">{worker.primarySkill}</Badge>
+                  <Badge variant="outline" className="text-muted-foreground border-border">{worker.primarySkill}</Badge>
                   <Badge className={worker.status === 'active' ? "bg-emerald-500/10 text-emerald-400 border-none" : "bg-amber-500/10 text-amber-400 border-none"}>
                     {worker.status.toUpperCase()}
                   </Badge>
                 </div>
               </div>
             </div>
-            <button onClick={() => store.setDrawerOpen(false)} className="text-white/40 hover:text-white p-2">✕</button>
+            <button onClick={() => store.setDrawerOpen(false)} className="text-muted-foreground hover:text-foreground p-2 cursor-pointer">✕</button>
           </div>
 
       {/* Tabs section */}
       <div className="flex-1 overflow-hidden flex flex-col">
-        <div className="px-6 border-b border-white/10 flex-shrink-0">
+        <div className="px-6 border-b border-border flex-shrink-0">
           <div className="flex bg-transparent h-12 w-full justify-start overflow-x-auto hide-scrollbar gap-2">
             <button
               onClick={() => setActiveTab('profile')}
               className={cn(
                 "flex items-center px-3 h-12 text-sm font-medium border-b-2 gap-2 transition-colors cursor-pointer",
-                activeTab === 'profile' ? "border-blue-500 text-white" : "border-transparent text-white/50 hover:text-white"
+                activeTab === 'profile' ? "border-primary text-foreground font-bold" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <User className="w-4 h-4" /> Profile
@@ -67,7 +73,7 @@ export function WorkerDetailsDrawer() {
               onClick={() => setActiveTab('attendance')}
               className={cn(
                 "flex items-center px-3 h-12 text-sm font-medium border-b-2 gap-2 transition-colors cursor-pointer",
-                activeTab === 'attendance' ? "border-blue-500 text-white" : "border-transparent text-white/50 hover:text-white"
+                activeTab === 'attendance' ? "border-primary text-foreground font-bold" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <Clock className="w-4 h-4" /> Attendance
@@ -76,7 +82,7 @@ export function WorkerDetailsDrawer() {
               onClick={() => setActiveTab('assignments')}
               className={cn(
                 "flex items-center px-3 h-12 text-sm font-medium border-b-2 gap-2 transition-colors cursor-pointer",
-                activeTab === 'assignments' ? "border-blue-500 text-white" : "border-transparent text-white/50 hover:text-white"
+                activeTab === 'assignments' ? "border-primary text-foreground font-bold" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <Wrench className="w-4 h-4" /> Assignment
@@ -85,7 +91,7 @@ export function WorkerDetailsDrawer() {
               onClick={() => setActiveTab('production')}
               className={cn(
                 "flex items-center px-3 h-12 text-sm font-medium border-b-2 gap-2 transition-colors cursor-pointer",
-                activeTab === 'production' ? "border-blue-500 text-white" : "border-transparent text-white/50 hover:text-white"
+                activeTab === 'production' ? "border-primary text-foreground font-bold" : "border-transparent text-muted-foreground hover:text-foreground"
               )}
             >
               <Package className="w-4 h-4" /> Production
@@ -103,7 +109,11 @@ export function WorkerDetailsDrawer() {
               <ProfileField label="Primary Skill" value={worker.primarySkill} />
               <ProfileField label="Avg Bundle Speed" value={worker.avgMinutesPerBundle ? `${worker.avgMinutesPerBundle} mins / batch` : "14.5 mins / batch"} />
               <ProfileField label="Shift" value={worker.shift} />
+              <ProfileField label="Gender" value={worker.gender || "Female"} />
+              <ProfileField label="Phone" value={worker.phone || "N/A"} />
               <ProfileField label="Email" value={worker.email || "N/A"} />
+              <ProfileField label="Emergency Contact" value={worker.emergencyContactName ? `${worker.emergencyContactName} ${worker.emergencyContactPhone ? `(${worker.emergencyContactPhone})` : ''}` : "N/A"} />
+              <ProfileField label="Blood Group" value={worker.bloodGroup || "O+"} />
             </div>
           )}
 
@@ -238,9 +248,9 @@ export function WorkerDetailsDrawer() {
 
 function ProfileField({ label, value }: { label: string; value: string }) {
   return (
-    <div className="bg-white/[0.02] border border-white/[0.05] p-3 rounded-lg">
-      <p className="text-[10px] uppercase tracking-wider text-white/40 mb-1">{label}</p>
-      <p className="text-sm font-medium text-white">{value}</p>
+    <div className="bg-muted/30 border border-border p-3 rounded-lg">
+      <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">{label}</p>
+      <p className="text-sm font-medium text-foreground">{value}</p>
     </div>
   );
 }

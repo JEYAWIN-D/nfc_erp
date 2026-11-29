@@ -9,6 +9,7 @@ interface BundleDemoCardProps {
   onAdvance: (workerId?: number) => void;
   isLoading: boolean;
   presentWorkers?: any[];
+  operations?: any[];
 }
 
 export function BundleDemoCard({
@@ -17,12 +18,33 @@ export function BundleDemoCard({
   onAdvance,
   isLoading,
   presentWorkers = [],
+  operations = [],
 }: BundleDemoCardProps) {
   const [selectedWorkerId, setSelectedWorkerId] = useState<number | undefined>(undefined);
   const status = bundle.status || 'CREATED';
   const completedQty = bundle.completedQuantity || 0;
   const totalQty = bundle.quantity || 10;
-  const percent = Math.min(100, Math.round((completedQty / totalQty) * 100));
+
+  // Multi-step operation pipeline tracking
+  const currentOp = bundle.currentOperation;
+  const currentOpIndex = operations && operations.length > 0
+    ? operations.findIndex((o: any) => o.id === bundle.currentOperationId)
+    : -1;
+  const totalSteps = operations && operations.length > 0 ? operations.length : 6;
+  const stepNumber = currentOpIndex !== -1 ? currentOpIndex + 1 : 1;
+  const isFinalStep =
+    stepNumber >= totalSteps ||
+    (currentOp?.operationName || '').toLowerCase().includes('qc') ||
+    (operations[currentOpIndex]?.operationName || '').toLowerCase().includes('qc');
+  const nextOp = currentOpIndex !== -1 && currentOpIndex + 1 < totalSteps ? operations[currentOpIndex + 1] : null;
+  const currentOpName = currentOp?.operationName || operations[currentOpIndex]?.operationName || operations[0]?.operationName || 'Step 1';
+
+  // Calculate percentage: 0% at created, proportional during steps, 100% at completed
+  const percent = status === 'COMPLETED' || status === 'QC_COMPLETED' || status === 'CLOSED'
+    ? 100
+    : status === 'IN_PROGRESS'
+    ? Math.min(95, Math.max(15, Math.round((stepNumber / totalSteps) * 100)))
+    : 0;
 
   const currentWorker = bundle.currentWorker || (Array.isArray(presentWorkers) ? presentWorkers.find((w: any) => w.id === bundle.currentWorkerId) : null);
   const assignedWorkerName = currentWorker
@@ -34,22 +56,32 @@ export function BundleDemoCard({
       label: isLocked ? 'Locked' : 'Ready',
       badge: isLocked ? 'bg-zinc-800 text-zinc-500 border-zinc-700' : 'bg-blue-500/10 text-blue-400 border-blue-500/25',
       dot: isLocked ? 'bg-zinc-500' : 'bg-blue-400',
-      nextLabel: isLocked ? 'Complete Previous Bundle First' : 'Click to Pick Bundle & Start →',
+      nextLabel: isLocked
+        ? 'Complete Previous Bundle First'
+        : `Start Step 1: ${operations[0]?.operationName || 'First Operation'} →`,
     },
     IN_PROGRESS: {
-      label: assignedWorkerName ? 'In Use' : 'In Progress',
-      badge: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-      dot: 'bg-emerald-400 animate-pulse',
-      nextLabel: 'Click to Complete Bundle (100%) →',
+      label: isFinalStep
+        ? 'Final QC Check'
+        : `Step ${stepNumber}/${totalSteps}`,
+      badge: isFinalStep
+        ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
+        : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
+      dot: isFinalStep ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400 animate-pulse',
+      nextLabel: isFinalStep
+        ? 'Complete Final QC Check (100% Verification) →'
+        : nextOp
+        ? `Complete Step ${stepNumber} → Move to ${nextOp.operationName} →`
+        : `Advance to Next Operation Step →`,
     },
     COMPLETED: {
-      label: 'Completed',
+      label: 'All Steps Completed',
       badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
       dot: 'bg-purple-400',
       nextLabel: 'Transfer to QC Inspection →',
     },
     QC_COMPLETED: {
-      label: 'QC Verified',
+      label: 'QC Verified & Closed',
       badge: 'bg-teal-500/15 text-teal-400 border-teal-500/30',
       dot: 'bg-teal-400',
       nextLabel: 'Inspection Verified & Closed',
@@ -128,14 +160,35 @@ export function BundleDemoCard({
         {/* Progress readout */}
         <div className="space-y-1.5 pt-2 border-t border-white/5 text-xs font-mono">
           <div className="flex items-center justify-between text-[11px] text-zinc-400">
-            <span>Completed: <strong className="text-white">{completedQty}</strong> / {totalQty}</span>
+            <span className="truncate max-w-[170px]">
+              {status === 'IN_PROGRESS' ? (
+                <span className={cn("font-medium", isFinalStep ? "text-amber-400" : "text-emerald-300")}>
+                  {stepNumber}. {currentOpName}
+                </span>
+              ) : status === 'COMPLETED' || status === 'QC_COMPLETED' ? (
+                <span className="text-purple-300 font-medium">100% Verified (QC Passed)</span>
+              ) : (
+                <span>Ready: {operations[0]?.operationName || 'Step 1'}</span>
+              )}
+            </span>
             <span className="font-bold text-emerald-400">{percent}%</span>
           </div>
           <div className="h-1.5 w-full bg-zinc-950 rounded-full overflow-hidden border border-white/10 shadow-inner">
             <div
-              className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-500"
+              className={cn(
+                "h-full transition-all duration-500",
+                status === 'COMPLETED' || status === 'QC_COMPLETED'
+                  ? "bg-purple-500"
+                  : isFinalStep
+                  ? "bg-gradient-to-r from-amber-500 to-orange-400"
+                  : "bg-gradient-to-r from-emerald-500 to-teal-400"
+              )}
               style={{ width: `${percent}%` }}
             />
+          </div>
+          <div className="flex items-center justify-between text-[10px] text-zinc-500">
+            <span>{completedQty} / {totalQty} pcs</span>
+            <span>{status === 'COMPLETED' || status === 'QC_COMPLETED' ? 'Finished' : `Step ${stepNumber} of ${totalSteps}`}</span>
           </div>
         </div>
       </div>

@@ -12,7 +12,7 @@ import { useSidebarStore } from "@/store/sidebar.store";
 import { getCurrentDate, getCurrentTime } from "@/shared/utils/date.utils";
 import { cn } from "@/lib/utils";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { useShifts } from "@/features/shift/hooks/useShifts";
+import { useShifts, isAllowedShift } from "@/features/shift/hooks/useShifts";
 
 interface TopNavbarProps {
   sidebarWidth: number;
@@ -27,8 +27,8 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
 
   // Dynamically determine current active shift from current clock time
   const currentActiveShift = useMemo(() => {
-    const shiftList = Array.isArray(shifts) ? shifts : [];
-    if (shiftList.length === 0) return { shiftName: "Shift A", shiftCode: "SH-A", startTime: "07:00", endTime: "15:00" };
+    const shiftList = (Array.isArray(shifts) ? shifts : []).filter(isAllowedShift);
+    if (shiftList.length === 0) return { shiftName: "General Shift", shiftCode: "GEN-01", startTime: "09:00", endTime: "17:30" };
     const now = new Date();
     const currentMinutes = now.getHours() * 60 + now.getMinutes();
     
@@ -89,8 +89,8 @@ export function TopNavbar({ sidebarWidth }: TopNavbarProps) {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
             </span>
-            <span className="font-semibold text-emerald-400 text-xs">{currentActiveShift?.shiftName || 'Shift A'}</span>
-            <span className="text-[11px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '07:00'}–{currentActiveShift?.endTime || '15:00'})</span>
+            <span className="font-semibold text-emerald-400 text-xs">{currentActiveShift?.shiftName || 'General Shift'}</span>
+            <span className="text-[11px] text-muted-foreground font-mono">({currentActiveShift?.startTime || '09:00'}–{currentActiveShift?.endTime || '17:30'})</span>
           </div>
 
           {/* Date & Time */}

@@ -69,7 +69,7 @@ export class QCStaffRepository {
       ];
     }
 
-    return prisma.qCStaff.findMany({
+    const staffList = await prisma.qCStaff.findMany({
       where,
       include: {
         assignedShift: true,
@@ -91,6 +91,58 @@ export class QCStaffRepository {
       },
       orderBy: { staffId: 'asc' },
     });
+
+    return this.enrichWithWorkerAttendance(staffList);
+  }
+
+  private async enrichWithWorkerAttendance(staffList: any[]) {
+    if (!staffList || staffList.length === 0) return staffList;
+
+    const nfcCardIds = staffList
+      .map((s) => s.nfcCardId)
+      .filter((id): id is string => Boolean(id));
+    const staffIds = staffList
+      .map((s) => s.staffId)
+      .filter((id): id is string => Boolean(id));
+
+    const workers = await prisma.worker.findMany({
+      where: {
+        OR: [
+          { nfcCardId: { in: nfcCardIds } },
+          { employeeCode: { in: staffIds } },
+        ],
+      },
+      select: {
+        id: true,
+        employeeCode: true,
+        nfcCardId: true,
+        firstName: true,
+        lastName: true,
+        attendanceStatus: true,
+        isEligibleProduction: true,
+        phone: true,
+        email: true,
+      },
+    });
+
+    const workerMap = new Map<string, any>();
+    for (const w of workers) {
+      if (w.nfcCardId) workerMap.set(w.nfcCardId.toLowerCase(), w);
+      if (w.employeeCode) workerMap.set(w.employeeCode.toLowerCase(), w);
+    }
+
+    return staffList.map((s) => {
+      const match =
+        (s.nfcCardId && workerMap.get(s.nfcCardId.toLowerCase())) ||
+        (s.staffId && workerMap.get(s.staffId.toLowerCase()));
+      return {
+        ...s,
+        attendanceStatus: match?.attendanceStatus || 'PRESENT',
+        isEligibleProduction: match?.isEligibleProduction !== undefined ? match.isEligibleProduction : true,
+        phone: s.phone || match?.phone || null,
+        email: s.email || match?.email || null,
+      };
+    });
   }
 
   async findAvailable(shiftId?: number) {
@@ -106,7 +158,7 @@ export class QCStaffRepository {
       ];
     }
 
-    return prisma.qCStaff.findMany({
+    const staffList = await prisma.qCStaff.findMany({
       where,
       include: {
         assignedShift: true,
@@ -120,6 +172,8 @@ export class QCStaffRepository {
       },
       orderBy: { staffId: 'asc' },
     });
+
+    return this.enrichWithWorkerAttendance(staffList);
   }
 
   async findById(id: number) {

@@ -32,7 +32,36 @@ var __importStar = (this && this.__importStar) || (function () {
         return result;
     };
 })();
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
 Object.defineProperty(exports, "__esModule", { value: true });
+const node_dns_1 = __importDefault(require("node:dns"));
+// Resilient public DNS fallback for cloud/Neon database connections when local hotspot DNS refuses queries
+try {
+    node_dns_1.default.setServers(["8.8.8.8", "1.1.1.1"]);
+    const origLookup = node_dns_1.default.lookup;
+    node_dns_1.default.lookup = function (hostname, options, callback) {
+        const cb = typeof options === "function" ? options : callback;
+        const opt = typeof options === "object" ? options : {};
+        node_dns_1.default.resolve4(hostname, (err, addrs) => {
+            if (!err && addrs && addrs.length > 0) {
+                if (opt && opt.all) {
+                    cb(null, addrs.map((a) => ({ address: a, family: 4 })));
+                }
+                else {
+                    cb(null, addrs[0], 4);
+                }
+            }
+            else {
+                origLookup(hostname, options, cb);
+            }
+        });
+    };
+}
+catch {
+    // Ignore fallback if in restricted env
+}
 const client_1 = require("@prisma/client");
 const pg_1 = require("pg");
 const adapter_pg_1 = require("@prisma/adapter-pg");

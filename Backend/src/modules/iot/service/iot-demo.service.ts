@@ -180,6 +180,49 @@ export class IotDemoService {
       }
     });
 
+    // Ensure Final QC Check is always represented as the terminal operation
+    const hasQCOperation = Array.from(operationsMap.values()).some((op: any) =>
+      op.operationName?.toLowerCase().includes('qc') || op.operationCode?.toLowerCase().includes('qc')
+    );
+
+    if (!hasQCOperation) {
+      try {
+        const qcOp = await prisma.operation.findFirst({
+          where: {
+            OR: [
+              { operationCode: 'OP-FQC' },
+              { operationCode: 'OP-QC' },
+              { operationName: { contains: 'QC', mode: 'insensitive' } },
+            ],
+          },
+        });
+
+        if (qcOp) {
+          operationsMap.set(qcOp.id, qcOp);
+        } else {
+          operationsMap.set(999999, {
+            id: 999999,
+            operationCode: 'OP-FQC',
+            operationName: 'Final QC Check',
+            description: 'End-of-line quality control inspection and verification',
+            standardMinuteValue: 0.5,
+            displayOrder: 99,
+            status: 'ACTIVE',
+          });
+        }
+      } catch {
+        operationsMap.set(999999, {
+          id: 999999,
+          operationCode: 'OP-FQC',
+          operationName: 'Final QC Check',
+          description: 'End-of-line quality control inspection and verification',
+          standardMinuteValue: 0.5,
+          displayOrder: 99,
+          status: 'ACTIVE',
+        });
+      }
+    }
+
     // Also fetch active assignments to guarantee worker/machine mapping alignment
     const activeAssignments = await prisma.assignment.findMany({
       where: { status: 'ACTIVE' },
@@ -430,126 +473,142 @@ export class IotDemoService {
 
   /**
    * Advance Bundle Progression:
-   * Allocated (CREATED) → Started (IN_PROGRESS) → Completed (COMPLETED) → Closed (QC_COMPLETED)
+   * Allocated (CREATED) → Step 1 → Step 2 → ... → Final QC Check → Completed (COMPLETED) → Closed (QC_COMPLETED)
    * Enforces:
-   * 1. Sequential Gating: Only ONE bundle can be IN_PROGRESS at a time for an order.
-   * 2. Worker Attendance Check & Fallback: Ensures a checked-in worker is assigned; fails loudly if none available.
-   * 3. REWORK & HOLD explicit handling (HOLD blocked, REWORK returns to IN_PROGRESS without resetting qty).
-   * 4. Race Condition Protection inside transaction.
+   * 1. Multi-step routing pipeline: Each bundle progresses through every planned operation in order.
+   * 2. Final QC Check: The final operation is always QC Check. Only when QC Check completes is the bundle COMPLETED (100%).
+   * 3. Sequential Gating: Subsequent bundles cannot start until the previous bundle completes its full routing cycle.
+   * 4. Worker Attendance Check & Fallback: Ensures a checked-in worker is assigned.
    * 5. Prisma $transaction wrapping all writes.
    */
   async advanceBundle(bundleId: number, workerId?: number) {
     const bundle = await prisma.bundle.findUnique({
       where: { id: bundleId },
       include: {
-        productionOrder: { include: { bundles: { orderBy: { id: 'asc' } } } },
+        productionOrder: {
+          include: {
+            bundles: { orderBy: { id: 'asc' } },
+            productionTasks: {
+              include: {
+                operation: true,
+                worker: true,
+                machine: true,
+              },
+              orderBy: { sequenceOrder: 'asc' },
+            },
+          },
+        },
         currentWorker: true,
+        currentMachine: true,
+        currentOperation: true,
       },
     });
 
     if (!bundle) throw new Error('Bundle not found');
 
-    const nextStatusMap: Record<string, { status: any; completedQty: number; label: string }> = {
-      CREATED: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Started (In Progress)' },
-      WAITING: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Started (In Progress)' },
-      IN_PROGRESS: { status: 'COMPLETED', completedQty: bundle.quantity, label: 'Completed' },
-      COMPLETED: { status: 'QC_COMPLETED', completedQty: bundle.quantity, label: 'Closed (Transferred to QC)' },
-      QC_COMPLETED: { status: 'CREATED', completedQty: 0, label: 'Reset to Created (Demo Cycle)' },
-      CLOSED: { status: 'CREATED', completedQty: 0, label: 'Reset to Created (Demo Cycle)' },
-      HOLD: { status: 'IN_PROGRESS', completedQty: Math.floor(bundle.quantity / 2), label: 'Resumed from HOLD' },
-      REWORK: { status: 'IN_PROGRESS', completedQty: bundle.completedQuantity, label: 'Returned to In Progress (Rework)' },
-    };
+    // 1. Build the sequential operations routing pipeline for this bundle/order
+    const orderTasks = bundle.productionOrder?.productionTasks || [];
+    let orderedOperations: {
+      operationId: number;
+      operationName: string;
+      operationCode: string;
+      sequenceOrder: number;
+      workerId?: number | null;
+      workerName?: string;
+      machineId?: number | null;
+      isFinalQC: boolean;
+    }[] = [];
 
-    const nextStep = nextStatusMap[bundle.status] || nextStatusMap.CREATED;
-
-    // Determine target worker, machine, operation
-    let targetWorkerId = workerId || bundle.currentWorkerId || undefined;
-    let targetMachineId = bundle.currentMachineId || undefined;
-    let targetOperationId = bundle.currentOperationId || undefined;
-
-    if (!targetWorkerId && nextStep.status === 'IN_PROGRESS') {
-      const taskWithWorker = await prisma.productionTask.findFirst({
-        where: { productionOrderId: bundle.productionOrderId, workerId: { not: null } },
-        include: { worker: true, machine: true, operation: true },
-      });
-      if (taskWithWorker?.workerId) {
-        targetWorkerId = taskWithWorker.workerId;
-        targetMachineId = taskWithWorker.machineId || undefined;
-        targetOperationId = taskWithWorker.operationId || undefined;
-      }
-    }
-
-    if (targetWorkerId && (!targetMachineId || !targetOperationId)) {
-      const workerAssignment = await prisma.assignment.findFirst({
-        where: { workerId: targetWorkerId, status: 'ACTIVE' },
-        include: { machine: true, operation: true },
-      });
-      if (workerAssignment) {
-        targetMachineId = targetMachineId || workerAssignment.machineId;
-        targetOperationId = targetOperationId || workerAssignment.operationId;
-      }
-    }
-
-    // 2. Attendance Check & Auto Check-in for smooth demo execution
-    if (nextStep.status === 'IN_PROGRESS') {
-      let isPresent = false;
-      if (targetWorkerId) {
-        const latestAttendance = await prisma.attendance.findFirst({
-          where: { workerId: targetWorkerId },
-          orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+    const seenOps = new Set<number>();
+    for (const t of orderTasks) {
+      if (t.operation && !seenOps.has(t.operationId)) {
+        seenOps.add(t.operationId);
+        const isQC =
+          t.operation.operationName.toLowerCase().includes('qc') ||
+          t.operation.operationCode.toLowerCase().includes('qc');
+        orderedOperations.push({
+          operationId: t.operationId,
+          operationName: t.operation.operationName,
+          operationCode: t.operation.operationCode,
+          sequenceOrder: t.sequenceOrder,
+          workerId: t.workerId,
+          workerName: t.worker ? `${t.worker.firstName} ${t.worker.lastName}` : undefined,
+          machineId: t.machineId,
+          isFinalQC: isQC,
         });
-        isPresent = latestAttendance?.attendanceType === 'IN';
-      }
-
-      if (!isPresent) {
-        if (!targetWorkerId) {
-          const fallbackTask = await prisma.productionTask.findFirst({
-            where: { productionOrderId: bundle.productionOrderId, workerId: { not: null } },
-          });
-          targetWorkerId = fallbackTask?.workerId || (await prisma.worker.findFirst({ where: { status: 'ACTIVE' } }))?.id;
-        }
-
-        if (targetWorkerId) {
-          const firstAssignment = await prisma.assignment.findFirst({
-            where: { workerId: targetWorkerId, status: 'ACTIVE' },
-            include: { machine: true, shift: true },
-          });
-          const firstTerminal = (await prisma.terminal.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
-          const firstShift = firstAssignment?.shift || (await prisma.shift.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
-          const targetMachine = firstAssignment?.machine || (await prisma.machine.findFirst({ where: { status: 'ACTIVE' } })) || { id: 1 };
-
-          await prisma.attendance.create({
-            data: {
-              workerId: targetWorkerId,
-              assignmentId: firstAssignment?.id || 1,
-              terminalId: firstTerminal.id,
-              machineId: targetMachine.id,
-              shiftId: firstShift.id,
-              attendanceType: 'IN',
-              tapTime: new Date(),
-            },
-          });
-
-          if (targetMachine?.id) {
-            await prisma.machine.update({
-              where: { id: targetMachine.id },
-              data: { status: 'ACTIVE' },
-            });
-          }
-
-          targetMachineId = targetMachineId || targetMachine?.id;
-          targetOperationId = targetOperationId || firstAssignment?.operationId;
-          isPresent = true;
-        }
       }
     }
 
-    // Reset worker assignment if resetting to CREATED
-    if (nextStep.status === 'CREATED') {
-      targetWorkerId = undefined;
-      targetMachineId = undefined;
-      targetOperationId = undefined;
+    // Fallback to active operations if no order tasks exist
+    if (orderedOperations.length === 0) {
+      const allDbOps = await prisma.operation.findMany({
+        where: { status: 'ACTIVE' },
+        orderBy: { displayOrder: 'asc' },
+        take: 10,
+      });
+      orderedOperations = allDbOps.map((op, idx) => ({
+        operationId: op.id,
+        operationName: op.operationName,
+        operationCode: op.operationCode,
+        sequenceOrder: idx + 1,
+        workerId: null,
+        machineId: null,
+        isFinalQC:
+          op.operationName.toLowerCase().includes('qc') ||
+          op.operationCode.toLowerCase().includes('qc'),
+      }));
     }
+
+    // Ensure the terminal operation is ALWAYS a QC Check
+    const hasQCOp = orderedOperations.some((op) => op.isFinalQC);
+    if (!hasQCOp) {
+      let qcOp = await prisma.operation.findFirst({
+        where: {
+          OR: [
+            { operationCode: 'OP-FQC' },
+            { operationCode: 'OP-QC' },
+            { operationName: { contains: 'QC', mode: 'insensitive' } },
+          ],
+        },
+      });
+      if (!qcOp) {
+        qcOp = await prisma.operation.create({
+          data: {
+            operationCode: 'OP-FQC',
+            operationName: 'Final QC Check',
+            description: 'End-of-line quality control inspection and verification',
+            standardMinuteValue: 0.5,
+            displayOrder: 99,
+            status: 'ACTIVE',
+          },
+        });
+      }
+      orderedOperations.push({
+        operationId: qcOp.id,
+        operationName: qcOp.operationName,
+        operationCode: qcOp.operationCode,
+        sequenceOrder: orderedOperations.length + 1,
+        workerId: null,
+        machineId: null,
+        isFinalQC: true,
+      });
+    } else {
+      // If QC is in the list but not at the end, reorder it to the very end
+      const qcIndex = orderedOperations.findIndex((op) => op.isFinalQC);
+      if (qcIndex !== -1 && qcIndex !== orderedOperations.length - 1) {
+        const [qcOp] = orderedOperations.splice(qcIndex, 1);
+        orderedOperations.push(qcOp);
+      }
+    }
+
+    const totalSteps = orderedOperations.length;
+    let nextStatus: any = bundle.status;
+    let nextCompletedQty = bundle.completedQuantity;
+    let targetOperationId: number | undefined = bundle.currentOperationId || undefined;
+    let targetWorkerId: number | undefined = workerId || bundle.currentWorkerId || undefined;
+    let targetMachineId: number | undefined = bundle.currentMachineId || undefined;
+    let logMsg = '';
+    let eventType = 'BUNDLE_UPDATED';
 
     // Calculate duration transparently
     const hasRealStartTime = Boolean(bundle.updatedAt);
@@ -558,17 +617,154 @@ export class IotDemoService {
     const rawDurationMinutes = Math.round((durationMs / (1000 * 60)) * 10) / 10;
     const isEstimated = !hasRealStartTime || rawDurationMinutes <= 0;
     const durationMinutes = isEstimated ? 14.5 : rawDurationMinutes;
+    const durationText = isEstimated ? `~${durationMinutes}m (simulated)` : `${durationMinutes}m`;
+
+    if (bundle.status === 'CREATED' || bundle.status === 'WAITING') {
+      // Step 1: Start bundle at the first operation
+      const step1 = orderedOperations[0];
+      const step1Task = orderTasks.find((t) => t.operationId === step1.operationId && t.workerId !== null);
+      const assignedWorkerId = workerId || step1.workerId || step1Task?.workerId;
+
+      if (!assignedWorkerId) {
+        throw new Error(
+          `Cannot start bundle: No operator is assigned to Step 1 (${step1.operationName}). Please assign an operator in Production Planning first.`
+        );
+      }
+
+      // Check attendance of assigned operator for Step 1
+      const latestAtt = await prisma.attendance.findFirst({
+        where: { workerId: assignedWorkerId },
+        orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+      });
+      if (latestAtt?.attendanceType !== 'IN') {
+        const w = step1Task?.worker || (await prisma.worker.findUnique({ where: { id: assignedWorkerId } }));
+        const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${assignedWorkerId}`;
+        throw new Error(
+          `Cannot start bundle: Assigned operator ${wName} (${step1.operationName}) is currently Absent. Please check in the operator first.`
+        );
+      }
+
+      nextStatus = 'IN_PROGRESS';
+      targetOperationId = step1.operationId;
+      targetWorkerId = assignedWorkerId;
+      targetMachineId = step1.machineId || step1Task?.machineId || bundle.currentMachineId || undefined;
+      nextCompletedQty = 0;
+      logMsg = `Bundle ${bundle.bundleNumber} Started at Step 1: ${step1.operationName} (IN USE)`;
+      eventType = 'BUNDLE_STARTED';
+    } else if (bundle.status === 'IN_PROGRESS') {
+      // Determine which step the bundle is currently at
+      const currentOpIdx = orderedOperations.findIndex((op) => op.operationId === bundle.currentOperationId);
+      const safeCurrentIdx = currentOpIdx !== -1 ? currentOpIdx : 0;
+      const nextOpIdx = safeCurrentIdx + 1;
+
+      if (nextOpIdx < totalSteps) {
+        // Advance to next operation in sequence (e.g. Step 1 -> Step 2, Step 2 -> Step 3 ... -> Final QC Check)
+        const nextOp = orderedOperations[nextOpIdx];
+        const prevOp = orderedOperations[safeCurrentIdx];
+
+        // STRICT GATE: Operator MUST be assigned to nextOp in Production Planning
+        const nextOpTask = orderTasks.find((t) => t.operationId === nextOp.operationId && t.workerId !== null);
+        let nextWorkerId = nextOpTask?.workerId || nextOp.workerId;
+
+        if (workerId && !nextWorkerId) {
+          const workerAssignment = await prisma.assignment.findFirst({
+            where: { workerId, operationId: nextOp.operationId, status: 'ACTIVE' },
+          });
+          if (workerAssignment) {
+            nextWorkerId = workerId;
+          }
+        }
+
+        if (!nextWorkerId) {
+          throw new Error(
+            `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): No operator is assigned to this operation. Please assign an operator in Production Planning first.`
+          );
+        }
+
+        // STRICT ATTENDANCE: Assigned operator MUST be Checked IN (Present)
+        const latestAtt = await prisma.attendance.findFirst({
+          where: { workerId: nextWorkerId },
+          orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+        });
+        if (latestAtt?.attendanceType !== 'IN') {
+          const w = nextOpTask?.worker || (await prisma.worker.findUnique({ where: { id: nextWorkerId } }));
+          const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${nextWorkerId}`;
+          throw new Error(
+            `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): Assigned operator ${wName} is currently Absent. Please check in the operator first.`
+          );
+        }
+
+        nextStatus = 'IN_PROGRESS';
+        targetOperationId = nextOp.operationId;
+        targetWorkerId = nextWorkerId;
+        targetMachineId = nextOp.machineId || nextOpTask?.machineId || bundle.currentMachineId || undefined;
+        nextCompletedQty = Math.round((nextOpIdx / totalSteps) * bundle.quantity);
+
+        if (nextOp.isFinalQC) {
+          logMsg = `Bundle ${bundle.bundleNumber} Completed Step ${safeCurrentIdx + 1} (${prevOp.operationName}) → Transferred to Final QC Check`;
+          eventType = 'BUNDLE_QC_TRANSFER';
+        } else {
+          logMsg = `Bundle ${bundle.bundleNumber} Completed Step ${safeCurrentIdx + 1} (${prevOp.operationName}) → Advanced to Step ${nextOpIdx + 1}: ${nextOp.operationName}`;
+          eventType = 'BUNDLE_STEP_ADVANCED';
+        }
+      } else {
+        // Final QC Check finished! Check QC inspector allocation
+        const finalOp = orderedOperations[safeCurrentIdx];
+        const finalOpTask = orderTasks.find((t) => t.operationId === finalOp.operationId && t.workerId !== null);
+        const qcStaffAlloc = await prisma.qCStaffAllocation.findFirst({
+          where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+        });
+
+        if (!finalOpTask?.workerId && !finalOp.workerId && !qcStaffAlloc && !workerId) {
+          throw new Error(
+            `Cannot complete Final QC Check: No QC Inspector is allocated to this order. Please assign a QC Inspector in Planning.`
+          );
+        }
+
+        nextStatus = 'COMPLETED';
+        targetOperationId = finalOp.operationId;
+        nextCompletedQty = bundle.quantity;
+        logMsg = `Bundle ${bundle.bundleNumber} Completed all ${totalSteps} operations (Final QC Check Passed: ${bundle.quantity}/${bundle.quantity} pcs) in ${durationText}`;
+        eventType = 'BUNDLE_COMPLETED';
+      }
+    } else if (bundle.status === 'COMPLETED') {
+      nextStatus = 'QC_COMPLETED';
+      nextCompletedQty = bundle.quantity;
+      logMsg = `Bundle ${bundle.bundleNumber} QC Inspection Verified & Closed`;
+      eventType = 'BUNDLE_QC_VERIFIED';
+    } else if (bundle.status === 'QC_COMPLETED' || (bundle.status as string) === 'CLOSED') {
+      nextStatus = 'CREATED';
+      nextCompletedQty = 0;
+      targetOperationId = orderedOperations[0]?.operationId;
+      targetWorkerId = undefined;
+      targetMachineId = undefined;
+      logMsg = `Bundle ${bundle.bundleNumber} Reset to Created (Demo Cycle)`;
+      eventType = 'BUNDLE_RESET';
+    } else if (bundle.status === 'HOLD' || (bundle.status as string) === 'REWORK') {
+      nextStatus = 'IN_PROGRESS';
+      logMsg = `Bundle ${bundle.bundleNumber} Resumed to In Progress`;
+      eventType = 'BUNDLE_STARTED';
+    }
+
+    if (nextStatus === 'CREATED') {
+      targetWorkerId = undefined;
+      targetMachineId = undefined;
+      targetOperationId = undefined;
+    }
 
     // 5. Wrap all database writes inside a single Prisma Transaction
     const result = await prisma.$transaction(async (tx) => {
       const updatedBundle = await tx.bundle.update({
         where: { id: bundleId },
         data: {
-          status: nextStep.status,
-          completedQuantity: nextStep.completedQty,
+          status: nextStatus,
+          completedQuantity: nextCompletedQty,
           currentWorkerId: targetWorkerId ?? null,
           currentMachineId: targetMachineId ?? null,
           currentOperationId: targetOperationId ?? null,
+          previousOperationId: bundle.currentOperationId ?? null,
+          qcStatus: nextStatus === 'COMPLETED' || nextStatus === 'QC_COMPLETED' ? 'PASSED' : bundle.qcStatus,
+          closedAt: nextStatus === 'COMPLETED' || nextStatus === 'QC_COMPLETED' ? new Date() : null,
         },
         include: {
           currentWorker: true,
@@ -576,6 +772,40 @@ export class IotDemoService {
           currentOperation: true,
         },
       });
+
+      // Close open stage log if any
+      const openStageLog = await tx.bundleStageLog.findFirst({
+        where: { bundleId, outTime: null },
+        orderBy: { inTime: 'desc' },
+      });
+      if (openStageLog) {
+        await tx.bundleStageLog.update({
+          where: { id: openStageLog.id },
+          data: { outTime: new Date() },
+        });
+      }
+
+      // If IN_PROGRESS, create a stage log for current operation
+      if (nextStatus === 'IN_PROGRESS' && targetOperationId) {
+        try {
+          const bundleTag =
+            (await tx.bundleTagAssignment.findFirst({ where: { bundleId } })) ||
+            (await tx.bundleTagAssignment.findFirst({}));
+          if (bundleTag?.id) {
+            await tx.bundleStageLog.create({
+              data: {
+                bundleId,
+                tagId: bundleTag.id,
+                operationId: targetOperationId,
+                operatorId: targetWorkerId || 1,
+                inTime: new Date(),
+              },
+            });
+          }
+        } catch {
+          // ignore stage log creation fallback
+        }
+      }
 
       // Sync aggregate completedQuantity to ProductionOrder
       const orderCompletedAggregate = await tx.bundle.aggregate({
@@ -592,27 +822,17 @@ export class IotDemoService {
         ? `${updatedBundle.currentWorker.firstName} ${updatedBundle.currentWorker.lastName}`
         : undefined;
 
-      const durationText = isEstimated ? `~${durationMinutes}m (simulated)` : `${durationMinutes}m`;
-      const logMsg =
-        nextStep.status === 'COMPLETED'
-          ? `Bundle ${bundle.bundleNumber} Completed (${nextStep.completedQty}/${bundle.quantity} pcs)${
-              activeWorkerName ? ` by ${activeWorkerName}` : ''
-            } in ${durationText}`
-          : nextStep.status === 'IN_PROGRESS'
-          ? `Bundle ${bundle.bundleNumber} Started by Worker ${activeWorkerName || 'Operator'} (IN USE)`
-          : `Bundle ${bundle.bundleNumber} ${nextStep.label}`;
-
       await this.writeActivity(
         'BUNDLE',
-        nextStep.status === 'COMPLETED' ? 'BUNDLE_COMPLETED' : 'BUNDLE_STARTED',
+        eventType,
         logMsg,
         {
           bundleId,
           bundleNumber: bundle.bundleNumber,
-          status: nextStep.status,
+          status: nextStatus,
           workerId: targetWorkerId,
           workerName: activeWorkerName,
-          durationMinutes: nextStep.status === 'COMPLETED' ? durationMinutes : undefined,
+          durationMinutes: nextStatus === 'COMPLETED' ? durationMinutes : undefined,
           isEstimated,
           productionOrderId: bundle.productionOrderId,
         },
@@ -660,8 +880,8 @@ export class IotDemoService {
       success: true,
       bundleId,
       bundleNumber: bundle.bundleNumber,
-      status: nextStep.status,
-      completedQuantity: nextStep.completedQty,
+      status: nextStatus,
+      completedQuantity: nextCompletedQty,
       totalQuantity: bundle.quantity,
       message: result.logMsg,
     };
@@ -705,6 +925,9 @@ export class IotDemoService {
           completedQuantity: 0,
           currentMachineId: null,
           currentWorkerId: null,
+          currentOperationId: null,
+          previousOperationId: null,
+          qcStatus: 'PENDING',
         },
       });
 
@@ -722,6 +945,9 @@ export class IotDemoService {
           completedQuantity: 0,
           currentMachineId: null,
           currentWorkerId: null,
+          currentOperationId: null,
+          previousOperationId: null,
+          qcStatus: 'PENDING',
         },
       });
 

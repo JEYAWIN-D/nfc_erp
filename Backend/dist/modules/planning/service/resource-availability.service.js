@@ -10,6 +10,10 @@ class ResourceAvailabilityService {
         return prisma_1.default.worker.findMany({
             where: {
                 status: "ACTIVE",
+                isEligibleProduction: true,
+                attendanceStatus: {
+                    notIn: ["ABSENT", "ON_LEAVE", "absent", "on_leave"],
+                },
                 assignments: {
                     none: {
                         status: "ACTIVE",
@@ -26,6 +30,12 @@ class ResourceAvailabilityService {
                 firstName: true,
                 lastName: true,
                 employeeCode: true,
+                nfcCardId: true,
+                attendanceStatus: true,
+                isEligibleProduction: true,
+                designation: true,
+                phone: true,
+                email: true,
                 departmentId: true,
                 gradeId: true,
                 grade: { select: { id: true, code: true, name: true, priority: true } },

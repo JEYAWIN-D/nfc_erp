@@ -2,7 +2,105 @@ import prisma from "../../../config/prisma";
 import { Prisma, RecordStatus } from "@prisma/client";
 import { ShiftSearchParams } from "../types/shift.types";
 
+const LEGACY_SHIFT_CODES = ["SH-A", "SH-B", "SH-C", "SH-NIGHT", "SH-24H"];
+const LEGACY_SHIFT_NAMES = [
+  "Morning Shift A",
+  "Evening Shift B",
+  "Night Shift C",
+  "General 24H Production Shift",
+  "Morning Shift",
+  "Evening Shift",
+  "Night Shift",
+];
+
 export class ShiftRepository {
+  private hasInitializedStandardShifts = false;
+
+  private async ensureStandardShifts() {
+    if (this.hasInitializedStandardShifts) return;
+    try {
+      const general = await prisma.shift.upsert({
+        where: { shiftCode: "GEN-01" },
+        update: {
+          shiftName: "General Shift",
+          status: RecordStatus.ACTIVE,
+        },
+        create: {
+          shiftCode: "GEN-01",
+          shiftName: "General Shift",
+          startTime: "09:00",
+          endTime: "17:30",
+          breakStart: "13:00",
+          breakEnd: "13:30",
+          workingHours: 8.0,
+          status: RecordStatus.ACTIVE,
+        },
+      });
+
+      await prisma.shift.upsert({
+        where: { shiftCode: "CUST-01" },
+        update: {
+          shiftName: "Custom Shift",
+          status: RecordStatus.ACTIVE,
+        },
+        create: {
+          shiftCode: "CUST-01",
+          shiftName: "Custom Shift",
+          startTime: "08:00",
+          endTime: "16:30",
+          breakStart: "12:30",
+          breakEnd: "13:00",
+          workingHours: 8.0,
+          status: RecordStatus.ACTIVE,
+        },
+      });
+
+      // Reassign all non-General and non-Custom shifts references to General Shift
+      const legacyShifts = await prisma.shift.findMany({
+        where: {
+          OR: [
+            { shiftCode: { in: LEGACY_SHIFT_CODES } },
+            { shiftName: { in: LEGACY_SHIFT_NAMES } },
+            { shiftName: { contains: "24H", mode: "insensitive" } },
+            { shiftName: { contains: "Morning", mode: "insensitive" } },
+            { shiftName: { contains: "Evening", mode: "insensitive" } },
+            { shiftName: { contains: "Night", mode: "insensitive" } },
+          ],
+        },
+        select: { id: true },
+      });
+
+      if (legacyShifts.length > 0) {
+        const legacyIds = legacyShifts.map((s) => s.id);
+        await prisma.$transaction([
+          prisma.assignment.updateMany({
+            where: { shiftId: { in: legacyIds } },
+            data: { shiftId: general.id },
+          }),
+          prisma.shiftSchedule.updateMany({
+            where: { shiftId: { in: legacyIds } },
+            data: { shiftId: general.id },
+          }),
+          prisma.shiftDowntime.updateMany({
+            where: { shiftId: { in: legacyIds } },
+            data: { shiftId: general.id },
+          }),
+          prisma.shiftAlert.updateMany({
+            where: { shiftId: { in: legacyIds } },
+            data: { shiftId: general.id },
+          }),
+          prisma.shift.updateMany({
+            where: { id: { in: legacyIds } },
+            data: { status: RecordStatus.INACTIVE },
+          }),
+        ]);
+      }
+      this.hasInitializedStandardShifts = true;
+    } catch {
+      // Non-blocking in case of transient DB connectivity
+    }
+  }
+
   async create(data: Prisma.ShiftUncheckedCreateInput) {
     return prisma.shift.create({
       data,
@@ -10,6 +108,8 @@ export class ShiftRepository {
   }
 
   async findAll(params: ShiftSearchParams) {
+    await this.ensureStandardShifts();
+
     const {
       shiftCode,
       shiftName,
@@ -23,8 +123,18 @@ export class ShiftRepository {
     const skip = (page - 1) * limit;
 
     const where: Prisma.ShiftWhereInput = {
-      ...(shiftCode && { shiftCode: { contains: shiftCode, mode: "insensitive" } }),
-      ...(shiftName && { shiftName: { contains: shiftName, mode: "insensitive" } }),
+      shiftCode: { notIn: LEGACY_SHIFT_CODES, ...(shiftCode ? { contains: shiftCode, mode: "insensitive" } : {}) },
+      shiftName: {
+        notIn: LEGACY_SHIFT_NAMES,
+        ...(shiftName ? { contains: shiftName, mode: "insensitive" } : {}),
+      },
+      OR: [
+        { shiftName: { contains: "General", mode: "insensitive" } },
+        { shiftName: { contains: "Custom", mode: "insensitive" } },
+      ],
+      NOT: [
+        { shiftName: { contains: "24H", mode: "insensitive" } },
+      ],
       ...(status && { status }),
     };
 
@@ -355,13 +465,26 @@ export class ShiftRepository {
   // ==========================================
 
   async getMonitoringDashboard(shiftId?: number, date?: Date) {
+    await this.ensureStandardShifts();
+
     const targetDate = date || new Date();
     const startOfDay = new Date(targetDate);
     startOfDay.setHours(0, 0, 0, 0);
     const endOfDay = new Date(targetDate);
     endOfDay.setHours(23, 59, 59, 999);
 
-    const shiftWhere: any = { status: RecordStatus.ACTIVE };
+    const shiftWhere: any = {
+      status: RecordStatus.ACTIVE,
+      shiftCode: { notIn: LEGACY_SHIFT_CODES },
+      shiftName: { notIn: LEGACY_SHIFT_NAMES },
+      OR: [
+        { shiftName: { contains: "General", mode: "insensitive" } },
+        { shiftName: { contains: "Custom", mode: "insensitive" } },
+      ],
+      NOT: [
+        { shiftName: { contains: "24H", mode: "insensitive" } },
+      ],
+    };
     if (shiftId) shiftWhere.id = shiftId;
 
     const [

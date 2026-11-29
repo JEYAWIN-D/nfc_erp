@@ -23,8 +23,8 @@ export function GeneralSettingsTab() {
   return (
     <div className="max-w-4xl space-y-8">
       <div>
-        <h2 className="text-xl font-bold text-white">General Settings</h2>
-        <p className="text-sm text-white/50 mt-1">Basic company information and global localization.</p>
+        <h2 className="text-xl font-bold text-foreground">General Settings</h2>
+        <p className="text-sm text-muted-foreground mt-1">Basic company information and global localization.</p>
       </div>
 
       <Form {...form}>
@@ -32,9 +32,9 @@ export function GeneralSettingsTab() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <FormField control={form.control} name="companyName" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">Company Name</FormLabel>
+                <FormLabel className="text-foreground/80">Company Name</FormLabel>
                 <FormControl>
-                  <Input className="bg-zinc-900/50 border-white/10 text-white" {...field} />
+                  <Input className="bg-muted/40 border-input text-foreground" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -42,9 +42,9 @@ export function GeneralSettingsTab() {
             
             <FormField control={form.control} name="email" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">Contact Email</FormLabel>
+                <FormLabel className="text-foreground/80">Contact Email</FormLabel>
                 <FormControl>
-                  <Input type="email" className="bg-zinc-900/50 border-white/10 text-white" {...field} />
+                  <Input type="email" className="bg-muted/40 border-input text-foreground" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -52,9 +52,9 @@ export function GeneralSettingsTab() {
 
             <FormField control={form.control} name="phone" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">Phone Number</FormLabel>
+                <FormLabel className="text-foreground/80">Phone Number</FormLabel>
                 <FormControl>
-                  <Input className="bg-zinc-900/50 border-white/10 text-white" {...field} />
+                  <Input className="bg-muted/40 border-input text-foreground" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -62,9 +62,9 @@ export function GeneralSettingsTab() {
 
             <FormField control={form.control} name="website" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">Website</FormLabel>
+                <FormLabel className="text-foreground/80">Website</FormLabel>
                 <FormControl>
-                  <Input className="bg-zinc-900/50 border-white/10 text-white" {...field} />
+                  <Input className="bg-muted/40 border-input text-foreground" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -73,21 +73,21 @@ export function GeneralSettingsTab() {
 
           <FormField control={form.control} name="address" render={({ field }) => (
             <FormItem>
-              <FormLabel className="text-white/70">Company Address</FormLabel>
+              <FormLabel className="text-foreground/80">Company Address</FormLabel>
               <FormControl>
-                <Input className="bg-zinc-900/50 border-white/10 text-white" {...field} />
+                <Input className="bg-muted/40 border-input text-foreground" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
           )} />
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-white/5">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-border">
             <FormField control={form.control} name="timezone" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">Timezone</FormLabel>
+                <FormLabel className="text-foreground/80">Timezone</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
-                    <SelectTrigger className="bg-zinc-900/50 border-white/10 text-white">
+                    <SelectTrigger className="bg-muted/40 border-input text-foreground">
                       <SelectValue placeholder="Select Timezone" />
                     </SelectTrigger>
                   </FormControl>
@@ -105,10 +105,10 @@ export function GeneralSettingsTab() {
 
             <FormField control={form.control} name="currency" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">Currency</FormLabel>
+                <FormLabel className="text-foreground/80">Currency</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
-                    <SelectTrigger className="bg-zinc-900/50 border-white/10 text-white">
+                    <SelectTrigger className="bg-muted/40 border-input text-foreground">
                       <SelectValue placeholder="Select Currency" />
                     </SelectTrigger>
                   </FormControl>
@@ -125,10 +125,10 @@ export function GeneralSettingsTab() {
 
             <FormField control={form.control} name="language" render={({ field }) => (
               <FormItem>
-                <FormLabel className="text-white/70">System Language</FormLabel>
+                <FormLabel className="text-foreground/80">System Language</FormLabel>
                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                   <FormControl>
-                    <SelectTrigger className="bg-zinc-900/50 border-white/10 text-white">
+                    <SelectTrigger className="bg-muted/40 border-input text-foreground">
                       <SelectValue placeholder="Select Language" />
                     </SelectTrigger>
                   </FormControl>

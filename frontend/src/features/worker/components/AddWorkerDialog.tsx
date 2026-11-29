@@ -147,14 +147,14 @@ export function AddWorkerDialog() {
 
   return (
     <Dialog open={store.isAddDialogOpen} onOpenChange={store.setAddDialogOpen}>
-      <DialogContent className="sm:max-w-[650px] bg-zinc-950 border-white/10 text-white max-h-[92vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-[650px] bg-card border-border text-foreground max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl font-bold">
-            <UserPlus className="w-5 h-5 text-blue-400" />
-            Add Worker / Staff
+            <UserPlus className="w-5 h-5 text-blue-500" />
+            Add Operator / Staff
           </DialogTitle>
-          <DialogDescription className="text-white/50 text-sm">
-            Register shop floor workers, supervisors, QC inspectors, technicians, or any factory personnel.
+          <DialogDescription className="text-muted-foreground text-sm">
+            Register shop floor operators, supervisors, QC inspectors, technicians, or any factory personnel.
           </DialogDescription>
         </DialogHeader>
 
@@ -332,17 +332,69 @@ export function AddWorkerDialog() {
                 name="shift"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-white/70">Assigned Shift</FormLabel>
-                    <Select onValueChange={sv(field.onChange)} value={field.value || "Morning"}>
+                    <FormLabel className="text-foreground/80">Assigned Shift</FormLabel>
+                    <Select onValueChange={sv(field.onChange)} value={field.value || "General Shift"}>
                       <FormControl>
-                        <SelectTrigger className="bg-zinc-900 border-white/10 text-white">
+                        <SelectTrigger className="bg-muted/40 border-input text-foreground">
                           <SelectValue placeholder="Select shift" />
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent>
-                        <SelectItem value="Morning">Morning Shift</SelectItem>
-                        <SelectItem value="Evening">Evening Shift</SelectItem>
-                        <SelectItem value="Night">Night Shift</SelectItem>
+                        <SelectItem value="General Shift">General Shift (09:00 - 17:30)</SelectItem>
+                        <SelectItem value="Custom Shift">Custom Shift (08:00 - 16:30)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            {/* Personal Details: Gender & Blood Group */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="gender"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-foreground/80">Gender</FormLabel>
+                    <Select onValueChange={sv(field.onChange)} value={field.value || "Female"}>
+                      <FormControl>
+                        <SelectTrigger className="bg-muted/40 border-input text-foreground">
+                          <SelectValue placeholder="Select gender" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="Female">Female</SelectItem>
+                        <SelectItem value="Male">Male</SelectItem>
+                        <SelectItem value="Other">Other</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="bloodGroup"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-foreground/80">Blood Group</FormLabel>
+                    <Select onValueChange={sv(field.onChange)} value={field.value || "O+"}>
+                      <FormControl>
+                        <SelectTrigger className="bg-muted/40 border-input text-foreground">
+                          <SelectValue placeholder="Select blood group" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="A+">A+</SelectItem>
+                        <SelectItem value="A-">A-</SelectItem>
+                        <SelectItem value="B+">B+</SelectItem>
+                        <SelectItem value="B-">B-</SelectItem>
+                        <SelectItem value="O+">O+</SelectItem>
+                        <SelectItem value="O-">O-</SelectItem>
+                        <SelectItem value="AB+">AB+</SelectItem>
+                        <SelectItem value="AB-">AB-</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -358,9 +410,9 @@ export function AddWorkerDialog() {
                 name="phone"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-white/70">Phone Number (Optional)</FormLabel>
+                    <FormLabel className="text-foreground/80">Phone Number (Optional)</FormLabel>
                     <FormControl>
-                      <Input placeholder="+91 9840000000" className="bg-zinc-900 border-white/10 text-white" {...field} />
+                      <Input placeholder="+91 9840000000" className="bg-muted/40 border-input text-foreground" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -371,9 +423,9 @@ export function AddWorkerDialog() {
                 name="email"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-white/70">Email Address (Optional)</FormLabel>
+                    <FormLabel className="text-foreground/80">Email Address (Optional)</FormLabel>
                     <FormControl>
-                      <Input placeholder="worker@factory.com" className="bg-zinc-900 border-white/10 text-white" {...field} />
+                      <Input placeholder="worker@factory.com" className="bg-muted/40 border-input text-foreground" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -381,25 +433,55 @@ export function AddWorkerDialog() {
               />
             </div>
 
-            <div className="flex justify-end gap-3 pt-4 border-t border-white/10">
+            {/* Emergency Contact Information */}
+            <div className="grid grid-cols-2 gap-4">
+              <FormField
+                control={form.control}
+                name="emergencyContactName"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-foreground/80">Emergency Contact Person</FormLabel>
+                    <FormControl>
+                      <Input placeholder="e.g. Ramesh (Spouse / Parent)" className="bg-muted/40 border-input text-foreground" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="emergencyContactPhone"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel className="text-foreground/80">Emergency Contact Phone</FormLabel>
+                    <FormControl>
+                      <Input placeholder="+91 9841112233" className="bg-muted/40 border-input text-foreground" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+
+            <div className="flex justify-end gap-3 pt-4 border-t border-border">
               <button
                 type="button"
                 onClick={() => store.setAddDialogOpen(false)}
-                className="px-4 py-2 text-sm font-medium text-white/70 hover:text-white transition-colors"
+                className="px-4 py-2 text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={createWorkerMutation.isPending}
-                className="flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-sm font-bold shadow-lg shadow-blue-500/20 transition-all disabled:opacity-50 cursor-pointer"
+                className="flex items-center gap-2 px-5 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground rounded-lg text-sm font-bold shadow-md transition-all disabled:opacity-50 cursor-pointer"
               >
                 {createWorkerMutation.isPending ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <Save className="w-4 h-4" />
                 )}
-                Register Worker
+                Register Operator
               </button>
             </div>
           </form>

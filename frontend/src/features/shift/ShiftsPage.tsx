@@ -33,7 +33,7 @@ import {
   useShiftAlerts,
   useShiftMutations,
 } from "./hooks/useShiftMonitoring";
-import { useShifts } from "./hooks/useShifts";
+import { useShifts, isAllowedShift } from "./hooks/useShifts";
 import { useShiftStore } from "./store/shift.store";
 import { ShiftTable } from "./components/ShiftTable";
 import { ShiftForm } from "./components/ShiftForm";
@@ -127,7 +127,7 @@ export default function ShiftsPage() {
   };
 
   return (
-    <div className="flex flex-col h-full bg-zinc-950 text-white overflow-y-auto p-6 space-y-6">
+    <div className="flex flex-col h-full bg-background text-foreground overflow-y-auto p-6 space-y-6">
       {/* 1. TOP HEADER & SHIFT SELECTOR */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-white/10">
         <div>
@@ -366,8 +366,10 @@ export default function ShiftsPage() {
       {activeTab === "monitoring" && (
         <div className="space-y-6">
           {/* Shift Comparison */}
-          {dashboard?.shiftComparison && dashboard.shiftComparison.length > 0 && (
-            <ShiftComparisonCard shifts={dashboard.shiftComparison} />
+          {dashboard?.shiftComparison && (
+            <ShiftComparisonCard
+              shifts={dashboard.shiftComparison.filter(isAllowedShift)}
+            />
           )}
 
           {/* Hierarchical Live Drilldown */}

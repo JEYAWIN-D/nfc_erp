@@ -13,31 +13,31 @@ export function AuditLogsTab() {
   return (
     <div className="max-w-5xl space-y-8 h-full flex flex-col pb-10">
       <div className="flex-shrink-0">
-        <h2 className="text-xl font-bold text-white">System Audit Logs</h2>
-        <p className="text-sm text-white/50 mt-1">Immutable ledger of administrative actions and system configuration changes.</p>
+        <h2 className="text-xl font-bold text-foreground">System Audit Logs</h2>
+        <p className="text-sm text-muted-foreground mt-1">Immutable ledger of administrative actions and system configuration changes.</p>
       </div>
 
-      <div className="bg-zinc-900/50 border border-white/5 rounded-xl overflow-hidden flex-1 flex flex-col">
+      <div className="bg-card border border-border rounded-xl overflow-hidden flex-1 flex flex-col shadow-xs">
         <table className="w-full text-left">
-          <thead className="bg-zinc-900 border-b border-white/5 sticky top-0">
+          <thead className="bg-muted/50 border-b border-border sticky top-0">
             <tr>
-              <th className="px-4 py-3 text-xs font-semibold text-white/40 uppercase tracking-wider">Timestamp</th>
-              <th className="px-4 py-3 text-xs font-semibold text-white/40 uppercase tracking-wider">Actor</th>
-              <th className="px-4 py-3 text-xs font-semibold text-white/40 uppercase tracking-wider">Event Action</th>
-              <th className="px-4 py-3 text-xs font-semibold text-white/40 uppercase tracking-wider">Details</th>
+              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Timestamp</th>
+              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Actor</th>
+              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Event Action</th>
+              <th className="px-4 py-3 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Details</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-white/5">
+          <tbody className="divide-y divide-border">
             {MOCK_LOGS.map((log) => (
-              <tr key={log.id} className="hover:bg-white/[0.02]">
-                <td className="px-4 py-4 text-xs font-mono text-white/50 whitespace-nowrap">
-                  {new Date(log.timestamp).toLocaleString(undefined, { 
+              <tr key={log.id} className="hover:bg-muted/30 transition-colors">
+                <td className="px-4 py-4 text-xs font-mono text-muted-foreground whitespace-nowrap">
+                  {new Date(log.timestamp).toLocaleString(undefined, {
                     month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
                   })}
                 </td>
-                <td className="px-4 py-4 text-sm font-medium text-blue-400 whitespace-nowrap">{log.user}</td>
-                <td className="px-4 py-4 text-sm font-bold text-white whitespace-nowrap">{log.action}</td>
-                <td className="px-4 py-4 text-sm text-white/70">{log.details}</td>
+                <td className="px-4 py-4 text-sm font-medium text-blue-500 whitespace-nowrap">{log.user}</td>
+                <td className="px-4 py-4 text-sm font-bold text-foreground whitespace-nowrap">{log.action}</td>
+                <td className="px-4 py-4 text-sm text-foreground/80">{log.details}</td>
               </tr>
             ))}
           </tbody>

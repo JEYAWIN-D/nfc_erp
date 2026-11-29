@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useFactoryData } from '../../factory/hooks/useFactoryData';
-import { useShifts } from '../../shift/hooks/useShifts';
+import { useShifts, isAllowedShift } from '../../shift/hooks/useShifts';
 import { useQCStaffList } from '../../qc-staff/hooks/useQCStaff';
 import { extractPlannedOrderLocations, normalizeFloorId, normalizeRoomId } from '../utils/planningQCUtils';
 import type { QCStaffAllocation } from '../../qc/types/qc.types';
@@ -112,7 +112,8 @@ export function QCStaffAllocationModal({
   operations = [],
 }: QCStaffAllocationModalProps) {
   const { data: qcStaffList = [], isLoading: loadingStaff } = useQCStaffList({ status: 'ACTIVE' });
-  const { data: shifts = [] } = useShifts();
+  const { data: rawShifts = [] } = useShifts();
+  const shifts = useMemo(() => (rawShifts || []).filter(isAllowedShift), [rawShifts]);
   const { config, allMachines = [] } = useFactoryData();
   const floors = config?.buildings?.[0]?.floors || [];
 
@@ -215,7 +216,7 @@ export function QCStaffAllocationModal({
       setResponsibilities(['INLINE_QC', 'RANDOM_BUNDLE', 'STITCHING_QUALITY']);
       setRemarks('');
     }
-  }, [isOpen, initialAllocation, selectedShiftId, locationSummary, floors, shifts]);
+  }, [isOpen, initialAllocation]);
 
   if (!isOpen) return null;
 
@@ -269,6 +270,11 @@ export function QCStaffAllocationModal({
     e.preventDefault();
     if (!qcStaffId) {
       toast.error('Please select a QC Inspector');
+      return;
+    }
+    const chosenStaff = (combinedStaffList || []).find((s: any) => Number(s.id) === Number(qcStaffId)) as any;
+    if (chosenStaff && (chosenStaff.attendanceStatus === 'ABSENT' || chosenStaff.attendanceStatus === 'ON_LEAVE' || chosenStaff.status === 'on_leave')) {
+      toast.error(`Cannot assign ${chosenStaff.name}: QC Inspector is marked ABSENT today.`);
       return;
     }
     if (responsibilities.length === 0) {
@@ -407,11 +413,14 @@ export function QCStaffAllocationModal({
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-medium focus:outline-none focus:border-purple-500"
             >
               <option value="">-- Choose QC Inspector ({combinedStaffList.length} Available) --</option>
-              {filteredStaffList.map((s: any) => (
-                <option key={s.id} value={s.id}>
-                  {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'} • [{s.unitName || 'Unit 1'}]
-                </option>
-              ))}
+              {filteredStaffList.map((s: any) => {
+                const isAbsent = s.attendanceStatus === 'ABSENT' || s.attendanceStatus === 'ON_LEAVE' || s.status === 'on_leave';
+                return (
+                  <option key={s.id} value={s.id} disabled={isAbsent}>
+                    {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'} • [{s.unitName || 'Unit 1'}]{isAbsent ? ' ⚠️ [ABSENT TODAY]' : ''}
+                  </option>
+                );
+              })}
             </select>
 
             {/* Selected Inspector Badge */}

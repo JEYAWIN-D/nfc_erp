@@ -116,7 +116,7 @@ export function ShiftForm() {
                   <FormItem>
                     <FormLabel className="text-xs text-white/70">Shift Code *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. SH-A, NIGHT-1" className="bg-zinc-900 border-zinc-800 text-xs" {...field} />
+                      <Input placeholder="e.g. CUST-02, GEN-02" className="bg-zinc-900 border-zinc-800 text-xs" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -129,7 +129,7 @@ export function ShiftForm() {
                   <FormItem>
                     <FormLabel className="text-xs text-white/70">Shift Name *</FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g. Morning Shift A" className="bg-zinc-900 border-zinc-800 text-xs" {...field} />
+                      <Input placeholder="e.g. Custom Shift 2" className="bg-zinc-900 border-zinc-800 text-xs" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

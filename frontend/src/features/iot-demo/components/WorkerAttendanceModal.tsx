@@ -55,13 +55,24 @@ export function WorkerAttendanceModal({
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
 
   React.useEffect(() => {
-    if (isOpen && Array.isArray(availableBundles) && availableBundles.length > 0 && !selectedBundleId) {
-      const firstReady = availableBundles.find((b: any) => b.status === 'CREATED') || availableBundles[0];
-      if (firstReady) {
-        setSelectedBundleId(firstReady.id);
+    if (isOpen) {
+      // Prioritize the bundle already assigned to or previously selected by this worker
+      const myActiveBundle =
+        (Array.isArray(activeBundles) && activeBundles.length > 0 ? activeBundles[0] : null) ||
+        (Array.isArray(availableBundles)
+          ? availableBundles.find((b: any) => Number(b.currentWorkerId) === Number(worker?.id))
+          : null);
+
+      if (myActiveBundle) {
+        setSelectedBundleId(myActiveBundle.id);
+      } else if (Array.isArray(availableBundles) && availableBundles.length > 0 && !selectedBundleId) {
+        const firstReady = availableBundles.find((b: any) => b.status === 'CREATED') || availableBundles[0];
+        if (firstReady) {
+          setSelectedBundleId(firstReady.id);
+        }
       }
     }
-  }, [isOpen, availableBundles, selectedBundleId]);
+  }, [isOpen, activeBundles, availableBundles, worker?.id]);
 
   if (!isOpen || !worker) return null;
 
@@ -82,7 +93,25 @@ export function WorkerAttendanceModal({
 
   const tapTimeStr = formatTime(latestAttendance?.tapTime);
 
+  const selectedBundle = (availableBundles || []).find((b: any) => b.id === selectedBundleId);
+  const isAlreadyAllocatedToMe =
+    selectedBundle &&
+    Number(selectedBundle.currentWorkerId) === Number(worker.id) &&
+    selectedBundle.status === 'IN_PROGRESS';
+  const isCompletedBundle =
+    selectedBundle &&
+    (selectedBundle.status === 'COMPLETED' || selectedBundle.status === 'QC_COMPLETED' || selectedBundle.status === 'CLOSED');
+
   const getBundleWorkerLabel = (b: any) => {
+    const isThisWorker = Number(b.currentWorkerId) === Number(worker.id);
+    if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || b.status === 'CLOSED') {
+      return '(Completed · QC Verified 100%)';
+    }
+
+    if (isThisWorker && b.status === 'IN_PROGRESS') {
+      return '(Currently In Progress with You)';
+    }
+
     // Resolve assigned worker (nested object or fallback to allWorkers list)
     const assignedWorker =
       b.currentWorker ||
@@ -99,12 +128,7 @@ export function WorkerAttendanceModal({
       return '(In Progress)';
     }
 
-    if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED') {
-      return '(Completed)';
-    }
-
-    // Bundles in ready state (unassigned) do not need the redundant "(Ready for Production)" label
-    return '';
+    return '(Ready to Allocate)';
   };
 
   const handleAction = () => {
@@ -317,11 +341,17 @@ export function WorkerAttendanceModal({
                   if (!isCheckedIn) {
                     // 1. Check IN worker first
                     onToggleAttendance(worker.id, selectedBundleId);
+                  } else if (isAlreadyAllocatedToMe) {
+                    toast.info(`Bundle ${selectedBundle.bundleNumber} is already allocated and in progress with ${name}. Tap the bundle card on the execution floor to advance operations.`);
+                    onClose();
+                  } else if (isCompletedBundle) {
+                    toast.info(`Bundle ${selectedBundle.bundleNumber} has already completed all operations.`);
+                    onClose();
                   } else if (selectedBundleId && onClaimBundle) {
                     // 2. Allocate bundle to present worker
                     onClaimBundle(selectedBundleId, worker.id);
-                    setSelectedBundleId(undefined);
-                    toast.success("Bundle allocated to present worker!");
+                    toast.success(`Bundle ${selectedBundle?.bundleNumber || selectedBundleId} allocated to ${name}`);
+                    onClose();
                   } else {
                     toast.info("Worker is already Checked IN. Select a bundle above to allocate.");
                   }
@@ -329,7 +359,11 @@ export function WorkerAttendanceModal({
                 className={cn(
                   'py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer border shadow-lg',
                   isCheckedIn
-                    ? selectedBundleId
+                    ? isAlreadyAllocatedToMe
+                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-400 ring-2 ring-emerald-400/40'
+                      : isCompletedBundle
+                      ? 'bg-zinc-800 border-zinc-700 text-zinc-300'
+                      : selectedBundleId
                       ? 'bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white border-blue-400 ring-2 ring-blue-400/40'
                       : 'bg-emerald-600/30 border-emerald-400 text-emerald-200'
                     : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-500/50 shadow-emerald-950/40'
@@ -342,8 +376,12 @@ export function WorkerAttendanceModal({
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     {!isCheckedIn
                       ? 'CHECK-IN WORKER FIRST'
-                      : selectedBundleId
-                      ? 'ALLOCATE SELECTED BUNDLE'
+                      : isAlreadyAllocatedToMe
+                      ? `✓ IN PROGRESS WITH YOU`
+                      : isCompletedBundle
+                      ? '✓ COMPLETED (QC PASSED)'
+                      : selectedBundle
+                      ? `ALLOCATE ${selectedBundle.bundleNumber}`
                       : 'PRESENT (CHECKED IN)'}
                   </>
                 )}

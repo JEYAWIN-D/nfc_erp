@@ -6,18 +6,123 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.ShiftRepository = void 0;
 const prisma_1 = __importDefault(require("../../../config/prisma"));
 const client_1 = require("@prisma/client");
+const LEGACY_SHIFT_CODES = ["SH-A", "SH-B", "SH-C", "SH-NIGHT", "SH-24H"];
+const LEGACY_SHIFT_NAMES = [
+    "Morning Shift A",
+    "Evening Shift B",
+    "Night Shift C",
+    "General 24H Production Shift",
+    "Morning Shift",
+    "Evening Shift",
+    "Night Shift",
+];
 class ShiftRepository {
+    hasInitializedStandardShifts = false;
+    async ensureStandardShifts() {
+        if (this.hasInitializedStandardShifts)
+            return;
+        try {
+            const general = await prisma_1.default.shift.upsert({
+                where: { shiftCode: "GEN-01" },
+                update: {
+                    shiftName: "General Shift",
+                    status: client_1.RecordStatus.ACTIVE,
+                },
+                create: {
+                    shiftCode: "GEN-01",
+                    shiftName: "General Shift",
+                    startTime: "09:00",
+                    endTime: "17:30",
+                    breakStart: "13:00",
+                    breakEnd: "13:30",
+                    workingHours: 8.0,
+                    status: client_1.RecordStatus.ACTIVE,
+                },
+            });
+            await prisma_1.default.shift.upsert({
+                where: { shiftCode: "CUST-01" },
+                update: {
+                    shiftName: "Custom Shift",
+                    status: client_1.RecordStatus.ACTIVE,
+                },
+                create: {
+                    shiftCode: "CUST-01",
+                    shiftName: "Custom Shift",
+                    startTime: "08:00",
+                    endTime: "16:30",
+                    breakStart: "12:30",
+                    breakEnd: "13:00",
+                    workingHours: 8.0,
+                    status: client_1.RecordStatus.ACTIVE,
+                },
+            });
+            // Reassign all non-General and non-Custom shifts references to General Shift
+            const legacyShifts = await prisma_1.default.shift.findMany({
+                where: {
+                    OR: [
+                        { shiftCode: { in: LEGACY_SHIFT_CODES } },
+                        { shiftName: { in: LEGACY_SHIFT_NAMES } },
+                        { shiftName: { contains: "24H", mode: "insensitive" } },
+                        { shiftName: { contains: "Morning", mode: "insensitive" } },
+                        { shiftName: { contains: "Evening", mode: "insensitive" } },
+                        { shiftName: { contains: "Night", mode: "insensitive" } },
+                    ],
+                },
+                select: { id: true },
+            });
+            if (legacyShifts.length > 0) {
+                const legacyIds = legacyShifts.map((s) => s.id);
+                await prisma_1.default.$transaction([
+                    prisma_1.default.assignment.updateMany({
+                        where: { shiftId: { in: legacyIds } },
+                        data: { shiftId: general.id },
+                    }),
+                    prisma_1.default.shiftSchedule.updateMany({
+                        where: { shiftId: { in: legacyIds } },
+                        data: { shiftId: general.id },
+                    }),
+                    prisma_1.default.shiftDowntime.updateMany({
+                        where: { shiftId: { in: legacyIds } },
+                        data: { shiftId: general.id },
+                    }),
+                    prisma_1.default.shiftAlert.updateMany({
+                        where: { shiftId: { in: legacyIds } },
+                        data: { shiftId: general.id },
+                    }),
+                    prisma_1.default.shift.updateMany({
+                        where: { id: { in: legacyIds } },
+                        data: { status: client_1.RecordStatus.INACTIVE },
+                    }),
+                ]);
+            }
+            this.hasInitializedStandardShifts = true;
+        }
+        catch {
+            // Non-blocking in case of transient DB connectivity
+        }
+    }
     async create(data) {
         return prisma_1.default.shift.create({
             data,
         });
     }
     async findAll(params) {
+        await this.ensureStandardShifts();
         const { shiftCode, shiftName, status, page = 1, limit = 50, sortBy = "createdAt", sortOrder = "desc", } = params;
         const skip = (page - 1) * limit;
         const where = {
-            ...(shiftCode && { shiftCode: { contains: shiftCode, mode: "insensitive" } }),
-            ...(shiftName && { shiftName: { contains: shiftName, mode: "insensitive" } }),
+            shiftCode: { notIn: LEGACY_SHIFT_CODES, ...(shiftCode ? { contains: shiftCode, mode: "insensitive" } : {}) },
+            shiftName: {
+                notIn: LEGACY_SHIFT_NAMES,
+                ...(shiftName ? { contains: shiftName, mode: "insensitive" } : {}),
+            },
+            OR: [
+                { shiftName: { contains: "General", mode: "insensitive" } },
+                { shiftName: { contains: "Custom", mode: "insensitive" } },
+            ],
+            NOT: [
+                { shiftName: { contains: "24H", mode: "insensitive" } },
+            ],
             ...(status && { status }),
         };
         const [total, data] = await Promise.all([
@@ -315,12 +420,24 @@ class ShiftRepository {
     // SHIFT MONITORING & REPORTING QUERIES
     // ==========================================
     async getMonitoringDashboard(shiftId, date) {
+        await this.ensureStandardShifts();
         const targetDate = date || new Date();
         const startOfDay = new Date(targetDate);
         startOfDay.setHours(0, 0, 0, 0);
         const endOfDay = new Date(targetDate);
         endOfDay.setHours(23, 59, 59, 999);
-        const shiftWhere = { status: client_1.RecordStatus.ACTIVE };
+        const shiftWhere = {
+            status: client_1.RecordStatus.ACTIVE,
+            shiftCode: { notIn: LEGACY_SHIFT_CODES },
+            shiftName: { notIn: LEGACY_SHIFT_NAMES },
+            OR: [
+                { shiftName: { contains: "General", mode: "insensitive" } },
+                { shiftName: { contains: "Custom", mode: "insensitive" } },
+            ],
+            NOT: [
+                { shiftName: { contains: "24H", mode: "insensitive" } },
+            ],
+        };
         if (shiftId)
             shiftWhere.id = shiftId;
         const [shifts, allMachines, activeAssignments, todayAttendances, activeOrders, todayDowntimes, activeAlerts, todayQCDefects, todayTasks,] = await Promise.all([

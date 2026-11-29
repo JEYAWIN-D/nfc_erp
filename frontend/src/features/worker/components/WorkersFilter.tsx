@@ -13,16 +13,16 @@ export function WorkersFilter() {
   const store = useWorkerStore();
 
   return (
-    <div className="flex flex-col md:flex-row items-start md:items-center gap-4 px-4 sm:px-6 py-4 border-b border-white/[0.05] bg-zinc-950 flex-shrink-0">
+    <div className="flex flex-col md:flex-row items-start md:items-center gap-4 px-4 sm:px-6 py-4 border-b border-border bg-card flex-shrink-0">
       
       {/* Search */}
       <div className="relative w-full md:w-80">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
         <Input
-          placeholder="Search worker by name or code..."
+          placeholder="Search operator by name or code..."
           value={store.searchQuery}
           onChange={(e) => store.setSearchQuery(e.target.value)}
-          className="pl-9 bg-zinc-900/50 border-white/10 text-white placeholder:text-white/30 h-10 w-full"
+          className="pl-9 bg-muted/40 border-input text-foreground placeholder:text-muted-foreground h-10 w-full"
         />
       </div>
 
@@ -31,8 +31,8 @@ export function WorkersFilter() {
         
         {/* Role / Designation Filter */}
         <Select value={store.designationFilter} onValueChange={(v) => store.setDesignationFilter(v || 'all')}>
-          <SelectTrigger className="w-[160px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Role:</span>
+          <SelectTrigger className="w-[160px] bg-muted/40 border-input h-10 text-sm text-foreground">
+            <span className="text-muted-foreground mr-1">Role:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
@@ -48,8 +48,8 @@ export function WorkersFilter() {
         </Select>
 
         <Select value={store.departmentFilter} onValueChange={(v) => store.setDepartmentFilter(v || 'all')}>
-          <SelectTrigger className="w-[170px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Department:</span>
+          <SelectTrigger className="w-[170px] bg-muted/40 border-input h-10 text-sm text-foreground">
+            <span className="text-muted-foreground mr-1">Department:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
@@ -65,8 +65,8 @@ export function WorkersFilter() {
         </Select>
 
         <Select value={store.gradeFilter} onValueChange={(v) => store.setGradeFilter(v || 'all')}>
-          <SelectTrigger className="w-[140px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Grade:</span>
+          <SelectTrigger className="w-[140px] bg-muted/40 border-input h-10 text-sm text-foreground">
+            <span className="text-muted-foreground mr-1">Grade:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
@@ -79,8 +79,8 @@ export function WorkersFilter() {
         </Select>
 
         <Select value={store.statusFilter} onValueChange={(v) => store.setStatusFilter(v || 'all')}>
-          <SelectTrigger className="w-[150px] bg-zinc-900/50 border-white/10 h-10 text-sm">
-            <span className="text-white/40 mr-1">Status:</span>
+          <SelectTrigger className="w-[150px] bg-muted/40 border-input h-10 text-sm text-foreground">
+            <span className="text-muted-foreground mr-1">Status:</span>
             <SelectValue placeholder="All" />
           </SelectTrigger>
           <SelectContent>
@@ -93,7 +93,7 @@ export function WorkersFilter() {
 
         <button
           onClick={store.resetFilters}
-          className="flex items-center gap-2 px-3 py-2 text-sm text-white/50 hover:text-white transition-colors h-10 rounded-md hover:bg-white/5 whitespace-nowrap"
+          className="flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors h-10 rounded-md hover:bg-muted whitespace-nowrap cursor-pointer"
         >
           <RotateCcw className="w-4 h-4" />
           Reset Filters

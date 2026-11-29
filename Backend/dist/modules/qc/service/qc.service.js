@@ -75,7 +75,53 @@ class QCService {
         if (filters.floorId) {
             where.floorId = Number(filters.floorId);
         }
-        return this.repo.findAllocations(where);
+        const allocations = await this.repo.findAllocations(where);
+        // Enrich qcStaff with worker attendance status
+        const nfcCardIds = allocations
+            .map((a) => a.qcStaff?.nfcCardId)
+            .filter((id) => Boolean(id));
+        const staffIds = allocations
+            .map((a) => a.qcStaff?.staffId)
+            .filter((id) => Boolean(id));
+        const workers = await prisma_1.default.worker.findMany({
+            where: {
+                OR: [
+                    { nfcCardId: { in: nfcCardIds } },
+                    { employeeCode: { in: staffIds } },
+                ],
+            },
+            select: {
+                id: true,
+                employeeCode: true,
+                nfcCardId: true,
+                firstName: true,
+                lastName: true,
+                attendanceStatus: true,
+                isEligibleProduction: true,
+            },
+        });
+        const workerMap = new Map();
+        for (const w of workers) {
+            if (w.nfcCardId)
+                workerMap.set(w.nfcCardId.toLowerCase(), w);
+            if (w.employeeCode)
+                workerMap.set(w.employeeCode.toLowerCase(), w);
+        }
+        return allocations.map((a) => {
+            const qcStaff = a.qcStaff;
+            if (qcStaff) {
+                const match = (qcStaff.nfcCardId && workerMap.get(qcStaff.nfcCardId.toLowerCase())) ||
+                    (qcStaff.staffId && workerMap.get(qcStaff.staffId.toLowerCase()));
+                if (match) {
+                    qcStaff.attendanceStatus = match.attendanceStatus;
+                    qcStaff.isEligibleProduction = match.isEligibleProduction;
+                    if (match.firstName) {
+                        qcStaff.name = `${match.firstName} ${match.lastName || ''}`.trim();
+                    }
+                }
+            }
+            return a;
+        });
     }
     async getAllocationById(id) {
         const allocation = await this.repo.findAllocationById(id);

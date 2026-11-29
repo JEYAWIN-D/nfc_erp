@@ -1,3 +1,28 @@
+import dns from "node:dns";
+
+// Resilient public DNS fallback for cloud/Neon database connections when local hotspot DNS refuses queries
+try {
+  dns.setServers(["8.8.8.8", "1.1.1.1"]);
+  const origLookup = dns.lookup;
+  dns.lookup = function (hostname: any, options: any, callback: any) {
+    const cb = typeof options === "function" ? options : callback;
+    const opt = typeof options === "object" ? options : {};
+    dns.resolve4(hostname, (err, addrs) => {
+      if (!err && addrs && addrs.length > 0) {
+        if (opt && opt.all) {
+          cb(null, addrs.map((a) => ({ address: a, family: 4 })));
+        } else {
+          cb(null, addrs[0], 4);
+        }
+      } else {
+        origLookup(hostname, options, cb);
+      }
+    });
+  } as any;
+} catch {
+  // Ignore fallback if in restricted env
+}
+
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";

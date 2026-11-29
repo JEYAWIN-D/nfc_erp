@@ -21,6 +21,24 @@ export class OperationService {
   }
 
   async getAll(params: any) {
+    try {
+      const existingQC = await this.repository.findByCode("OP-FQC");
+      if (!existingQC) {
+        const qcByName = await this.repository.findByName("Final QC Check");
+        if (!qcByName) {
+          await this.repository.create({
+            operationCode: "OP-FQC",
+            operationName: "Final QC Check",
+            description: "End-of-line final quality control inspection and verification",
+            standardMinuteValue: 0.5,
+            displayOrder: 99,
+            status: "ACTIVE",
+          });
+        }
+      }
+    } catch {
+      // ignore auto-seed error
+    }
     return await this.repository.findAll(params as OperationSearchParams);
   }
 

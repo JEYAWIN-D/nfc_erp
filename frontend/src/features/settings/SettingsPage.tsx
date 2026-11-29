@@ -20,13 +20,13 @@ export default function SettingsPage() {
   const store = useSettingsStore();
 
   return (
-    <div className="h-full flex flex-col bg-zinc-950 overflow-hidden">
+    <div className="h-full flex flex-col bg-background text-foreground overflow-hidden">
       <SettingsHeader />
       
       <div className="flex-1 flex overflow-hidden">
         <SettingsSidebar />
         
-        <div className="flex-1 flex flex-col bg-zinc-950 overflow-hidden relative">
+        <div className="flex-1 flex flex-col bg-background text-foreground overflow-hidden relative">
           <div className="flex-1 overflow-y-auto custom-scrollbar p-6 md:p-10">
             <AnimatePresence mode="wait">
               <motion.div
