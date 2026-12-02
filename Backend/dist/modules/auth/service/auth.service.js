@@ -7,7 +7,8 @@ exports.authService = void 0;
 const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const prisma_1 = __importDefault(require("../../../config/prisma"));
-const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
+const env_1 = require("../../../config/env");
+const JWT_SECRET = (0, env_1.getJwtSecret)();
 exports.authService = {
     async register(data) {
         const existing = await prisma_1.default.user.findUnique({ where: { email: data.email } });

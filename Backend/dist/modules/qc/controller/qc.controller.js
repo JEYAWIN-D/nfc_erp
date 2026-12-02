@@ -28,6 +28,9 @@ class QCController {
     async getAllocationById(req, res, next) {
         try {
             const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ success: false, message: 'Invalid allocation ID' });
+            }
             const result = await qcService.getAllocationById(id);
             res.json({ success: true, data: result });
         }
@@ -38,6 +41,9 @@ class QCController {
     async updateAllocation(req, res, next) {
         try {
             const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ success: false, message: 'Invalid allocation ID' });
+            }
             const result = await qcService.updateAllocation(id, req.body);
             res.json({ success: true, data: result });
         }
@@ -68,6 +74,9 @@ class QCController {
     async deleteAllocation(req, res, next) {
         try {
             const id = Number(req.params.id);
+            if (!Number.isInteger(id) || id <= 0) {
+                return res.status(400).json({ success: false, message: 'Invalid allocation ID' });
+            }
             const reason = req.body.reason || 'Allocation removed by supervisor';
             const result = await qcService.deleteAllocation(id, reason);
             res.json({ success: true, data: result });
@@ -79,6 +88,9 @@ class QCController {
     async getAllocationHistory(req, res, next) {
         try {
             const orderId = Number(req.params.productionOrderId);
+            if (!Number.isInteger(orderId) || orderId <= 0) {
+                return res.status(400).json({ success: false, message: 'Invalid production order ID' });
+            }
             const result = await qcService.getAllocationHistory(orderId);
             res.json({ success: true, data: result });
         }

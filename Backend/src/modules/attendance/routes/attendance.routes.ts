@@ -7,7 +7,9 @@ const attendanceController = new AttendanceController();
 
 // Edge device NFC tap endpoint (public / terminal ingress)
 router.post("/tap", attendanceController.tapAttendance);
-router.post("/manual", attendanceController.recordManualAttendance);
+
+// Management & manual endpoints (authenticated)
+router.post("/manual", requireAuth, attendanceController.recordManualAttendance);
 
 // Management endpoints (authenticated)
 router.get("/", requireAuth, attendanceController.getAllAttendances);

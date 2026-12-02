@@ -24,7 +24,7 @@ app.use(helmet());
 app.use(compression());
 app.use(morgan("dev"));
 
-app.use(express.json());
+app.use(express.json({ limit: "1mb" }));
 
 // Standard health probe for uptime monitors and load balancers
 app.get("/health", (_req, res) => {
@@ -77,12 +77,15 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
     });
   }
 
+  const status = err.status || 500;
+  const isProd = process.env.NODE_ENV === "production";
+  const safeMessage = isProd && status >= 500 ? "Internal Server Error" : (err.message || "Internal Server Error");
   console.error("Global Error:", err.message || err);
-  return res.status(err.status || 500).json({ 
-    success: false, 
-    error: err.message || "Internal Server Error",
-    message: err.message || "Internal Server Error", 
-    errors: err.errors 
+  return res.status(status).json({
+    success: false,
+    error: safeMessage,
+    message: safeMessage,
+    ...(isProd && status >= 500 ? {} : { errors: err.errors })
   });
 });
 

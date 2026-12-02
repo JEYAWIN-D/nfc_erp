@@ -487,7 +487,7 @@ export default function IotDemoPage() {
       </div>
 
       {/* ── Main Workspace ── */}
-      <div className="flex-1 flex overflow-hidden p-6 gap-6">
+      <div className="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden p-4 sm:p-6 gap-4 sm:gap-6">
         {/* Left Column: Operations Filter + Workers + Machines + Bundles */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden space-y-4">
           {/* Operation Step Filter Pills */}
@@ -800,7 +800,7 @@ export default function IotDemoPage() {
         </div>
 
         {/* Right Column: Live Event Activity Log Stream */}
-        <div className="w-80 sm:w-96 shrink-0 h-full overflow-hidden">
+        <div className="w-full lg:w-80 xl:w-96 shrink-0 h-96 lg:h-full overflow-hidden">
           <DemoActivityLog />
         </div>
       </div>

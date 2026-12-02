@@ -20,3 +20,19 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+const INSECURE_PLACEHOLDERS = new Set([
+  "your_jwt_secret_key_here",
+  "nfc_super_secret_key_2026",
+]);
+
+export function getJwtSecret(): string {
+  const secret = process.env.JWT_SECRET;
+  if (process.env.NODE_ENV === "production") {
+    if (!secret || secret.length < 16 || INSECURE_PLACEHOLDERS.has(secret)) {
+      throw new Error("FATAL: A strong JWT_SECRET (>= 16 chars) must be configured in production.");
+    }
+    return secret;
+  }
+  return secret || "nfc_super_secret_key_2026";
+}

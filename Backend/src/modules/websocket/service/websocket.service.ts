@@ -7,11 +7,23 @@ export class WebSocketService {
   private io: SocketIOServer | null = null;
 
   init(server: HttpServer) {
+    const allowedOrigins = [
+      "http://localhost:5173",
+      "http://localhost:5174",
+      "http://localhost:5175",
+      "http://localhost:5176",
+      "https://nfc-seven-psi.vercel.app",
+      ...(process.env.CORS_ORIGIN
+        ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim()).filter(Boolean)
+        : []),
+    ];
+
     this.io = new SocketIOServer(server, {
       cors: {
-        origin: "*", // Configure based on frontend host later
-        methods: ["GET", "POST"]
-      }
+        origin: allowedOrigins,
+        methods: ["GET", "POST"],
+        credentials: true,
+      },
     });
 
     initSocketHandlers(this.io);

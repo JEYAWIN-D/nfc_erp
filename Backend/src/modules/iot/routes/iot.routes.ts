@@ -34,15 +34,15 @@ router.post('/simulate/nfc-tap', requireAuth, iotMonitoringController.simulateNf
 router.post('/simulate/bundle-scan', requireAuth, iotMonitoringController.simulateBundleScan.bind(iotMonitoringController));
 
 // ==========================================
-// 4. LEGACY / DEMO ENDPOINTS
+// 4. FLOOR EXECUTION / DEMO ENDPOINTS (Authenticated)
 // ==========================================
-router.get('/demo-data/:machineId', ctrl.getDemoData.bind(ctrl));
-router.post('/demo-scan/:machineId', ctrl.simulateDemoScan.bind(ctrl));
-router.get('/demo/context', iotDemoController.getContext.bind(iotDemoController));
-router.post('/demo/worker/toggle', iotDemoController.toggleWorker.bind(iotDemoController));
-router.post('/demo/machine/toggle', iotDemoController.toggleMachine.bind(iotDemoController));
-router.post('/demo/bundle/advance', iotDemoController.advanceBundle.bind(iotDemoController));
-router.post('/demo/reset', iotDemoController.resetDemo.bind(iotDemoController));
-router.get('/demo/logs', iotDemoController.getActivityLogs.bind(iotDemoController));
+router.get('/demo-data/:machineId', requireAuth, ctrl.getDemoData.bind(ctrl));
+router.post('/demo-scan/:machineId', requireAuth, ctrl.simulateDemoScan.bind(ctrl));
+router.get('/demo/context', requireAuth, iotDemoController.getContext.bind(iotDemoController));
+router.post('/demo/worker/toggle', requireAuth, iotDemoController.toggleWorker.bind(iotDemoController));
+router.post('/demo/machine/toggle', requireAuth, iotDemoController.toggleMachine.bind(iotDemoController));
+router.post('/demo/bundle/advance', requireAuth, iotDemoController.advanceBundle.bind(iotDemoController));
+router.post('/demo/reset', requireAuth, iotDemoController.resetDemo.bind(iotDemoController));
+router.get('/demo/logs', requireAuth, iotDemoController.getActivityLogs.bind(iotDemoController));
 
 export default router;

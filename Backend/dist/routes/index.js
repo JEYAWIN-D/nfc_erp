@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
+const express_rate_limit_1 = __importDefault(require("express-rate-limit"));
 const department_routes_1 = __importDefault(require("../modules/department/routes/department.routes"));
 const worker_routes_1 = __importDefault(require("../modules/worker/routes/worker.routes"));
 const machine_routes_1 = __importDefault(require("../modules/machine/routes/machine.routes"));
@@ -32,11 +33,20 @@ const auth_middleware_1 = require("../middleware/auth.middleware");
 const prisma_1 = __importDefault(require("../config/prisma"));
 const router = (0, express_1.Router)();
 const publicQcCtrl = new qc_controller_1.QCController();
+const edgeIngressLimiter = (0, express_rate_limit_1.default)({
+    windowMs: 60 * 1000,
+    max: process.env.NODE_ENV === "test" ? 5000 : 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { success: false, message: "Too many hardware ingress requests, please try again later." },
+});
 // Public routes & Edge Hardware Ingress
 router.use("/auth", auth_routes_1.default);
+router.post("/iot/tap", edgeIngressLimiter);
 router.use("/iot", iot_routes_1.default); // Terminals and hardware tap pipeline
-router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT QC tap endpoint
+router.post("/qc/tap", edgeIngressLimiter, publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT QC tap endpoint
 router.use("/terminals", terminal_routes_1.default); // Self-protected: /heartbeat is public edge ingress; CRUD is requireAuth
+router.post("/attendance/tap", edgeIngressLimiter);
 router.use("/attendance", attendance_routes_1.default); // Self-protected: /tap is public NFC edge ingress; reporting is requireAuth
 // Protected routes (require valid JWT Bearer token)
 router.use(auth_middleware_1.requireAuth);

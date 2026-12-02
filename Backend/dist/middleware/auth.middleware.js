@@ -5,7 +5,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.requireRole = exports.requireAuth = void 0;
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
-const JWT_SECRET = process.env.JWT_SECRET || "nfc_super_secret_key_2026";
+const env_1 = require("../config/env");
+const JWT_SECRET = (0, env_1.getJwtSecret)();
 const requireAuth = (req, res, next) => {
     const authHeader = req.headers.authorization || req.headers["x-authorization"];
     if (!authHeader || !authHeader.startsWith("Bearer ")) {

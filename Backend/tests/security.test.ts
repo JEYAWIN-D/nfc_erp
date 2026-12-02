@@ -126,6 +126,39 @@ describe("Stage 3: Cybersecurity & OWASP Vulnerability Verification Suite", () =
       expect(res.status).toBe(401);
       expect(res.body.success).toBe(false);
     });
+
+    it("TC-SEC-13 (AUD-001): Blocks unauthenticated and non-admin access to POST /api/v1/auth/register", async () => {
+      const unauthRes = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ email: "rogue@factory.com", password: "Password123!", name: "Rogue", role: "ADMIN" });
+      expect(unauthRes.status).toBe(401);
+
+      const workerRes = await request(app)
+        .post("/api/v1/auth/register")
+        .set("Authorization", `Bearer ${validWorkerToken}`)
+        .send({ email: "rogue@factory.com", password: "Password123!", name: "Rogue", role: "ADMIN" });
+      expect(workerRes.status).toBe(403);
+    });
+
+    it("TC-SEC-14 (AUD-003): Blocks unauthenticated access to floor demo reset and manual attendance", async () => {
+      const demoRes = await request(app)
+        .post("/api/v1/iot/demo/reset")
+        .send({});
+      expect(demoRes.status).toBe(401);
+
+      const manualAttRes = await request(app)
+        .post("/api/v1/attendance/manual")
+        .send({ workerId: 1 });
+      expect(manualAttRes.status).toBe(401);
+    });
+
+    it("TC-SEC-15 (AUD-007): Returns 400 Bad Request for non-numeric QC allocation ID", async () => {
+      const res = await request(app)
+        .get("/api/v1/qc/allocations/abc")
+        .set("Authorization", `Bearer ${validAdminToken}`);
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
   });
 });
 

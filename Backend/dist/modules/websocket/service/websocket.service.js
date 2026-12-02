@@ -7,11 +7,22 @@ const socket_1 = require("../socket");
 class WebSocketService {
     io = null;
     init(server) {
+        const allowedOrigins = [
+            "http://localhost:5173",
+            "http://localhost:5174",
+            "http://localhost:5175",
+            "http://localhost:5176",
+            "https://nfc-seven-psi.vercel.app",
+            ...(process.env.CORS_ORIGIN
+                ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim()).filter(Boolean)
+                : []),
+        ];
         this.io = new socket_io_1.Server(server, {
             cors: {
-                origin: "*", // Configure based on frontend host later
-                methods: ["GET", "POST"]
-            }
+                origin: allowedOrigins,
+                methods: ["GET", "POST"],
+                credentials: true,
+            },
         });
         (0, socket_1.initSocketHandlers)(this.io);
         console.log("WebSocket Server initialized.");

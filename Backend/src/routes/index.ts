@@ -1,4 +1,5 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 
 import departmentRoutes from "../modules/department/routes/department.routes";
 import workerRoutes from "../modules/worker/routes/worker.routes";
@@ -31,11 +32,21 @@ import prisma from "../config/prisma";
 const router = Router();
 const publicQcCtrl = new QCController();
 
+const edgeIngressLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: process.env.NODE_ENV === "test" ? 5000 : 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "Too many hardware ingress requests, please try again later." },
+});
+
 // Public routes & Edge Hardware Ingress
 router.use("/auth", authRoutes);
+router.post("/iot/tap", edgeIngressLimiter);
 router.use("/iot", iotRoutes); // Terminals and hardware tap pipeline
-router.post("/qc/tap", publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT QC tap endpoint
+router.post("/qc/tap", edgeIngressLimiter, publicQcCtrl.handleTap.bind(publicQcCtrl)); // Public IoT QC tap endpoint
 router.use("/terminals", terminalRoutes); // Self-protected: /heartbeat is public edge ingress; CRUD is requireAuth
+router.post("/attendance/tap", edgeIngressLimiter);
 router.use("/attendance", attendanceRoutes); // Self-protected: /tap is public NFC edge ingress; reporting is requireAuth
 
 // Protected routes (require valid JWT Bearer token)
