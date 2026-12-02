@@ -178,6 +178,13 @@ export default function IotDemoPage() {
     toggleWorker(workerId, {
       onSuccess: (res: any) => {
         setTogglingWorkerId(null);
+        setTimeout(() => {
+          setOptimisticAttendanceMap(prev => {
+            const next = { ...prev };
+            delete next[workerId];
+            return next;
+          });
+        }, 500);
         toast.success(res.message || 'Worker presence updated');
       },
       onError: (err: any) => {
@@ -814,10 +821,10 @@ export default function IotDemoPage() {
           const workerOpId = workerTask?.operationId;
           const firstOpId = (operations || [])[0]?.id;
 
-          // Only show bundles that are available (CREATED/WAITING) at THIS worker's assigned step
+          // Show bundles at THIS worker's assigned step (available + in-progress with staff name visible)
           return bundleList
             .filter((b: any) => {
-              if (b.status !== 'CREATED' && b.status !== 'WAITING') return false;
+              if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || b.status === 'CLOSED') return false;
               if (!workerOpId) return false;
               if (b.currentOperationId) {
                 return Number(b.currentOperationId) === Number(workerOpId);

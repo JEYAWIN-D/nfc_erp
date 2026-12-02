@@ -22,12 +22,14 @@ export function useIotDemo() {
     }
   }, [urlOrderId]);
 
-  // 1. Order Workflow Context Query
+  // 1. Order Workflow Context Query (auto-syncs every 3s + on WebSocket events)
   const contextQuery = useQuery({
     queryKey: ['iot-demo-context', selectedOrderId],
     queryFn: () => strategy.getContext(selectedOrderId ?? undefined),
     staleTime: 0,
     refetchOnMount: true,
+    refetchOnWindowFocus: true,
+    refetchInterval: 3000,
   });
 
   // Automatically select active/newly created order if none selected or stale ID
@@ -51,14 +53,17 @@ export function useIotDemo() {
   const attendancesQuery = useQuery({
     queryKey: ['attendances'],
     queryFn: attendanceService.getTodayAttendances,
-    staleTime: 5000,
+    staleTime: 0,
+    refetchInterval: 3000,
+    refetchOnWindowFocus: true,
   });
 
   // 3. Activity Logs Query
   const logsQuery = useQuery({
     queryKey: ['iot-demo-logs'],
     queryFn: () => strategy.getLogs(),
-    staleTime: 5000,
+    staleTime: 0,
+    refetchInterval: 3000,
   });
 
   useEffect(() => {
@@ -74,15 +79,23 @@ export function useIotDemo() {
     const invalidateAll = () => {
       queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
       queryClient.invalidateQueries({ queryKey: ['attendances'] });
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-logs'] });
       queryClient.invalidateQueries({ queryKey: ['machines'] });
       queryClient.invalidateQueries({ queryKey: ['bundles'] });
       queryClient.invalidateQueries({ queryKey: ['workers'] });
       queryClient.invalidateQueries({ queryKey: ['planning'] });
+      queryClient.refetchQueries({ queryKey: ['iot-demo-context'] });
+      queryClient.refetchQueries({ queryKey: ['attendances'] });
     };
 
     socket.on('attendance.updated', invalidateAll);
+    socket.on('attendance.in', invalidateAll);
+    socket.on('attendance.out', invalidateAll);
     socket.on('machine.updated', invalidateAll);
     socket.on('bundle.updated', invalidateAll);
+    socket.on('bundle.started', invalidateAll);
+    socket.on('bundle.completed', invalidateAll);
+    socket.on('iot.bundle.scanned', invalidateAll);
     socket.on('dashboard.refresh', invalidateAll);
 
     const handleLog = (entry: DemoActivityLog) => {
@@ -92,29 +105,42 @@ export function useIotDemo() {
 
     return () => {
       socket.off('attendance.updated', invalidateAll);
+      socket.off('attendance.in', invalidateAll);
+      socket.off('attendance.out', invalidateAll);
       socket.off('machine.updated', invalidateAll);
       socket.off('bundle.updated', invalidateAll);
+      socket.off('bundle.started', invalidateAll);
+      socket.off('bundle.completed', invalidateAll);
+      socket.off('iot.bundle.scanned', invalidateAll);
       socket.off('dashboard.refresh', invalidateAll);
       socket.off('iot.demo.log', handleLog);
     };
   }, [queryClient, addLog]);
 
   // Synchronize all dependent modules across the ERP
-  const invalidateAllModules = () => {
-    queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-    queryClient.invalidateQueries({ queryKey: ['attendances'] });
-    queryClient.invalidateQueries({ queryKey: ['machines'] });
-    queryClient.invalidateQueries({ queryKey: ['workers'] });
-    queryClient.invalidateQueries({ queryKey: ['bundles'] });
-    queryClient.invalidateQueries({ queryKey: ['assignments'] });
-    queryClient.invalidateQueries({ queryKey: ['production-orders'] });
-    queryClient.invalidateQueries({ queryKey: ['planning'] });
-    queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-    queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-    queryClient.invalidateQueries({ queryKey: ['tags'] });
-    queryClient.invalidateQueries({ queryKey: ['stage-logs'] });
-    queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
-    queryClient.invalidateQueries({ queryKey: ['qc'] });
+  const invalidateAllModules = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] }),
+      queryClient.invalidateQueries({ queryKey: ['attendances'] }),
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-logs'] }),
+      queryClient.invalidateQueries({ queryKey: ['machines'] }),
+      queryClient.invalidateQueries({ queryKey: ['workers'] }),
+      queryClient.invalidateQueries({ queryKey: ['bundles'] }),
+      queryClient.invalidateQueries({ queryKey: ['assignments'] }),
+      queryClient.invalidateQueries({ queryKey: ['production-orders'] }),
+      queryClient.invalidateQueries({ queryKey: ['planning'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] }),
+      queryClient.invalidateQueries({ queryKey: ['tags'] }),
+      queryClient.invalidateQueries({ queryKey: ['stage-logs'] }),
+      queryClient.invalidateQueries({ queryKey: ['qc-checks'] }),
+      queryClient.invalidateQueries({ queryKey: ['qc'] }),
+    ]);
+    await Promise.all([
+      queryClient.refetchQueries({ queryKey: ['iot-demo-context'] }),
+      queryClient.refetchQueries({ queryKey: ['attendances'] }),
+      queryClient.refetchQueries({ queryKey: ['iot-demo-logs'] }),
+    ]);
     import('@/features/machine/store/machine.store').then(m => {
       m.useMachineStore.getState().triggerRefresh();
     });

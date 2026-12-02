@@ -67,8 +67,7 @@ export function WorkerAttendanceModal({
     if (myActiveBundle) {
       setSelectedBundleId(myActiveBundle.id);
     } else if (Array.isArray(availableBundles) && availableBundles.length > 0) {
-      const firstReady =
-        availableBundles.find((b: any) => b.status === 'CREATED' || b.status === 'WAITING') || availableBundles[0];
+      const firstReady = availableBundles.find((b: any) => b.status === 'CREATED' || b.status === 'WAITING');
       setSelectedBundleId(firstReady?.id);
     } else {
       setSelectedBundleId(undefined);
@@ -315,7 +314,7 @@ export function WorkerAttendanceModal({
                     <Layers className="w-3.5 h-3.5 text-emerald-400" /> Available Bundles ({operationName || 'Current Step'}):
                   </span>
                   <span className="text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
-                    {availableBundles.length} READY
+                    {availableBundles.filter((b: any) => b.status === 'CREATED' || b.status === 'WAITING').length} READY
                   </span>
                 </label>
                 {availableBundles.length > 0 ? (
@@ -327,8 +326,10 @@ export function WorkerAttendanceModal({
                     <option value="">-- Choose Available Bundle --</option>
                     {availableBundles.map((b: any) => {
                       const statusLabel = getBundleWorkerLabel(b);
+                      const isInUseByOther =
+                        b.status === 'IN_PROGRESS' && Number(b.currentWorkerId) !== Number(worker.id);
                       return (
-                        <option key={b.id} value={b.id}>
+                        <option key={b.id} value={b.id} disabled={isInUseByOther}>
                           {b.bundleNumber} — {b.quantity} Pcs Batch{statusLabel ? ` ${statusLabel}` : ''}
                         </option>
                       );
