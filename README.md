@@ -55,7 +55,7 @@ The TEXNEX codebase is organized according to enterprise software engineering st
 | :--- | :--- |
 | **[`PROJECT_ARCHITECTURE.md`](./PROJECT_ARCHITECTURE.md)** | Multi-tier topology, layer breakdown, real-time WebSocket telemetry, security & RBAC, zero-ghost idle governance, and manufacturing workflows. |
 | **[`FOLDER_STRUCTURE.md`](./FOLDER_STRUCTURE.md)** | Standardized directory tree for Backend (`modules/`, `shared/`, `scripts/`, `tests/`) and Frontend (`app/`, `features/*/pages/`, `components/`, `stores/`), naming conventions, and file placement rules. |
-| **[`MODULE_DEPENDENCIES.md`](./MODULE_DEPENDENCIES.md)** | Detailed dependency matrices across all 25 Backend domain modules, 22 Frontend feature slices, database relations, and isolation barriers. |
+| **[`MODULE_DEPENDENCIES.md`](./MODULE_DEPENDENCIES.md)** | Detailed dependency matrices across all 25 Backend domain modules, 23 Frontend feature slices, database relations, and isolation barriers. |
 | **[`CODING_STANDARDS.md`](./CODING_STANDARDS.md)** | Corporate TypeScript rules, React 19 component standards, Express domain architecture, error handling conventions, and design system tokens. |
 | **[`REFACTORING_CHANGELOG.md`](./REFACTORING_CHANGELOG.md)** | Full audit trail of file relocations, barrel re-exports, test suite isolation, and zero-regression verification checkpoints. |
 
@@ -91,10 +91,11 @@ TEXNEX/
 │       ├── app/                   # Root App Layer (providers/, router/, layouts/)
 │       ├── assets/                # Corporate Branding & Vector Marks
 │       ├── components/            # ui/, common/, forms/, tables/, dialogs/
-│       ├── features/              # 22 Domain Feature Slices with pages/ & index.ts
+│       ├── features/              # 23 Domain Feature Slices with pages/ & index.ts
 │       │   ├── attendance/        # Attendance Calendar & Career History
 │       │   ├── factory/           # 2D Digital Twin Visualizer
-│       │   ├── planning/          # Visual Planning Center & QC Allocations
+│       │   ├── iot-demo/          # Step-Wise Floor Execution & NFC Terminal Console
+│       │   ├── planning/          # Visual Planning Center, Bundle Segregation & QC Allocations
 │       │   ├── production-order/  # Traceability Matrix & Inline QC Dialog
 │       │   ├── qc/                # QC Terminal & Defect Management
 │       │   └── ...                # Other feature slices
@@ -250,9 +251,11 @@ Manufacturing operations and edge RFID hardware clocks are strictly unified unde
                                 │
                                 ▼
                    [Live Floor & Edge Readers]
-                   • Workers Clock IN via NFC
-                   • Bundles Advance at Workstations
-                   • Real-Time WebSocket Telemetry
+                   • Workers Clock IN via NFC or Floor Console
+                   • Step-Wise Bundle Execution (Step 1 → Step 2 → Step N → Final QC)
+                   • Completed bundles move immediately to Completed History & release to next step
+                   • Operators & machines ordered strictly by Operation Routing Sequence
+                   • Bidirectional Socket.IO + 3s/5s Auto-Sync (Frontend ↔ Backend ↔ IoT)
 ```
 
 ### 2. Shift-Wise Production Monitoring & Handover Protocol
@@ -327,7 +330,9 @@ Located in `frontend/src/features/`:
 | **Inline QC Dialog** | `production-order/traceability/InlineQCInspectionDialog.tsx` | 5-way piece tally validation, bundle metadata display, and quick requirement tag chips. |
 | **QC Terminal** | `qc/QCTerminalPage.tsx` | Instant terminal-based bundle scanning, accountability trail in IST, piece categorization, and 1-click verdicts. |
 | **Attendance Calendar** | `attendance/components/drawer-tabs/AttendanceCalendar.tsx` | Full-career attendance visualizer with `[Job Start]` and `[Today]` navigation, late tracking, and work hours. |
-| **Production Planning** | `planning/PlanningCenterPage.tsx` | Visual capacity planner with Shift Quick Tabs, drag-and-drop routing, 2D seating grid, and 1-click routing duplication. |
+| **IoT Floor Execution** | `iot-demo/IotDemoPage.tsx` | Project-wise step-by-step bundle pipeline (`Step 1 → Step 2 → Step N → Final QC`), routing-ordered operators, active staff tracking, and completed bundle history. |
+| **IoT Monitoring** | `iot/IotMonitoringPage.tsx` | Real-time edge terminal telemetry, hardware command queue, NFC tap simulator, and live WebSocket/3s auto-sync. |
+| **Production Planning** | `planning/PlanningCenterPage.tsx` | Visual capacity planner with Shift Quick Tabs, Operation Routing Sequence, dynamic Bundle Segregation, 2D seating grid, and 1-click routing duplication. |
 | **QC Staff Allocation** | `planning/components/QCStaffAllocationSection.tsx` | Shift-filtered QC roster, position coverage analytics, inspector swapping, and audit history. |
 | **Shift Management** | `shift/ShiftsPage.tsx` | Shift Master CRUD, live factory hierarchy drilldown, shift comparison analytics, downtime logging, and 12-section handovers. |
 | **Live Factory & Floor**| `factory/LiveFactoryPage.tsx` | Real-time 2D digital twin visualizer showing running seats, idle machines, worker presence, and zero-order idle banner. |
@@ -412,7 +417,7 @@ erDiagram
 - `GET /api/v1/planning/dashboard`: Returns planning KPI cards, active orders, and resource loads.
 - `GET /api/v1/planning/tasks?productionOrderId=:id&shiftId=:shiftId`: Retrieves tasks isolated for the selected order and shift.
 - `GET /api/v1/planning/resources?shiftId=:shiftId`: Fetches available workers and machines for the given shift.
-- `POST /api/v1/planning/plan`: Publishes the production plan, updates machine coordinates, creates production tasks, and triggers IoT floor dispatch.
+- `POST /api/v1/planning/publish`: Publishes or updates the production plan, regenerates uncompleted bundles when bundle segregation changes, updates machine coordinates, creates production tasks, and triggers IoT floor dispatch.
 
 ### 2. Shift Management & Monitoring (`/api/v1/shifts`)
 - `GET /api/v1/shifts`: Lists all configured active and inactive shifts.
@@ -493,13 +498,13 @@ VITE_WS_URL="http://localhost:5000"
 
 ---
 
-### 2. Backend Initialization & Database Migration
+### 2. Backend Initialization & Database Sync
 
 ```bash
 cd Backend
 npm install
 npx prisma generate
-npx prisma migrate dev
+npx prisma db push
 npm run build
 ```
 
@@ -520,7 +525,8 @@ npm run build
 #### Terminal 1 — Start Backend Server:
 ```bash
 cd Backend
-npm run start
+npm run dev    # Hot-reload development server (tsx watch)
+# OR: npm run start  (runs compiled dist/server.js)
 # Server starts on port 5000: http://localhost:5000
 # WebSocket server initialized: ws://localhost:5000
 # Health check: http://localhost:5000/health -> {"status":"healthy"}
@@ -541,33 +547,20 @@ Demo Credentials:
 
 ## 🌿 Git Branch & Collaboration Workflow
 
-The project utilizes feature and architecture branches:
+The repository uses **`main`** as the primary integration and production branch:
 
-- **Active Development Branch**: `refactor/enterprise-architecture`
-- **Stable Production Branch**: `main`
+- **Primary Branch**: `main`
 
 ### Pushing Changes:
 Always verify your current branch before pushing:
 ```powershell
 git branch
-```
-
-#### Option A: Push Directly to the Feature Branch (Recommended)
-```powershell
-git push origin refactor/enterprise-architecture
-```
-
-#### Option B: Fast-Forward / Merge into `main` and Push `main`
-```powershell
-git checkout main
 git pull origin main
-git merge refactor/enterprise-architecture
 git push origin main
-git checkout refactor/enterprise-architecture
 ```
 
 > [!NOTE]
-> If `git push origin main` fails with `! [rejected] (fetch first)`, it indicates your local branch has diverged from `origin/main` or you are on the feature branch. Run `git pull origin main` before attempting to push.
+> If `git push origin main` fails with `! [rejected] (fetch first)`, run `git pull origin main` before attempting to push.
 
 ---
 
@@ -575,7 +568,7 @@ git checkout refactor/enterprise-architecture
 
 | Issue / Error | Root Cause | Verified Solution |
 | :--- | :--- | :--- |
-| **`git push origin main` rejected (`fetch first`)** | Local `main` is behind remote `origin/main` or work is committed on `refactor/enterprise-architecture`. | Push to `refactor/enterprise-architecture` directly, or checkout `main`, `git pull origin main`, merge, and push. |
+| **`git push origin main` rejected (`fetch first`)** | Local `main` is behind remote `origin/main`. | Run `git pull origin main`, resolve any changes, and `git push origin main`. |
 | **Neon Console `Refused to apply style / 404 / 429`** | CDN asset failure or rate-limiting on Neon's web portal (`console.neon.tech`). | The Postgres database is healthy. Query directly via Backend API, `psql`, or the SQL Editor tab in Neon. |
 | **Attendance Calendar defaulting to past month (e.g. July 2026)** | Hardcoded initial month state in calendar component. | Resolved: defaults to active ERP date (November 2026) with `[Job Start]` and `[Today]` quick-jump buttons. |
 | **IoT tap checkout times showing UTC instead of IST** | Timestamps formatted using client local machine time or raw ISO string without timezone offset. | Resolved: all dates normalized using `formatTimeToIST` / `formatDateTimeToIST` via `Asia/Kolkata` (+05:30). |
