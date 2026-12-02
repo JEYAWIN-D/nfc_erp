@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { socketService } from '@/services/socket';
 import {
   Activity,
   Wifi,
@@ -74,8 +75,20 @@ export default function IotMonitoringPage() {
 
   useEffect(() => {
     fetchAllData();
-    const interval = setInterval(fetchAllData, 8000); // 8s auto-poll telemetry
-    return () => clearInterval(interval);
+    const interval = setInterval(fetchAllData, 3000); // 3s auto-poll telemetry
+    const socket = socketService.connect();
+    const handleLive = () => { fetchAllData(); };
+    const events = [
+      'attendance.updated', 'attendance.in', 'attendance.out',
+      'machine.updated', 'bundle.updated', 'bundle.started', 'bundle.completed',
+      'iot.bundle.scanned', 'iot.operator.verified', 'iot.operator.logged_out',
+      'dashboard.refresh'
+    ];
+    events.forEach(evt => socket.on(evt, handleLive));
+    return () => {
+      clearInterval(interval);
+      events.forEach(evt => socket.off(evt, handleLive));
+    };
   }, []);
 
   const handleRetryCommand = async (uuid: string) => {

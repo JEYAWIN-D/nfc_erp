@@ -22,67 +22,81 @@ export function useGlobalDataSync() {
       } catch {}
     };
 
-    const handleAttendanceChange = () => {
-      queryClient.invalidateQueries({ queryKey: ['attendances'] });
-      queryClient.invalidateQueries({ queryKey: ['worker-attendances'] });
-      queryClient.invalidateQueries({ queryKey: ['workers'] });
-      queryClient.invalidateQueries({ queryKey: ['machines'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
+    const syncKeys = (keys: string[]) => {
+      keys.forEach((k) => {
+        queryClient.invalidateQueries({ queryKey: [k] });
+        queryClient.refetchQueries({ queryKey: [k], type: 'active' });
+      });
       refreshFactoryAndMachines();
+    };
+
+    const handleAttendanceChange = () => {
+      syncKeys([
+        'attendances',
+        'worker-attendances',
+        'workers',
+        'machines',
+        'dashboard',
+        'dashboardOverview',
+        'order-traceability',
+        'iot-demo-context',
+      ]);
     };
 
     const handleMachineChange = () => {
-      queryClient.invalidateQueries({ queryKey: ['machines'] });
-      queryClient.invalidateQueries({ queryKey: ['planning'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      refreshFactoryAndMachines();
+      syncKeys([
+        'machines',
+        'planning',
+        'dashboard',
+        'dashboardOverview',
+        'order-traceability',
+        'iot-demo-context',
+      ]);
     };
 
     const handleAssignmentChange = () => {
-      queryClient.invalidateQueries({ queryKey: ['assignments'] });
-      queryClient.invalidateQueries({ queryKey: ['machines'] });
-      queryClient.invalidateQueries({ queryKey: ['workers'] });
-      queryClient.invalidateQueries({ queryKey: ['planning'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      refreshFactoryAndMachines();
+      syncKeys([
+        'assignments',
+        'machines',
+        'workers',
+        'planning',
+        'dashboard',
+        'dashboardOverview',
+        'order-traceability',
+        'iot-demo-context',
+      ]);
     };
 
     const handleBundleChange = () => {
-      queryClient.invalidateQueries({ queryKey: ['bundles'] });
-      queryClient.invalidateQueries({ queryKey: ['planning'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-      queryClient.invalidateQueries({ queryKey: ['tags'] });
-      queryClient.invalidateQueries({ queryKey: ['stage-logs'] });
-      queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
-      queryClient.invalidateQueries({ queryKey: ['qc'] });
-      queryClient.invalidateQueries({ queryKey: ['qcs'] });
-      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      refreshFactoryAndMachines();
+      syncKeys([
+        'bundles',
+        'planning',
+        'dashboard',
+        'dashboardOverview',
+        'tags',
+        'stage-logs',
+        'qc-checks',
+        'qc',
+        'qcs',
+        'order-traceability',
+        'iot-demo-context',
+      ]);
     };
 
     const handleOrderChange = () => {
-      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
-      queryClient.invalidateQueries({ queryKey: ['planning'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] });
-      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] });
-      queryClient.invalidateQueries({ queryKey: ['order-traceability'] });
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      refreshFactoryAndMachines();
+      syncKeys([
+        'production-orders',
+        'planning',
+        'dashboard',
+        'dashboardOverview',
+        'order-traceability',
+        'iot-demo-context',
+      ]);
     };
 
     const handleFullRefresh = () => {
       queryClient.invalidateQueries();
+      queryClient.refetchQueries({ type: 'active' });
       refreshFactoryAndMachines();
     };
 

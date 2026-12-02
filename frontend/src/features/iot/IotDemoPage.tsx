@@ -34,11 +34,24 @@ function LiveBundlePanel() {
     return () => clearInterval(id);
   }, []);
 
-  // Live socket updates
+  // Live socket updates + 3s auto-sync fallback
   useEffect(() => {
     const socket = socketService.connect();
-    socket.on("bundle.updated", () => { fetchAll(); });
-    return () => { socket.off("bundle.updated"); };
+    const handleSync = () => { fetchAll(); };
+    socket.on("bundle.updated", handleSync);
+    socket.on("bundle.started", handleSync);
+    socket.on("bundle.completed", handleSync);
+    socket.on("iot.bundle.scanned", handleSync);
+    socket.on("attendance.updated", handleSync);
+    const pollId = setInterval(fetchAll, 3000);
+    return () => {
+      clearInterval(pollId);
+      socket.off("bundle.updated", handleSync);
+      socket.off("bundle.started", handleSync);
+      socket.off("bundle.completed", handleSync);
+      socket.off("iot.bundle.scanned", handleSync);
+      socket.off("attendance.updated", handleSync);
+    };
   }, []);
 
   return (

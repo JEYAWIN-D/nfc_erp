@@ -315,7 +315,7 @@ export function useFactoryData(): {
     
     const intervalId = setInterval(() => {
       loadData();
-    }, 60000); // 60s fallback poll — real-time via WebSocket events above
+    }, 5000); // 5s fallback poll — real-time via WebSocket events above
 
     socketService.connect();
     
@@ -326,10 +326,15 @@ export function useFactoryData(): {
     socketService.on('attendance.updated', handleSyncUpdate);
     socketService.on('attendance.in', handleSyncUpdate);
     socketService.on('attendance.out', handleSyncUpdate);
+    socketService.on('iot.operator.verified', handleSyncUpdate);
+    socketService.on('iot.operator.logged_out', handleSyncUpdate);
     socketService.on('machine.updated', handleSyncUpdate);
     socketService.on('machine.running', handleSyncUpdate);
     socketService.on('machine.idle', handleSyncUpdate);
     socketService.on('bundle.updated', handleSyncUpdate);
+    socketService.on('bundle.started', handleSyncUpdate);
+    socketService.on('bundle.completed', handleSyncUpdate);
+    socketService.on('iot.bundle.scanned', handleSyncUpdate);
     socketService.on('assignment.created', handleSyncUpdate);
     socketService.on('assignment.updated', handleSyncUpdate);
     socketService.on('assignment.released', handleSyncUpdate);
@@ -344,10 +349,15 @@ export function useFactoryData(): {
       socketService.off('attendance.updated', handleSyncUpdate);
       socketService.off('attendance.in', handleSyncUpdate);
       socketService.off('attendance.out', handleSyncUpdate);
+      socketService.off('iot.operator.verified', handleSyncUpdate);
+      socketService.off('iot.operator.logged_out', handleSyncUpdate);
       socketService.off('machine.updated', handleSyncUpdate);
       socketService.off('machine.running', handleSyncUpdate);
       socketService.off('machine.idle', handleSyncUpdate);
       socketService.off('bundle.updated', handleSyncUpdate);
+      socketService.off('bundle.started', handleSyncUpdate);
+      socketService.off('bundle.completed', handleSyncUpdate);
+      socketService.off('iot.bundle.scanned', handleSyncUpdate);
       socketService.off('assignment.created', handleSyncUpdate);
       socketService.off('assignment.updated', handleSyncUpdate);
       socketService.off('assignment.released', handleSyncUpdate);

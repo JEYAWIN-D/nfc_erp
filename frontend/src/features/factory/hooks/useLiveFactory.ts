@@ -102,15 +102,14 @@ export function useLiveFactory() {
     loadTicker();
 
     // Auto refresh every 15s
-    const interval = setInterval(loadSnapshot, 15_000);
+    const interval = setInterval(loadSnapshot, 5_000);
 
     // WebSocket
     const socket = socketService.connect();
 
-    socket.on('connect', () => setWsConnected(true));
-    socket.on('disconnect', () => setWsConnected(false));
-
-    socket.on('machine.status_changed', (payload: any) => {
+    const onConnect = () => setWsConnected(true);
+    const onDisconnect = () => setWsConnected(false);
+    const onMachineStatusChanged = (payload: any) => {
       setFloors((prev) =>
         prev.map((floor) => ({
           ...floor,
@@ -127,24 +126,38 @@ export function useLiveFactory() {
           })),
         }))
       );
-    });
-
-    socket.on('factory.ticker', (payload: TickerEvent) => {
+    };
+    const onTicker = (payload: TickerEvent) => {
       setTickerEvents((prev) => [payload, ...prev.slice(0, 9)]);
-    });
-
-    socket.on('bundle.updated', () => {
+    };
+    const onSnapshotSync = () => {
       loadSnapshot();
-    });
+    };
+
+    socket.on('connect', onConnect);
+    socket.on('disconnect', onDisconnect);
+    socket.on('machine.status_changed', onMachineStatusChanged);
+    socket.on('factory.ticker', onTicker);
+    socket.on('bundle.updated', onSnapshotSync);
+    socket.on('bundle.started', onSnapshotSync);
+    socket.on('bundle.completed', onSnapshotSync);
+    socket.on('iot.bundle.scanned', onSnapshotSync);
+    socket.on('attendance.updated', onSnapshotSync);
+    socket.on('dashboard.livefloor.updated', onSnapshotSync);
 
     return () => {
       mountedRef.current = false;
       clearInterval(interval);
-      socket.off('connect');
-      socket.off('disconnect');
-      socket.off('machine.status_changed');
-      socket.off('factory.ticker');
-      socket.off('bundle.updated');
+      socket.off('connect', onConnect);
+      socket.off('disconnect', onDisconnect);
+      socket.off('machine.status_changed', onMachineStatusChanged);
+      socket.off('factory.ticker', onTicker);
+      socket.off('bundle.updated', onSnapshotSync);
+      socket.off('bundle.started', onSnapshotSync);
+      socket.off('bundle.completed', onSnapshotSync);
+      socket.off('iot.bundle.scanned', onSnapshotSync);
+      socket.off('attendance.updated', onSnapshotSync);
+      socket.off('dashboard.livefloor.updated', onSnapshotSync);
     };
   }, [loadSnapshot, loadTicker]);
 
