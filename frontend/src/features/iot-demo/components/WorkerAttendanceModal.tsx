@@ -54,7 +54,7 @@ export function WorkerAttendanceModal({
 }: WorkerAttendanceModalProps) {
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
 
-  // Reset selectedBundleId whenever modal opens/closes or worker changes to prevent stale cross-staff mapping
+  // Reset selectedBundleId when modal closes or worker changes; preserve user selection across background polls unless invalidated
   React.useEffect(() => {
     if (!isOpen || !worker?.id) {
       setSelectedBundleId(undefined);
@@ -66,12 +66,19 @@ export function WorkerAttendanceModal({
 
     if (myActiveBundle) {
       setSelectedBundleId(myActiveBundle.id);
-    } else if (Array.isArray(availableBundles) && availableBundles.length > 0) {
-      const firstReady = availableBundles.find((b: any) => b.status === 'CREATED' || b.status === 'WAITING');
-      setSelectedBundleId(firstReady?.id);
-    } else {
-      setSelectedBundleId(undefined);
+      return;
     }
+
+    const readyBundles = Array.isArray(availableBundles)
+      ? availableBundles.filter((b: any) => b.status === 'CREATED' || b.status === 'WAITING')
+      : [];
+
+    setSelectedBundleId((prevId) => {
+      if (prevId && readyBundles.some((b: any) => b.id === prevId)) {
+        return prevId;
+      }
+      return readyBundles[0]?.id;
+    });
   }, [isOpen, worker?.id, activeBundles, availableBundles]);
 
   if (!isOpen || !worker) return null;

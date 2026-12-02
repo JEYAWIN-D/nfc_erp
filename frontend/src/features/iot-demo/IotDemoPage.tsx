@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
+import { formatTimeToIST } from '@/shared/utils/date.utils';
 import { cn } from '@/lib/utils';
 import { useIotDemoStore } from './store/iot-demo.store';
 import { useIotDemo } from './hooks/useIotDemo';
@@ -61,7 +62,7 @@ export default function IotDemoPage() {
 
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [togglingWorkerId, setTogglingWorkerId] = useState<number | null>(null);
-  const [activeModalWorker, setActiveModalWorker] = useState<any | null>(null);
+  const [activeModalWorkerId, setActiveModalWorkerId] = useState<number | null>(null);
   const [optimisticAttendanceMap, setOptimisticAttendanceMap] = useState<Record<number, { attendanceType: string; tapTime: string }>>({});
 
   // Filter tasks strictly for current order & selected operation ('ALL' or specific op)
@@ -108,6 +109,9 @@ export default function IotDemoPage() {
   const assignedWorkersList = Array.from(assignedWorkerMap.values()).sort(
     (a: any, b: any) => (a._sequenceOrder ?? 999) - (b._sequenceOrder ?? 999)
   );
+  const activeModalWorker = activeModalWorkerId
+    ? assignedWorkersList.find((w: any) => Number(w.id) === Number(activeModalWorkerId)) || null
+    : null;
   const assignedMachinesList = Array.from(assignedMachineMap.values()).sort(
     (a: any, b: any) => (a._sequenceOrder ?? 999) - (b._sequenceOrder ?? 999)
   );
@@ -578,7 +582,7 @@ export default function IotDemoPage() {
                         activeBundleNumber={activeWorkerBundle?.bundleNumber}
                         avgMinutesPerBundle={workerTimingStats[w.id]?.avgMinutesPerBundle || 14.5}
                         isCompleted={orderIsCompleted}
-                        onOpenModal={() => setActiveModalWorker(w)}
+                        onOpenModal={() => setActiveModalWorkerId(w.id)}
                         isLoading={togglingWorkerId === w.id}
                       />
                     );
@@ -770,8 +774,8 @@ export default function IotDemoPage() {
                                         const staffName = log.operator
                                           ? `${log.operator.firstName} ${log.operator.lastName} (${log.operator.employeeCode})`
                                           : `Operator #${log.operatorId}`;
-                                        const startStr = log.inTime ? new Date(log.inTime).toLocaleTimeString() : '—';
-                                        const endStr = log.outTime ? new Date(log.outTime).toLocaleTimeString() : '—';
+                                        const startStr = log.inTime ? formatTimeToIST(log.inTime, { includeSeconds: true }) : '—';
+                                        const endStr = log.outTime ? formatTimeToIST(log.outTime, { includeSeconds: true }) : '—';
                                         return (
                                           <div
                                             key={log.id}
@@ -807,10 +811,11 @@ export default function IotDemoPage() {
 
       {/* ── Worker Attendance NFC Modal ── */}
       <WorkerAttendanceModal
+        key={activeModalWorker?.id ?? 'closed'}
         worker={activeModalWorker}
         allWorkers={assignedWorkersList}
         isOpen={!!activeModalWorker}
-        onClose={() => setActiveModalWorker(null)}
+        onClose={() => setActiveModalWorkerId(null)}
         latestAttendance={activeModalWorker ? getLatestWorkerAttendance(activeModalWorker.id) : null}
         operationName={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.operation?.operationName}
         machineCode={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.machine?.machineCode}
@@ -844,12 +849,12 @@ export default function IotDemoPage() {
               handleAdvanceBundle(selectedBundleId, workerId);
             }
           }
-          setActiveModalWorker(null);
+          setActiveModalWorkerId(null);
         }}
         onClaimBundle={(bundleId, workerId) => {
           handleAdvanceBundle(bundleId, workerId);
         }}
-        isLoading={togglingWorkerId === activeModalWorker?.id}
+        isLoading={togglingWorkerId === activeModalWorker?.id || isAdvancingBundle}
       />
 
       {/* ── Reset Confirmation Modal ── */}
