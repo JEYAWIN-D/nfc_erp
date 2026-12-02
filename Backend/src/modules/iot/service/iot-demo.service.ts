@@ -890,7 +890,13 @@ export class IotDemoService {
 
       await tx.productionOrder.update({
         where: { id: bundle.productionOrderId },
-        data: { completedQuantity: orderCompletedAggregate._sum.completedQuantity || 0 },
+        data: {
+          completedQuantity: orderCompletedAggregate._sum.completedQuantity || 0,
+          ...(nextStatus === 'IN_PROGRESS' &&
+          (bundle.productionOrder?.status === 'READY_FOR_PRODUCTION' || bundle.productionOrder?.status === 'PLANNED')
+            ? { status: OrderStatus.RUNNING }
+            : {}),
+        },
       });
 
       const activeWorkerName = updatedBundle.currentWorker

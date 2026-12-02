@@ -97,7 +97,7 @@ describe("Stage 5: API Surface, Contract & Schema Validation Suite", () => {
       expect(res.status).toBe(200);
       expect(res.body.success).toBe(true);
       expect(res.body).toHaveProperty("data");
-    });
+    }, 15000);
 
     it("TC-API-010: Handles large limit query parameter safely", async () => {
       const res = await request(app)

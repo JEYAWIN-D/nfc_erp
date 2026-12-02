@@ -22,7 +22,9 @@ export class MachineRepository {
       sortOrder = "desc"
     } = params;
 
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, Number(page) || 1);
+    const safeLimit = Math.max(1, Math.min(2000, Number(limit) || 10));
+    const skip = (safePage - 1) * safeLimit;
 
     const where: Prisma.MachineWhereInput = {
       ...(machineCode && { machineCode: { contains: machineCode, mode: "insensitive" } }),

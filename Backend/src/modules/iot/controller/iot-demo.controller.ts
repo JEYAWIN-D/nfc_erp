@@ -5,7 +5,8 @@ export class IotDemoController {
   async getContext(req: Request, res: Response) {
     try {
       const orderIdStr = req.query.orderId as string;
-      const orderId = orderIdStr ? Number(orderIdStr) : undefined;
+      const parsedOrderId = orderIdStr ? Number(orderIdStr) : undefined;
+      const orderId = parsedOrderId && !isNaN(parsedOrderId) ? parsedOrderId : undefined;
       const context = await iotDemoService.getOrderWorkflowContext(orderId);
       return res.status(200).json({ success: true, data: context });
     } catch (err: any) {

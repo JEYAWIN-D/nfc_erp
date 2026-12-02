@@ -13,7 +13,9 @@ class MachineRepository {
     }
     async findAll(params) {
         const { machineCode, machineName, departmentId, machineTypeId, status, page = 1, limit = 10, sortBy = "createdAt", sortOrder = "desc" } = params;
-        const skip = (page - 1) * limit;
+        const safePage = Math.max(1, Number(page) || 1);
+        const safeLimit = Math.max(1, Math.min(2000, Number(limit) || 10));
+        const skip = (safePage - 1) * safeLimit;
         const where = {
             ...(machineCode && { machineCode: { contains: machineCode, mode: "insensitive" } }),
             ...(machineName && { machineName: { contains: machineName, mode: "insensitive" } }),
