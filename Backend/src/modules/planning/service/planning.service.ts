@@ -241,10 +241,39 @@ export class PlanningService {
 
       if (!order) throw new Error("Production order not found");
 
-      // 1. Generate Bundles if requested (skip if order already has bundles generated)
+      // 1. Generate or Regenerate Bundles if requested
       const newBundles = [];
-      const hasExistingBundles = order.bundles && order.bundles.length > 0;
-      if (!hasExistingBundles && data.bundles && data.bundles.length > 0) {
+      const existingBundles = order.bundles || [];
+      const hasExistingBundles = existingBundles.length > 0;
+      const requestedCount = data.bundles?.length || 0;
+      const requestedFirstQty = requestedCount > 0 ? Math.max(1, Math.floor(data.bundles[0].quantity)) : 0;
+      const bundlesChanged =
+        hasExistingBundles &&
+        requestedCount > 0 &&
+        (existingBundles.length !== requestedCount || existingBundles[0]?.quantity !== requestedFirstQty);
+
+      if (bundlesChanged) {
+        const hasCompletedBundle = existingBundles.some(
+          (b: any) => b.status === "COMPLETED" || b.status === "QC_COMPLETED"
+        );
+        if (hasCompletedBundle) {
+          throw new Error(
+            "Cannot change bundle segregation after bundles have been completed. Existing completed bundles must be preserved."
+          );
+        }
+
+        const oldBundleIds = existingBundles.map((b: any) => b.id);
+        await tx.bundleTagAssignment.updateMany({
+          where: { bundleId: { in: oldBundleIds } },
+          data: { status: "AVAILABLE", bundleId: null, assignedAt: null },
+        });
+        await tx.bundleStageLog.deleteMany({ where: { bundleId: { in: oldBundleIds } } });
+        await tx.qCCheckLog.deleteMany({ where: { bundleId: { in: oldBundleIds } } });
+        await tx.qCInspectionSession.deleteMany({ where: { bundleId: { in: oldBundleIds } } });
+        await tx.bundle.deleteMany({ where: { productionOrderId: order.id } });
+      }
+
+      if ((!hasExistingBundles || bundlesChanged) && data.bundles && data.bundles.length > 0) {
         const availableTags = await tx.bundleTagAssignment.findMany({
           where: { status: "AVAILABLE" },
           take: data.bundles.length,

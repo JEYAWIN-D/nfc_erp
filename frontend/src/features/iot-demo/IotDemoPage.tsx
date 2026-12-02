@@ -70,31 +70,47 @@ export default function IotDemoPage() {
   const taskList = Array.isArray(tasks) ? tasks : [];
   const bundleList = Array.isArray(bundles) ? bundles : [];
 
-  const activeTasks = activeOpId === 'ALL'
+  const activeTasks = (activeOpId === 'ALL'
     ? taskList.filter((t: any) => !selectedOrderId || t.productionOrderId === selectedOrderId)
-    : taskList.filter((t: any) => t.operationId === activeOpId && (!selectedOrderId || t.productionOrderId === selectedOrderId));
+    : taskList.filter((t: any) => t.operationId === activeOpId && (!selectedOrderId || t.productionOrderId === selectedOrderId))
+  ).sort((a: any, b: any) => (a.sequenceOrder ?? 999) - (b.sequenceOrder ?? 999) || (a.id - b.id));
 
-  // Extract assigned workers & machines from tasks and activeAssignments
+  // Extract assigned workers & machines strictly project-wise in Operation Routing Sequence order
   const assignedWorkerMap = new Map<number, any>();
   const assignedMachineMap = new Map<number, any>();
 
   activeTasks.forEach((t: any) => {
-    if (t.worker) assignedWorkerMap.set(t.worker.id, t.worker);
-    if (t.machine) assignedMachineMap.set(t.machine.id, t.machine);
+    const seqOrder = t.sequenceOrder ?? 999;
+    if (t.worker && !assignedWorkerMap.has(t.worker.id)) {
+      assignedWorkerMap.set(t.worker.id, { ...t.worker, _sequenceOrder: seqOrder });
+    }
+    if (t.machine && !assignedMachineMap.has(t.machine.id)) {
+      assignedMachineMap.set(t.machine.id, { ...t.machine, _sequenceOrder: seqOrder });
+    }
   });
 
   const activeAssignments = (useIotDemoStore.getState() as any)?.activeAssignments || [];
-  if (Array.isArray(activeAssignments)) {
-    activeAssignments.forEach((a: any) => {
-      if (activeOpId === 'ALL' || a.operationId === activeOpId) {
-        if (a.worker) assignedWorkerMap.set(a.worker.id, a.worker);
-        if (a.machine) assignedMachineMap.set(a.machine.id, a.machine);
-      }
-    });
+  if (taskList.length === 0) {
+    if (Array.isArray(activeAssignments)) {
+      activeAssignments.forEach((a: any) => {
+        if (activeOpId === 'ALL' || a.operationId === activeOpId) {
+          if (a.worker && !assignedWorkerMap.has(a.worker.id)) {
+            assignedWorkerMap.set(a.worker.id, { ...a.worker, _sequenceOrder: 999 });
+          }
+          if (a.machine && !assignedMachineMap.has(a.machine.id)) {
+            assignedMachineMap.set(a.machine.id, { ...a.machine, _sequenceOrder: 999 });
+          }
+        }
+      });
+    }
   }
 
-  const assignedWorkersList = Array.from(assignedWorkerMap.values()).sort((a: any, b: any) => a.id - b.id);
-  const assignedMachinesList = Array.from(assignedMachineMap.values()).sort((a: any, b: any) => a.id - b.id);
+  const assignedWorkersList = Array.from(assignedWorkerMap.values()).sort(
+    (a: any, b: any) => (a._sequenceOrder ?? 999) - (b._sequenceOrder ?? 999)
+  );
+  const assignedMachinesList = Array.from(assignedMachineMap.values()).sort(
+    (a: any, b: any) => (a._sequenceOrder ?? 999) - (b._sequenceOrder ?? 999)
+  );
 
   // Attendance lookup: get latest attendance record per worker for current order session
   const getLatestWorkerAttendance = (workerId: number) => {
@@ -546,7 +562,11 @@ export default function IotDemoPage() {
                         key={w.id}
                         worker={w}
                         latestAttendance={latestAttendance}
-                        operationName={matchingTask?.operation?.operationName}
+                        operationName={
+                          matchingTask?.operation?.operationName
+                            ? (matchingTask.sequenceOrder ? `Step ${matchingTask.sequenceOrder}: ${matchingTask.operation.operationName}` : matchingTask.operation.operationName)
+                            : undefined
+                        }
                         machineCode={matchingTask?.machine?.machineCode}
                         activeBundleNumber={activeWorkerBundle?.bundleNumber}
                         avgMinutesPerBundle={workerTimingStats[w.id]?.avgMinutesPerBundle || 14.5}
