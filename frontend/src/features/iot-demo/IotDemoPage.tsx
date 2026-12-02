@@ -627,48 +627,165 @@ export default function IotDemoPage() {
               )}
             </section>
 
-            {/* 3. SEQUENTIAL BUNDLE QUEUE */}
-            <section className="space-y-3 pt-2">
+            {/* 3. STEP-WISE SEQUENTIAL BUNDLE PIPELINE (Active per Step + Completed Section) */}
+            <section className="space-y-4 pt-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
                     <Layers className="w-3.5 h-3.5 text-violet-400" />
                   </div>
                   <h2 className="text-xs font-bold text-white uppercase tracking-wider">
-                    Sequential Bundle Pipeline ({bundleList.length})
+                    Step-Wise Bundle Pipeline ({bundleList.length})
                   </h2>
                   <span className="text-[10px] text-white/30 font-sans hidden sm:inline">
-                    · Strictly enforces 1 active bundle per station (Sequential Gating)
+                    · Bundles move Step 1 → Step 2 → Step 3 sequentially upon completion
                   </span>
                 </div>
               </div>
 
               {bundleList.length === 0 ? (
                 <div className="p-8 rounded-2xl bg-zinc-900/40 border border-white/5 text-center text-xs text-white/30">
-                  No bundles generated for this production order. Generate bundles in the Bundle module.
+                  No bundles generated for this production order. Generate bundles in the Planning module.
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
-                  {bundleList.map((b: any, idx: number) => {
-                    // Sequential Gating: Bundle is locked if previous bundle is not completed
-                    const isLocked =
-                      idx > 0 &&
-                      b.status === 'CREATED' &&
-                      bundleList[idx - 1].status !== 'COMPLETED' &&
-                      bundleList[idx - 1].status !== 'QC_COMPLETED';
+                <div className="space-y-5">
+                  {(() => {
+                    const opsToRender =
+                      activeOpId === 'ALL'
+                        ? operations || []
+                        : (operations || []).filter((op: any) => op.id === activeOpId);
+                    const firstOpId = (operations || [])[0]?.id;
+
+                    // Active bundles grouped by step
+                    const stepSections = opsToRender.map((op: any) => {
+                      const stepIdx = (operations || []).findIndex((o: any) => o.id === op.id);
+                      const stepNum = stepIdx !== -1 ? stepIdx + 1 : 1;
+                      const stepBundles = bundleList.filter((b: any) => {
+                        if (b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || b.status === 'CLOSED') {
+                          return false;
+                        }
+                        if (b.currentOperationId) {
+                          return Number(b.currentOperationId) === Number(op.id);
+                        }
+                        return op.id === firstOpId;
+                      });
+
+                      return { op, stepNum, stepBundles };
+                    });
+
+                    // Completed bundles (either completed for the selected step, or completed logs / order-finished)
+                    const completedForView = bundleList.filter((b: any) => {
+                      if (activeOpId !== 'ALL') {
+                        const hasCompletedStepLog = Array.isArray(b.stageLogs) &&
+                          b.stageLogs.some((l: any) => Number(l.operationId) === Number(activeOpId) && l.outTime !== null);
+                        return hasCompletedStepLog || b.status === 'COMPLETED' || b.status === 'QC_COMPLETED';
+                      }
+                      const hasAnyCompletedLog = Array.isArray(b.stageLogs) && b.stageLogs.some((l: any) => l.outTime !== null);
+                      return b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' || hasAnyCompletedLog;
+                    });
 
                     return (
-                      <BundleDemoCard
-                        key={b.id}
-                        bundle={b}
-                        isLocked={isLocked}
-                        presentWorkers={presentWorkersList}
-                        operations={operations}
-                        onAdvance={(workerId) => handleAdvanceBundle(b.id, workerId)}
-                        isLoading={isAdvancingBundle}
-                      />
+                      <>
+                        {stepSections.map(({ op, stepNum, stepBundles }: any) => (
+                          <div key={op.id} className="space-y-2.5 p-4 rounded-2xl bg-zinc-950/50 border border-white/5">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <span className="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-500/30 text-violet-300 text-[10px] font-mono font-bold">
+                                  STEP {stepNum}
+                                </span>
+                                <h3 className="text-xs font-bold text-white">{op.operationName}</h3>
+                              </div>
+                              <span className="text-[10px] font-mono text-white/50">
+                                {stepBundles.length} {stepBundles.length === 1 ? 'bundle' : 'bundles'} available
+                              </span>
+                            </div>
+
+                            {stepBundles.length === 0 ? (
+                              <div className="p-4 rounded-xl bg-zinc-900/40 border border-dashed border-white/10 text-center text-[11px] text-white/40">
+                                No bundles released to Step {stepNum} ({op.operationName}) yet. Complete Step {Math.max(1, stepNum - 1)} first.
+                              </div>
+                            ) : (
+                              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                                {stepBundles.map((b: any) => (
+                                  <BundleDemoCard
+                                    key={b.id}
+                                    bundle={b}
+                                    isLocked={false}
+                                    presentWorkers={presentWorkersList}
+                                    operations={operations}
+                                    onAdvance={(workerId) => handleAdvanceBundle(b.id, workerId)}
+                                    isLoading={isAdvancingBundle}
+                                  />
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+
+                        {/* COMPLETED SECTION */}
+                        <div className="space-y-2.5 p-4 rounded-2xl bg-emerald-950/15 border border-emerald-500/20">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                              <h3 className="text-xs font-bold text-emerald-300 uppercase tracking-wider">
+                                Completed Bundles History ({completedForView.length})
+                              </h3>
+                            </div>
+                            <span className="text-[10px] text-white/40 font-mono">
+                              Staff, Start Time & Completion Time
+                            </span>
+                          </div>
+
+                          {completedForView.length === 0 ? (
+                            <div className="p-4 rounded-xl bg-zinc-900/40 border border-dashed border-white/10 text-center text-[11px] text-white/40">
+                              No bundles completed yet. Completed bundles will appear here automatically.
+                            </div>
+                          ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {completedForView.map((b: any) => {
+                                const completedLogs = (b.stageLogs || []).filter((l: any) =>
+                                  l.outTime !== null && (activeOpId === 'ALL' || Number(l.operationId) === Number(activeOpId))
+                                );
+                                return (
+                                  <div
+                                    key={b.id}
+                                    className="p-3 rounded-xl bg-zinc-900/80 border border-emerald-500/20 space-y-2 text-xs"
+                                  >
+                                    <div className="flex items-center justify-between">
+                                      <span className="font-mono font-bold text-white">{b.bundleNumber}</span>
+                                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                        {b.status === 'COMPLETED' || b.status === 'QC_COMPLETED' ? 'Order Completed' : 'Step Completed'} · {b.quantity} pcs
+                                      </span>
+                                    </div>
+                                    <div className="space-y-1">
+                                      {completedLogs.map((log: any) => {
+                                        const opName = log.operation?.operationName || `Op #${log.operationId}`;
+                                        const staffName = log.operator
+                                          ? `${log.operator.firstName} ${log.operator.lastName} (${log.operator.employeeCode})`
+                                          : `Operator #${log.operatorId}`;
+                                        const startStr = log.inTime ? new Date(log.inTime).toLocaleTimeString() : '—';
+                                        const endStr = log.outTime ? new Date(log.outTime).toLocaleTimeString() : '—';
+                                        return (
+                                          <div
+                                            key={log.id}
+                                            className="flex flex-wrap items-center justify-between gap-2 text-[10px] bg-black/40 px-2.5 py-1.5 rounded-lg border border-white/5 text-zinc-300"
+                                          >
+                                            <span className="font-semibold text-emerald-300">{opName}</span>
+                                            <span className="text-white/70">{staffName}</span>
+                                            <span className="font-mono text-zinc-400">{startStr} → {endStr}</span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      </>
                     );
-                  })}
+                  })()}
                 </div>
               )}
             </section>
@@ -690,13 +807,26 @@ export default function IotDemoPage() {
         latestAttendance={activeModalWorker ? getLatestWorkerAttendance(activeModalWorker.id) : null}
         operationName={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.operation?.operationName}
         machineCode={(activeTasks || []).find((t: any) => t.workerId === activeModalWorker?.id)?.machine?.machineCode}
-        activeBundles={bundleList.filter((b: any) => Number(b.currentWorkerId) === Number(activeModalWorker?.id) && (b.status === 'IN_PROGRESS' || b.status === 'CREATED'))}
+        activeBundles={bundleList.filter((b: any) => Number(b.currentWorkerId) === Number(activeModalWorker?.id) && b.status === 'IN_PROGRESS')}
         availableBundles={(() => {
           if (!activeModalWorker) return [];
-          // Keep ALL bundles from B001 onwards sorted by bundleNumber so none are missing
-          return [...bundleList].sort((a: any, b: any) =>
-            (a.bundleNumber || '').localeCompare(b.bundleNumber || '', undefined, { numeric: true })
-          );
+          const workerTask = (activeTasks || []).find((t: any) => Number(t.workerId) === Number(activeModalWorker.id));
+          const workerOpId = workerTask?.operationId;
+          const firstOpId = (operations || [])[0]?.id;
+
+          // Only show bundles that are available (CREATED/WAITING) at THIS worker's assigned step
+          return bundleList
+            .filter((b: any) => {
+              if (b.status !== 'CREATED' && b.status !== 'WAITING') return false;
+              if (!workerOpId) return false;
+              if (b.currentOperationId) {
+                return Number(b.currentOperationId) === Number(workerOpId);
+              }
+              return Number(workerOpId) === Number(firstOpId);
+            })
+            .sort((a: any, b: any) =>
+              (a.bundleNumber || '').localeCompare(b.bundleNumber || '', undefined, { numeric: true })
+            );
         })()}
         avgMinutesPerBundle={activeModalWorker ? (workerTimingStats[activeModalWorker.id]?.avgMinutesPerBundle || 14.5) : 14.5}
         onToggleAttendance={(workerId, selectedBundleId) => {

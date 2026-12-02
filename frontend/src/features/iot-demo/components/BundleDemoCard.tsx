@@ -53,32 +53,38 @@ export function BundleDemoCard({
 
   const statusConfig: Record<string, { label: string; badge: string; dot: string; nextLabel: string }> = {
     CREATED: {
-      label: isLocked ? 'Locked' : 'Ready',
+      label: isLocked ? 'Locked' : 'Available (Step 1)',
       badge: isLocked ? 'bg-zinc-800 text-zinc-500 border-zinc-700' : 'bg-blue-500/10 text-blue-400 border-blue-500/25',
       dot: isLocked ? 'bg-zinc-500' : 'bg-blue-400',
       nextLabel: isLocked
         ? 'Complete Previous Bundle First'
         : `Start Step 1: ${operations[0]?.operationName || 'First Operation'} →`,
     },
+    WAITING: {
+      label: `Ready · Step ${stepNumber}/${totalSteps}`,
+      badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      dot: 'bg-cyan-400',
+      nextLabel: `Start Step ${stepNumber}: ${currentOpName} →`,
+    },
     IN_PROGRESS: {
       label: isFinalStep
-        ? 'Final QC Check'
-        : `Step ${stepNumber}/${totalSteps}`,
+        ? 'In Progress · Final QC'
+        : `In Progress · Step ${stepNumber}/${totalSteps}`,
       badge: isFinalStep
         ? 'bg-amber-500/15 text-amber-400 border-amber-500/30'
         : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
       dot: isFinalStep ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400 animate-pulse',
       nextLabel: isFinalStep
-        ? 'Complete Final QC Check (100% Verification) →'
+        ? 'Complete Final Step →'
         : nextOp
-        ? `Complete Step ${stepNumber} → Move to ${nextOp.operationName} →`
-        : `Advance to Next Operation Step →`,
+        ? `Complete Step ${stepNumber} → Release to ${nextOp.operationName} →`
+        : `Complete Step ${stepNumber} →`,
     },
     COMPLETED: {
-      label: 'All Steps Completed',
+      label: 'Completed',
       badge: 'bg-purple-500/15 text-purple-400 border-purple-500/30',
       dot: 'bg-purple-400',
-      nextLabel: 'Transfer to QC Inspection →',
+      nextLabel: 'Completed · Moved to History',
     },
     QC_COMPLETED: {
       label: 'QC Verified & Closed',
@@ -165,10 +171,14 @@ export function BundleDemoCard({
                 <span className={cn("font-medium", isFinalStep ? "text-amber-400" : "text-emerald-300")}>
                   {stepNumber}. {currentOpName}
                 </span>
+              ) : status === 'WAITING' ? (
+                <span className="text-cyan-300 font-medium">
+                  {stepNumber}. {currentOpName}
+                </span>
               ) : status === 'COMPLETED' || status === 'QC_COMPLETED' ? (
-                <span className="text-purple-300 font-medium">100% Verified (QC Passed)</span>
+                <span className="text-purple-300 font-medium">100% Completed</span>
               ) : (
-                <span>Ready: {operations[0]?.operationName || 'Step 1'}</span>
+                <span>Ready: {currentOpName}</span>
               )}
             </span>
             <span className="font-bold text-emerald-400">{percent}%</span>
@@ -187,7 +197,7 @@ export function BundleDemoCard({
             />
           </div>
           <div className="flex items-center justify-between text-[10px] text-zinc-500">
-            <span>{completedQty} / {totalQty} pcs</span>
+            <span>{assignedWorkerName ? `Staff: ${assignedWorkerName}` : `${completedQty} / ${totalQty} pcs`}</span>
             <span>{status === 'COMPLETED' || status === 'QC_COMPLETED' ? 'Finished' : `Step ${stepNumber} of ${totalSteps}`}</span>
           </div>
         </div>

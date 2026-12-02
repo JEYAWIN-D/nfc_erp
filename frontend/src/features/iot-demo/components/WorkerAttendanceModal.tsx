@@ -54,25 +54,26 @@ export function WorkerAttendanceModal({
 }: WorkerAttendanceModalProps) {
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
 
+  // Reset selectedBundleId whenever modal opens/closes or worker changes to prevent stale cross-staff mapping
   React.useEffect(() => {
-    if (isOpen) {
-      // Prioritize the bundle already assigned to or previously selected by this worker
-      const myActiveBundle =
-        (Array.isArray(activeBundles) && activeBundles.length > 0 ? activeBundles[0] : null) ||
-        (Array.isArray(availableBundles)
-          ? availableBundles.find((b: any) => Number(b.currentWorkerId) === Number(worker?.id))
-          : null);
-
-      if (myActiveBundle) {
-        setSelectedBundleId(myActiveBundle.id);
-      } else if (Array.isArray(availableBundles) && availableBundles.length > 0 && !selectedBundleId) {
-        const firstReady = availableBundles.find((b: any) => b.status === 'CREATED') || availableBundles[0];
-        if (firstReady) {
-          setSelectedBundleId(firstReady.id);
-        }
-      }
+    if (!isOpen || !worker?.id) {
+      setSelectedBundleId(undefined);
+      return;
     }
-  }, [isOpen, activeBundles, availableBundles, worker?.id]);
+
+    const myActiveBundle =
+      Array.isArray(activeBundles) && activeBundles.length > 0 ? activeBundles[0] : null;
+
+    if (myActiveBundle) {
+      setSelectedBundleId(myActiveBundle.id);
+    } else if (Array.isArray(availableBundles) && availableBundles.length > 0) {
+      const firstReady =
+        availableBundles.find((b: any) => b.status === 'CREATED' || b.status === 'WAITING') || availableBundles[0];
+      setSelectedBundleId(firstReady?.id);
+    } else {
+      setSelectedBundleId(undefined);
+    }
+  }, [isOpen, worker?.id, activeBundles, availableBundles]);
 
   if (!isOpen || !worker) return null;
 
@@ -263,53 +264,83 @@ export function WorkerAttendanceModal({
 
           {/* Active Bundles in Progress */}
           {activeBundles.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-violet-950/30 border border-violet-500/30 space-y-2">
-              <span className="text-[10px] font-bold text-violet-300 uppercase tracking-wider flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-violet-400" /> Active Bundle In Use ({activeBundles.length})
-              </span>
+            <div className="p-3.5 rounded-xl bg-violet-950/30 border border-violet-500/30 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold text-violet-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-violet-400" /> Active Bundle In Progress ({activeBundles.length})
+                </span>
+                <span className="text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
+                  {name}
+                </span>
+              </div>
               <div className="space-y-1.5">
                 {activeBundles.map((b: any) => (
                   <div
                     key={b.id}
-                    className="flex items-center justify-between text-xs bg-black/40 px-3 py-1.5 rounded-lg border border-violet-500/20"
+                    className="flex items-center justify-between text-xs bg-black/40 px-3 py-2 rounded-lg border border-violet-500/20"
                   >
-                    <span className="font-bold font-mono text-white">{b.bundleNumber}</span>
-                    <span className="text-violet-300 font-semibold">{b.completedQuantity} / {b.quantity} pcs</span>
+                    <div>
+                      <span className="font-bold font-mono text-white block">{b.bundleNumber}</span>
+                      <span className="text-[10px] text-white/50">{b.quantity} pcs · {operationName || 'Active Step'}</span>
+                    </div>
+                    {onClaimBundle && (
+                      <button
+                        type="button"
+                        disabled={isLoading}
+                        onClick={() => {
+                          onClaimBundle(b.id, worker.id);
+                          onClose();
+                        }}
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1.5 transition-all cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Complete Bundle
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>
+              <p className="text-[10px] text-amber-300/80">
+                Complete active bundle work before starting another bundle or checking out.
+              </p>
             </div>
           )}
 
-          {/* Bundle Selection: ONLY unlocked AFTER worker is Checked IN */}
+          {/* Bundle Selection: ONLY unlocked AFTER worker is Checked IN and has no active bundle */}
           {isCheckedIn ? (
-            <div className="p-3.5 rounded-xl bg-zinc-950 border border-emerald-500/30 space-y-2.5">
-              <label className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center justify-between">
-                <span className="flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-emerald-400" /> Select Bundle to Allocate to Present Worker:
-                </span>
-                <span className="text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">UNLOCKED</span>
-              </label>
-              {availableBundles.length > 0 ? (
-                <select
-                  value={selectedBundleId || ''}
-                  onChange={(e) => setSelectedBundleId(e.target.value ? Number(e.target.value) : undefined)}
-                  className="w-full bg-zinc-900 border border-emerald-500/30 rounded-xl px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-emerald-400 shadow-inner"
-                >
-                  <option value="">-- Choose Bundle to Allocate --</option>
-                  {availableBundles.map((b: any) => {
-                    const statusLabel = getBundleWorkerLabel(b);
-                    return (
-                      <option key={b.id} value={b.id}>
-                        {b.bundleNumber} — {b.quantity} Pcs Batch{statusLabel ? ` ${statusLabel}` : ''}
-                      </option>
-                    );
-                  })}
-                </select>
-              ) : (
-                <p className="text-xs text-white/50 italic py-1">No available uncompleted bundles found for allocation.</p>
-              )}
-            </div>
+            activeBundles.length === 0 && (
+              <div className="p-3.5 rounded-xl bg-zinc-950 border border-emerald-500/30 space-y-2.5">
+                <label className="text-[11px] font-bold text-emerald-400 uppercase tracking-wider flex items-center justify-between">
+                  <span className="flex items-center gap-1.5">
+                    <Layers className="w-3.5 h-3.5 text-emerald-400" /> Available Bundles ({operationName || 'Current Step'}):
+                  </span>
+                  <span className="text-[9px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono">
+                    {availableBundles.length} READY
+                  </span>
+                </label>
+                {availableBundles.length > 0 ? (
+                  <select
+                    value={selectedBundleId || ''}
+                    onChange={(e) => setSelectedBundleId(e.target.value ? Number(e.target.value) : undefined)}
+                    className="w-full bg-zinc-900 border border-emerald-500/30 rounded-xl px-3 py-2 text-xs text-white font-medium focus:outline-none focus:border-emerald-400 shadow-inner"
+                  >
+                    <option value="">-- Choose Available Bundle --</option>
+                    {availableBundles.map((b: any) => {
+                      const statusLabel = getBundleWorkerLabel(b);
+                      return (
+                        <option key={b.id} value={b.id}>
+                          {b.bundleNumber} — {b.quantity} Pcs Batch{statusLabel ? ` ${statusLabel}` : ''}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : (
+                  <p className="text-xs text-amber-300/80 italic py-1">
+                    No bundles released to {operationName || 'this step'} yet. Complete the previous production step first.
+                  </p>
+                )}
+              </div>
+            )
           ) : isCheckedOut ? (
             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs flex items-center gap-3">
               <UserX className="w-5 h-5 text-amber-400 shrink-0" />
@@ -324,9 +355,9 @@ export function WorkerAttendanceModal({
             <div className="p-3.5 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs flex items-center gap-3">
               <UserCheck className="w-5 h-5 text-blue-400 shrink-0" />
               <div>
-                <p className="font-bold text-blue-200">Worker Assigned (Default State)</p>
+                <p className="font-bold text-blue-200">Worker Assigned (Ready for Check-In)</p>
                 <p className="text-[11px] text-blue-300/80 mt-0.5">
-                  Click CHECK-IN WORKER FIRST to start bundle allocation.
+                  Click CHECK-IN WORKER first to start bundle processing.
                 </p>
               </div>
             </div>
@@ -336,37 +367,32 @@ export function WorkerAttendanceModal({
           <div className="pt-2 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <button
-                disabled={isLoading}
+                disabled={isLoading || (isCheckedIn && activeBundles.length === 0 && !selectedBundleId)}
                 onClick={() => {
                   if (!isCheckedIn) {
-                    // 1. Check IN worker first
-                    onToggleAttendance(worker.id, selectedBundleId);
-                  } else if (isAlreadyAllocatedToMe) {
-                    toast.info(`Bundle ${selectedBundle.bundleNumber} is already allocated and in progress with ${name}. Tap the bundle card on the execution floor to advance operations.`);
-                    onClose();
-                  } else if (isCompletedBundle) {
-                    toast.info(`Bundle ${selectedBundle.bundleNumber} has already completed all operations.`);
+                    // Check IN worker first
+                    onToggleAttendance(worker.id);
+                  } else if (activeBundles.length > 0 && onClaimBundle) {
+                    // Complete active bundle
+                    onClaimBundle(activeBundles[0].id, worker.id);
                     onClose();
                   } else if (selectedBundleId && onClaimBundle) {
-                    // 2. Allocate bundle to present worker
+                    // Start selected available bundle
                     onClaimBundle(selectedBundleId, worker.id);
-                    toast.success(`Bundle ${selectedBundle?.bundleNumber || selectedBundleId} allocated to ${name}`);
                     onClose();
                   } else {
-                    toast.info("Worker is already Checked IN. Select a bundle above to allocate.");
+                    toast.info("No available bundle selected for this step.");
                   }
                 }}
                 className={cn(
-                  'py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer border shadow-lg',
-                  isCheckedIn
-                    ? isAlreadyAllocatedToMe
-                      ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-400 ring-2 ring-emerald-400/40'
-                      : isCompletedBundle
-                      ? 'bg-zinc-800 border-zinc-700 text-zinc-300'
-                      : selectedBundleId
-                      ? 'bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white border-blue-400 ring-2 ring-blue-400/40'
-                      : 'bg-emerald-600/30 border-emerald-400 text-emerald-200'
-                    : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-500/50 shadow-emerald-950/40'
+                  'py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 border shadow-lg',
+                  !isCheckedIn
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-500/50 shadow-emerald-950/40 cursor-pointer'
+                    : activeBundles.length > 0
+                    ? 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white border-emerald-400 ring-2 ring-emerald-400/40 cursor-pointer'
+                    : selectedBundle
+                    ? 'bg-gradient-to-r from-blue-600 to-emerald-600 hover:from-blue-500 hover:to-emerald-500 text-white border-blue-400 ring-2 ring-blue-400/40 cursor-pointer'
+                    : 'bg-zinc-800 border-zinc-700 text-zinc-400 cursor-not-allowed'
                 )}
               >
                 {isLoading ? (
@@ -375,30 +401,31 @@ export function WorkerAttendanceModal({
                   <>
                     <CheckCircle2 className="w-4 h-4 text-emerald-400" />
                     {!isCheckedIn
-                      ? 'CHECK-IN WORKER FIRST'
-                      : isAlreadyAllocatedToMe
-                      ? `✓ IN PROGRESS WITH YOU`
-                      : isCompletedBundle
-                      ? '✓ COMPLETED (QC PASSED)'
+                      ? 'CHECK-IN WORKER'
+                      : activeBundles.length > 0
+                      ? `COMPLETE ${activeBundles[0].bundleNumber}`
                       : selectedBundle
-                      ? `ALLOCATE ${selectedBundle.bundleNumber}`
-                      : 'PRESENT (CHECKED IN)'}
+                      ? `START ${selectedBundle.bundleNumber}`
+                      : 'NO BUNDLE AVAILABLE'}
                   </>
                 )}
               </button>
 
               <button
-                disabled={isLoading}
+                disabled={isLoading || (isCheckedIn && activeBundles.length > 0)}
                 onClick={() => {
-                  if (isCheckedIn) {
-                    onToggleAttendance(worker.id);
+                  if (!isCheckedIn) return;
+                  if (activeBundles.length > 0) {
+                    toast.error(`Complete active bundle ${activeBundles[0].bundleNumber} before checking out.`);
+                    return;
                   }
+                  onToggleAttendance(worker.id);
                 }}
                 className={cn(
-                  'py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 cursor-pointer border shadow-lg',
-                  !isCheckedIn
+                  'py-3 px-4 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 active:scale-98 border shadow-lg',
+                  !isCheckedIn || activeBundles.length > 0
                     ? 'bg-rose-900/20 border-rose-500/20 text-rose-400/60 cursor-not-allowed'
-                    : 'bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white border-rose-500/50 shadow-rose-950/40'
+                    : 'bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white border-rose-500/50 shadow-rose-950/40 cursor-pointer'
                 )}
               >
                 {isLoading ? (
@@ -406,7 +433,11 @@ export function WorkerAttendanceModal({
                 ) : (
                   <>
                     <XCircle className="w-4 h-4 text-rose-400" />
-                    {!isCheckedIn ? 'ABSENT (CHECKED OUT)' : 'CHECK-OUT WORKER'}
+                    {!isCheckedIn
+                      ? 'ABSENT (CHECKED OUT)'
+                      : activeBundles.length > 0
+                      ? 'CHECK-OUT LOCKED'
+                      : 'CHECK-OUT WORKER'}
                   </>
                 )}
               </button>

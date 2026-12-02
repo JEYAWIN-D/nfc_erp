@@ -113,7 +113,15 @@ export class IotDemoService {
           include: {
             bundles: {
               orderBy: { id: 'asc' },
-              include: { currentWorker: true, currentMachine: true, currentOperation: true },
+              include: {
+                currentWorker: true,
+                currentMachine: true,
+                currentOperation: true,
+                stageLogs: {
+                  include: { operation: true, operator: true },
+                  orderBy: { id: 'asc' },
+                },
+              },
             },
             productionTasks: {
               include: {
@@ -144,7 +152,15 @@ export class IotDemoService {
         include: {
           bundles: {
             orderBy: { id: 'asc' },
-            include: { currentWorker: true, currentMachine: true, currentOperation: true },
+            include: {
+              currentWorker: true,
+              currentMachine: true,
+              currentOperation: true,
+              stageLogs: {
+                include: { operation: true, operator: true },
+                orderBy: { id: 'asc' },
+              },
+            },
           },
           productionTasks: {
             include: {
@@ -620,118 +636,115 @@ export class IotDemoService {
     const durationText = isEstimated ? `~${durationMinutes}m (simulated)` : `${durationMinutes}m`;
 
     if (bundle.status === 'CREATED' || bundle.status === 'WAITING') {
-      // Step 1: Start bundle at the first operation
-      const step1 = orderedOperations[0];
-      const step1Task = orderTasks.find((t) => t.operationId === step1.operationId && t.workerId !== null);
-      const assignedWorkerId = workerId || step1.workerId || step1Task?.workerId;
+      // Resolve the bundle's current step (Step 1 when CREATED, or Step K when released as WAITING)
+      const currentOpIdx = bundle.currentOperationId
+        ? orderedOperations.findIndex((op) => op.operationId === bundle.currentOperationId)
+        : 0;
+      const safeStepIdx = currentOpIdx !== -1 ? currentOpIdx : 0;
+      const targetStep = orderedOperations[safeStepIdx];
 
-      if (!assignedWorkerId) {
+      const stepTasks = orderTasks.filter((t) => t.operationId === targetStep.operationId && t.workerId !== null);
+      let assignedWorkerId = workerId || targetStep.workerId || stepTasks[0]?.workerId;
+
+      if (workerId && !targetStep.isFinalQC && stepTasks.length > 0) {
+        const isWorkerAssignedToStep = stepTasks.some((t) => Number(t.workerId) === Number(workerId));
+        if (!isWorkerAssignedToStep) {
+          throw new Error(
+            `Unauthorized: Operator is not assigned to Step ${safeStepIdx + 1} (${targetStep.operationName}).`
+          );
+        }
+      }
+
+      if (!assignedWorkerId && targetStep.isFinalQC) {
+        const qcStaffAlloc = await prisma.qCStaffAllocation.findFirst({
+          where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+          include: { qcStaff: true },
+        });
+        if (!qcStaffAlloc) {
+          throw new Error(
+            `Cannot start Step ${safeStepIdx + 1} (${targetStep.operationName}): No QC Inspector is allocated to this order.`
+          );
+        }
+      } else if (!assignedWorkerId) {
         throw new Error(
-          `Cannot start bundle: No operator is assigned to Step 1 (${step1.operationName}). Please assign an operator in Production Planning first.`
+          `Cannot start bundle: No operator is assigned to Step ${safeStepIdx + 1} (${targetStep.operationName}). Please assign an operator in Production Planning first.`
         );
       }
 
-      // Check attendance of assigned operator for Step 1
-      const latestAtt = await prisma.attendance.findFirst({
-        where: { workerId: assignedWorkerId },
-        orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
-      });
-      if (latestAtt?.attendanceType !== 'IN') {
-        const w = step1Task?.worker || (await prisma.worker.findUnique({ where: { id: assignedWorkerId } }));
-        const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${assignedWorkerId}`;
-        throw new Error(
-          `Cannot start bundle: Assigned operator ${wName} (${step1.operationName}) is currently Absent. Please check in the operator first.`
-        );
+      if (assignedWorkerId) {
+        // Check attendance of assigned operator for this step
+        const latestAtt = await prisma.attendance.findFirst({
+          where: { workerId: assignedWorkerId },
+          orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+        });
+        if (latestAtt?.attendanceType !== 'IN') {
+          const matchedTask = stepTasks.find((t) => Number(t.workerId) === Number(assignedWorkerId));
+          const w = matchedTask?.worker || (await prisma.worker.findUnique({ where: { id: assignedWorkerId } }));
+          const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${assignedWorkerId}`;
+          throw new Error(
+            `Cannot start bundle: Assigned operator ${wName} (${targetStep.operationName}) is currently Absent. Please check in the operator first.`
+          );
+        }
+
+        // Enforce single active bundle per operator
+        const activeOtherBundle = await prisma.bundle.findFirst({
+          where: {
+            currentWorkerId: assignedWorkerId,
+            status: 'IN_PROGRESS',
+            id: { not: bundle.id },
+          },
+        });
+        if (activeOtherBundle) {
+          throw new Error(
+            `Operator already has Bundle ${activeOtherBundle.bundleNumber} in progress. Complete it before starting another bundle.`
+          );
+        }
       }
 
+      const matchedTaskForWorker = stepTasks.find((t) => Number(t.workerId) === Number(assignedWorkerId)) || stepTasks[0];
       nextStatus = 'IN_PROGRESS';
-      targetOperationId = step1.operationId;
-      targetWorkerId = assignedWorkerId;
-      targetMachineId = step1.machineId || step1Task?.machineId || bundle.currentMachineId || undefined;
-      nextCompletedQty = 0;
-      logMsg = `Bundle ${bundle.bundleNumber} Started at Step 1: ${step1.operationName} (IN USE)`;
+      targetOperationId = targetStep.operationId;
+      targetWorkerId = assignedWorkerId || undefined;
+      targetMachineId = matchedTaskForWorker?.machineId || targetStep.machineId || undefined;
+      nextCompletedQty = Math.round((safeStepIdx / totalSteps) * bundle.quantity);
+      logMsg = `Bundle ${bundle.bundleNumber} Started at Step ${safeStepIdx + 1}: ${targetStep.operationName} (IN PROGRESS)`;
       eventType = 'BUNDLE_STARTED';
     } else if (bundle.status === 'IN_PROGRESS') {
+      // Ownership check: prevent another worker from completing someone else's active bundle
+      if (workerId && bundle.currentWorkerId && Number(workerId) !== Number(bundle.currentWorkerId)) {
+        const ownerName = bundle.currentWorker
+          ? `${bundle.currentWorker.firstName} ${bundle.currentWorker.lastName}`
+          : `Worker #${bundle.currentWorkerId}`;
+        throw new Error(
+          `Unauthorized: Bundle ${bundle.bundleNumber} is currently In Progress with ${ownerName}. Only ${ownerName} can complete this bundle.`
+        );
+      }
+
       // Determine which step the bundle is currently at
       const currentOpIdx = orderedOperations.findIndex((op) => op.operationId === bundle.currentOperationId);
       const safeCurrentIdx = currentOpIdx !== -1 ? currentOpIdx : 0;
       const nextOpIdx = safeCurrentIdx + 1;
 
       if (nextOpIdx < totalSteps) {
-        // Advance to next operation in sequence (e.g. Step 1 -> Step 2, Step 2 -> Step 3 ... -> Final QC Check)
+        // Complete current step and release bundle to next step (WAITING)
         const nextOp = orderedOperations[nextOpIdx];
         const prevOp = orderedOperations[safeCurrentIdx];
 
-        // STRICT GATE: Operator or QC Inspector MUST be assigned to nextOp in Production Planning
-        const nextOpTask = orderTasks.find((t) => t.operationId === nextOp.operationId && t.workerId !== null);
-        let nextWorkerId = nextOpTask?.workerId || nextOp.workerId;
-
-        if (workerId && !nextWorkerId) {
-          const workerAssignment = await prisma.assignment.findFirst({
-            where: { workerId, operationId: nextOp.operationId, status: 'ACTIVE' },
-          });
-          if (workerAssignment) {
-            nextWorkerId = workerId;
-          }
-        }
-
-        // If next step is Final QC Inspection, check for active QC Inspector allocation
-        let qcStaffAlloc: any = null;
-        if (nextOp.isFinalQC) {
-          qcStaffAlloc = await prisma.qCStaffAllocation.findFirst({
-            where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
-            include: { qcStaff: true },
-          });
-        }
-
-        if (!nextWorkerId && !qcStaffAlloc) {
-          if (nextOp.isFinalQC) {
-            throw new Error(
-              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): No QC Inspector is allocated to this order. Please allocate a QC Inspector under "2. QC Staff Allocation" in Production Planning first.`
-            );
-          } else {
-            throw new Error(
-              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): No operator is assigned to this operation. Please assign an operator in Production Planning first.`
-            );
-          }
-        }
-
-        // STRICT ATTENDANCE: Assigned operator MUST be Checked IN (Present)
-        if (nextWorkerId) {
-          const latestAtt = await prisma.attendance.findFirst({
-            where: { workerId: nextWorkerId },
-            orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
-          });
-          if (latestAtt?.attendanceType !== 'IN') {
-            const w = nextOpTask?.worker || (await prisma.worker.findUnique({ where: { id: nextWorkerId } }));
-            const wName = w ? `${w.firstName} ${w.lastName}` : `Worker #${nextWorkerId}`;
-            throw new Error(
-              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): Assigned operator ${wName} is currently Absent. Please check in the operator first.`
-            );
-          }
-        } else if (qcStaffAlloc?.qcStaff) {
-          if (qcStaffAlloc.qcStaff.status !== 'ACTIVE') {
-            throw new Error(
-              `Cannot advance to Step ${nextOpIdx + 1} (${nextOp.operationName}): Assigned QC Inspector ${qcStaffAlloc.qcStaff.name} is inactive. Please assign an active QC Inspector in Planning.`
-            );
-          }
-        }
-
-        nextStatus = 'IN_PROGRESS';
+        nextStatus = 'WAITING';
         targetOperationId = nextOp.operationId;
-        targetWorkerId = nextWorkerId || bundle.currentWorkerId || undefined;
-        targetMachineId = nextOp.machineId || nextOpTask?.machineId || bundle.currentMachineId || undefined;
-        nextCompletedQty = Math.round((nextOpIdx / totalSteps) * bundle.quantity);
+        targetWorkerId = undefined;
+        targetMachineId = undefined;
+        nextCompletedQty = Math.round(((safeCurrentIdx + 1) / totalSteps) * bundle.quantity);
 
         if (nextOp.isFinalQC) {
-          logMsg = `Bundle ${bundle.bundleNumber} Completed Step ${safeCurrentIdx + 1} (${prevOp.operationName}) → Transferred to Final QC Check`;
+          logMsg = `Bundle ${bundle.bundleNumber} Completed Step ${safeCurrentIdx + 1} (${prevOp.operationName}) → Released to Final QC Check`;
           eventType = 'BUNDLE_QC_TRANSFER';
         } else {
-          logMsg = `Bundle ${bundle.bundleNumber} Completed Step ${safeCurrentIdx + 1} (${prevOp.operationName}) → Advanced to Step ${nextOpIdx + 1}: ${nextOp.operationName}`;
+          logMsg = `Bundle ${bundle.bundleNumber} Completed Step ${safeCurrentIdx + 1} (${prevOp.operationName}) → Released to Step ${nextOpIdx + 1}: ${nextOp.operationName}`;
           eventType = 'BUNDLE_STEP_ADVANCED';
         }
       } else {
-        // Final QC Check finished! Check QC inspector allocation
+        // Final step finished!
         const finalOp = orderedOperations[safeCurrentIdx];
         const finalOpTask = orderTasks.find((t) => t.operationId === finalOp.operationId && t.workerId !== null);
         const qcStaffAlloc = await prisma.qCStaffAllocation.findFirst({
@@ -746,6 +759,8 @@ export class IotDemoService {
 
         nextStatus = 'COMPLETED';
         targetOperationId = finalOp.operationId;
+        targetWorkerId = undefined;
+        targetMachineId = undefined;
         nextCompletedQty = bundle.quantity;
         logMsg = `Bundle ${bundle.bundleNumber} Completed all ${totalSteps} operations (Final QC Check Passed: ${bundle.quantity}/${bundle.quantity} pcs) in ${durationText}`;
         eventType = 'BUNDLE_COMPLETED';
