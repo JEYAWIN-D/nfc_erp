@@ -197,9 +197,16 @@ export function BundleDemoCard({
             />
           </div>
           <div className="flex items-center justify-between text-[10px] text-zinc-500">
-            <span>{assignedWorkerName ? `Staff: ${assignedWorkerName}` : `${completedQty} / ${totalQty} pcs`}</span>
+            <span>{completedQty} / {totalQty} pcs</span>
             <span>{status === 'COMPLETED' || status === 'QC_COMPLETED' ? 'Finished' : `Step ${stepNumber} of ${totalSteps}`}</span>
           </div>
+
+          {status === 'IN_PROGRESS' && assignedWorkerName && (
+            <div className="mt-1.5 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-bold">
+              <UserCheck className="w-3 h-3 text-emerald-400 shrink-0" />
+              <span className="truncate">With: {assignedWorkerName}</span>
+            </div>
+          )}
         </div>
       </div>
 

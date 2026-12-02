@@ -539,12 +539,45 @@ class IotDemoService {
             const safeStepIdx = currentOpIdx !== -1 ? currentOpIdx : 0;
             const targetStep = orderedOperations[safeStepIdx];
             const stepTasks = orderTasks.filter((t) => t.operationId === targetStep.operationId && t.workerId !== null);
-            let assignedWorkerId = workerId || targetStep.workerId || stepTasks[0]?.workerId;
+            let assignedWorkerId = workerId;
             if (workerId && !targetStep.isFinalQC && stepTasks.length > 0) {
                 const isWorkerAssignedToStep = stepTasks.some((t) => Number(t.workerId) === Number(workerId));
                 if (!isWorkerAssignedToStep) {
                     throw new Error(`Unauthorized: Operator is not assigned to Step ${safeStepIdx + 1} (${targetStep.operationName}).`);
                 }
+            }
+            // If no specific workerId was passed (e.g. clicking bundle card directly), pick a Checked-IN & free operator assigned to this step
+            if (!assignedWorkerId && stepTasks.length > 0) {
+                const candidateIds = [...new Set(stepTasks.map((t) => t.workerId))];
+                let checkedInCandidate = null;
+                for (const cId of candidateIds) {
+                    const latestAtt = await prisma_1.default.attendance.findFirst({
+                        where: { workerId: cId },
+                        orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+                    });
+                    if (latestAtt?.attendanceType === 'IN') {
+                        if (!checkedInCandidate)
+                            checkedInCandidate = cId;
+                        const busyBundle = await prisma_1.default.bundle.findFirst({
+                            where: { currentWorkerId: cId, status: 'IN_PROGRESS', id: { not: bundle.id } },
+                        });
+                        if (!busyBundle) {
+                            assignedWorkerId = cId;
+                            break;
+                        }
+                    }
+                }
+                if (!assignedWorkerId) {
+                    if (checkedInCandidate) {
+                        throw new Error(`All checked-in operators for Step ${safeStepIdx + 1} (${targetStep.operationName}) already have an active bundle in progress. Complete an active bundle first.`);
+                    }
+                    else {
+                        assignedWorkerId = candidateIds[0];
+                    }
+                }
+            }
+            if (!assignedWorkerId) {
+                assignedWorkerId = targetStep.workerId || stepTasks[0]?.workerId;
             }
             if (!assignedWorkerId && targetStep.isFinalQC) {
                 const qcStaffAlloc = await prisma_1.default.qCStaffAllocation.findFirst({
