@@ -22,14 +22,13 @@ export function useOperationBundles(operationId: number | null) {
   useEffect(() => {
     if (!operationId) return;
     const socket = socketService.connect();
-    const invalidate = () => queryClient.invalidateQueries({ queryKey });
+    const invalidate = () => queryClient.invalidateQueries({ queryKey, refetchType: 'active' });
 
-    socket.on('bundle.updated', invalidate);
-    socket.on('reconnect', invalidate);
+    const events = ['bundle.updated', 'bundle.started', 'bundle.completed', 'iot.bundle.scanned', 'reconnect'];
+    events.forEach((evt) => socket.on(evt, invalidate));
 
     return () => {
-      socket.off('bundle.updated', invalidate);
-      socket.off('reconnect', invalidate);
+      events.forEach((evt) => socket.off(evt, invalidate));
     };
   }, [operationId, queryClient]);
 

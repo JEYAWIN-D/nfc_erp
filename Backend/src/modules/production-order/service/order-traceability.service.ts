@@ -1664,6 +1664,12 @@ export class OrderTraceabilityService {
       data: { qcStatus: 'QC_IN_PROGRESS' }
     });
 
+    websocketService.publish('qc.session.started', session);
+    websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, session);
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: bundle.id, productionOrderId: order.id });
+    websocketService.publish('production-order.updated', { orderId: order.id });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+
     return session;
   }
 
@@ -1764,6 +1770,15 @@ export class OrderTraceabilityService {
       });
     }
 
+    websocketService.publish(
+      overallResult === 'FAIL' ? WEBSOCKET_EVENTS.QC_FAILED : WEBSOCKET_EVENTS.QC_COMPLETED,
+      updatedSession
+    );
+    websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, updatedSession);
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: session.bundleId, productionOrderId: orderId });
+    websocketService.publish('production-order.updated', { orderId });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+
     return updatedSession;
   }
 
@@ -1786,6 +1801,13 @@ export class OrderTraceabilityService {
         status: 'COMPLETED'
       }
     });
+
+    websocketService.publish('qc.session.completed', closed);
+    websocketService.publish(WEBSOCKET_EVENTS.QC_COMPLETED, closed);
+    websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, closed);
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: closed.bundleId, productionOrderId: orderId });
+    websocketService.publish('production-order.updated', { orderId });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
 
     return closed;
   }
@@ -1827,6 +1849,10 @@ export class OrderTraceabilityService {
         })
       }
     });
+
+    websocketService.publish('production-order.updated', { orderId });
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { productionOrderId: orderId });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
 
     return updated;
   }

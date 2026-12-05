@@ -106,79 +106,75 @@ export const useQCInspectionRules = useQCRules;
 export function useQCMutations() {
   const qc = useQueryClient();
 
+  const invalidateAllocationRelated = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['qc', 'allocations'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['qc', 'history'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['qc', 'report', 'staff'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['qc-staff'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['planning'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['production-orders'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['order-traceability'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['dashboardOverview'], refetchType: 'active' }),
+  ]);
+
+  const invalidateInspectionRelated = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ['qc'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['bundles'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['qc-checks'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['production-orders'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['order-traceability'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['planning'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['dashboardOverview'], refetchType: 'active' }),
+    qc.invalidateQueries({ queryKey: ['reports'], refetchType: 'active' }),
+  ]);
+
   const allocateStaff = useMutation({
     mutationFn: qcService.allocateStaff,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'allocations'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'report', 'staff'] });
-    },
+    onSuccess: invalidateAllocationRelated,
   });
 
   const updateAllocation = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => qcService.updateAllocation(id, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'allocations'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'report', 'staff'] });
-    },
+    onSuccess: invalidateAllocationRelated,
   });
 
   const swapStaff = useMutation({
     mutationFn: qcService.swapStaff,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'allocations'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'history'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'report', 'staff'] });
-    },
+    onSuccess: invalidateAllocationRelated,
   });
 
   const transferLocation = useMutation({
     mutationFn: qcService.transferLocation,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'allocations'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'history'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'report', 'staff'] });
-    },
+    onSuccess: invalidateAllocationRelated,
   });
 
   const deleteAllocation = useMutation({
     mutationFn: ({ id, reason }: { id: number; reason?: string }) => qcService.deleteAllocation(id, reason),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'allocations'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'report', 'staff'] });
-    },
+    onSuccess: invalidateAllocationRelated,
   });
 
   const handleTap = useMutation({
     mutationFn: qcService.handleTap,
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'sessions'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'dashboard'] });
-    },
+    onSuccess: invalidateInspectionRelated,
   });
 
   const submitInspection = useMutation({
     mutationFn: ({ sessionId, data }: { sessionId: string; data: any }) => qcService.submitInspection(sessionId, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'sessions'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'defects'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'dashboard'] });
-    },
+    onSuccess: invalidateInspectionRelated,
   });
 
   const supervisorClose = useMutation({
     mutationFn: ({ sessionId, data }: { sessionId: string; data: any }) => qcService.supervisorClose(sessionId, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'sessions'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'dashboard'] });
-    },
+    onSuccess: invalidateInspectionRelated,
   });
 
   const updateDefect = useMutation({
     mutationFn: ({ id, data }: { id: number; data: any }) => qcService.updateDefect(id, data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['qc', 'defects'] });
-      qc.invalidateQueries({ queryKey: ['qc', 'dashboard'] });
-    },
+    onSuccess: invalidateInspectionRelated,
   });
 
   return {

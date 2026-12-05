@@ -1,5 +1,5 @@
 import { iotDemoApiService } from '../services/iot-demo.service';
-import type { IIoTProviderStrategy, HardwareMode } from '../types/iot-demo.types';
+import type { IIoTProviderStrategy, HardwareMode, VerifyBundleQCPayload } from '../types/iot-demo.types';
 
 export class DemoHardwareStrategy implements IIoTProviderStrategy {
   modeName: HardwareMode = 'SIMULATOR';
@@ -16,8 +16,12 @@ export class DemoHardwareStrategy implements IIoTProviderStrategy {
     return iotDemoApiService.toggleMachine(machineId, targetStatus);
   }
 
-  async advanceBundle(bundleId: number, workerId?: number) {
-    return iotDemoApiService.advanceBundle(bundleId, workerId);
+  async advanceBundle(bundleId: number, workerId?: number, qcStaffId?: number, verifyDirect?: boolean) {
+    return iotDemoApiService.advanceBundle(bundleId, workerId, qcStaffId, verifyDirect);
+  }
+
+  async verifyBundleQC(payload: VerifyBundleQCPayload) {
+    return iotDemoApiService.verifyBundleQC(payload);
   }
 
   async resetDemo(productionOrderId?: number) {

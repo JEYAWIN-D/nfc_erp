@@ -3,6 +3,8 @@ import type {
   ToggleWorkerResponse,
   ToggleMachineResponse,
   AdvanceBundleResponse,
+  VerifyBundleQCPayload,
+  VerifyBundleQCResponse,
   DemoActivityLog,
   OrderWorkflowContext,
 } from '../types/iot-demo.types';
@@ -25,8 +27,13 @@ export const iotDemoApiService = {
     return res.data.data;
   },
 
-  async advanceBundle(bundleId: number, workerId?: number): Promise<AdvanceBundleResponse> {
-    const res = await api.post('/iot/demo/bundle/advance', { bundleId, workerId });
+  async advanceBundle(bundleId: number, workerId?: number, qcStaffId?: number, verifyDirect?: boolean): Promise<AdvanceBundleResponse> {
+    const res = await api.post('/iot/demo/bundle/advance', { bundleId, workerId, qcStaffId, verifyDirect });
+    return res.data.data;
+  },
+
+  async verifyBundleQC(payload: VerifyBundleQCPayload): Promise<VerifyBundleQCResponse> {
+    const res = await api.post('/iot/demo/bundle/qc-verify', payload);
     return res.data.data;
   },
 

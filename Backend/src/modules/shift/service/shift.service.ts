@@ -14,6 +14,7 @@ import {
 } from "../dto/shift.dto";
 import { RecordStatus } from "@prisma/client";
 import { ShiftSearchParams } from "../types/shift.types";
+import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
 
 export class ShiftService {
   private repository = new ShiftRepository();
@@ -95,7 +96,10 @@ export class ShiftService {
     if (!createPayload.workingDays) delete createPayload.workingDays;
     if (!createPayload.weeklyHolidays) delete createPayload.weeklyHolidays;
 
-    return await this.repository.create(createPayload);
+    const created = await this.repository.create(createPayload);
+    websocketService.publish("shift.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getAll(params: any) {
@@ -149,7 +153,10 @@ export class ShiftService {
     if (data.workingDays === null) delete updatePayload.workingDays;
     if (data.weeklyHolidays === null) delete updatePayload.weeklyHolidays;
 
-    return await this.repository.update(id, updatePayload);
+    const updated = await this.repository.update(id, updatePayload);
+    websocketService.publish("shift.updated", updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   async changeStatus(id: number, status: RecordStatus) {
@@ -157,7 +164,10 @@ export class ShiftService {
     if (!shift) {
       throw new Error("Shift not found");
     }
-    return await this.repository.changeStatus(id, status);
+    const updated = await this.repository.changeStatus(id, status);
+    websocketService.publish("shift.updated", updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   async delete(id: number) {
@@ -165,7 +175,10 @@ export class ShiftService {
     if (!shift) {
       throw new Error("Shift not found");
     }
-    return await this.repository.delete(id);
+    const deleted = await this.repository.delete(id);
+    websocketService.publish("shift.updated", { id });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return deleted;
   }
 
   // ==========================================
@@ -174,7 +187,7 @@ export class ShiftService {
 
   async createHandover(dto: ShiftHandoverDto) {
     const handoverCode = `HO-${Date.now().toString().slice(-6)}`;
-    return this.repository.createHandover({
+    const created = await this.repository.createHandover({
       handoverCode,
       shiftId: Number(dto.shiftId),
       fromShiftId: dto.fromShiftId ? Number(dto.fromShiftId) : Number(dto.shiftId),
@@ -202,6 +215,9 @@ export class ShiftService {
       nextShiftTargets: dto.nextShiftTargets || null,
       status: dto.status || "PENDING",
     });
+    websocketService.publish("shift.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getHandovers(query: any = {}) {
@@ -221,7 +237,10 @@ export class ShiftService {
   async acknowledgeHandover(id: number, dto: AcknowledgeShiftHandoverDto) {
     const ho = await this.repository.findHandoverById(id);
     if (!ho) throw new Error("Shift Handover record not found");
-    return this.repository.acknowledgeHandover(id, dto.incomingSupervisor, dto.notes);
+    const acknowledged = await this.repository.acknowledgeHandover(id, dto.incomingSupervisor, dto.notes);
+    websocketService.publish("shift.updated", acknowledged);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return acknowledged;
   }
 
   // ==========================================
@@ -230,7 +249,7 @@ export class ShiftService {
 
   async createSchedule(dto: CreateShiftScheduleDto) {
     const scheduleCode = `SCH-${Date.now().toString().slice(-6)}`;
-    return this.repository.createSchedule({
+    const created = await this.repository.createSchedule({
       scheduleCode,
       productionOrderId: Number(dto.productionOrderId),
       shiftId: Number(dto.shiftId),
@@ -247,6 +266,9 @@ export class ShiftService {
       remarks: dto.remarks || null,
       status: "SCHEDULED",
     });
+    websocketService.publish("shift.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getSchedules(query: any = {}) {
@@ -264,13 +286,19 @@ export class ShiftService {
     const updateData: any = { ...dto };
     if (dto.scheduleDate) updateData.scheduleDate = new Date(dto.scheduleDate);
     if (dto.endDate) updateData.endDate = new Date(dto.endDate);
-    return this.repository.updateSchedule(id, updateData);
+    const updated = await this.repository.updateSchedule(id, updateData);
+    websocketService.publish("shift.updated", updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   async deleteSchedule(id: number) {
     const existing = await this.repository.findScheduleById(id);
     if (!existing) throw new Error("Schedule not found");
-    return this.repository.deleteSchedule(id);
+    const deleted = await this.repository.deleteSchedule(id);
+    websocketService.publish("shift.updated", { scheduleId: id });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return deleted;
   }
 
   // ==========================================
@@ -278,7 +306,7 @@ export class ShiftService {
   // ==========================================
 
   async createDowntime(dto: CreateShiftDowntimeDto) {
-    return this.repository.createDowntime({
+    const created = await this.repository.createDowntime({
       machineId: Number(dto.machineId),
       shiftId: Number(dto.shiftId),
       productionOrderId: dto.productionOrderId ? Number(dto.productionOrderId) : null,
@@ -289,6 +317,10 @@ export class ShiftService {
       correctiveAction: dto.correctiveAction || null,
       status: "ACTIVE",
     });
+    websocketService.publish("shift.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, { machineId: dto.machineId });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getDowntimes(query: any = {}) {
@@ -301,7 +333,11 @@ export class ShiftService {
 
   async resolveDowntime(id: number, dto: ResolveShiftDowntimeDto) {
     const endTime = dto.endTime ? new Date(dto.endTime) : new Date();
-    return this.repository.resolveDowntime(id, endTime, dto.correctiveAction);
+    const resolved = await this.repository.resolveDowntime(id, endTime, dto.correctiveAction);
+    websocketService.publish("shift.updated", resolved);
+    websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return resolved;
   }
 
   // ==========================================
@@ -309,7 +345,7 @@ export class ShiftService {
   // ==========================================
 
   async createAlert(dto: CreateShiftAlertDto) {
-    return this.repository.createAlert({
+    const created = await this.repository.createAlert({
       shiftId: dto.shiftId ? Number(dto.shiftId) : null,
       productionOrderId: dto.productionOrderId ? Number(dto.productionOrderId) : null,
       machineId: dto.machineId ? Number(dto.machineId) : null,
@@ -321,6 +357,9 @@ export class ShiftService {
       responsiblePerson: dto.responsiblePerson || null,
       status: "OPEN",
     });
+    websocketService.publish("shift.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getAlerts(query: any = {}) {
@@ -332,7 +371,10 @@ export class ShiftService {
   }
 
   async resolveAlert(id: number, dto: ResolveShiftAlertDto) {
-    return this.repository.resolveAlert(id, dto.resolutionNotes, dto.resolvedBy);
+    const resolved = await this.repository.resolveAlert(id, dto.resolutionNotes, dto.resolvedBy);
+    websocketService.publish("shift.updated", resolved);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return resolved;
   }
 
   // ==========================================
@@ -354,7 +396,12 @@ export class ShiftService {
   }
 
   async reallocateStaff(dto: ReallocateStaffDto) {
-    return this.repository.reallocateStaff(dto);
+    const result = await this.repository.reallocateStaff(dto);
+    websocketService.publish("shift.updated", result);
+    websocketService.publish(WEBSOCKET_EVENTS.ASSIGNMENT_UPDATED, result);
+    websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return result;
   }
 
   async getMonitoringBundles(shiftId?: number, productionOrderId?: number) {

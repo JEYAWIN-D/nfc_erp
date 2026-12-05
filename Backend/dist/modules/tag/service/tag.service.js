@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.TagService = void 0;
 const tag_repository_1 = require("../repository/tag.repository");
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+const websocket_1 = require("../../websocket");
 const repo = new tag_repository_1.TagRepository();
 class TagService {
     async getAllTags() {
@@ -24,7 +25,10 @@ class TagService {
         const existing = await repo.findByCode(dto.tagCode);
         if (existing)
             throw new Error(`Tag with code "${dto.tagCode}" already exists`);
-        return repo.create(dto.tagCode, dto.assignedBy);
+        const created = await repo.create(dto.tagCode, dto.assignedBy);
+        websocket_1.websocketService.publish('tag.updated', created);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return created;
     }
     async assignTag(id, dto) {
         const tag = await repo.findById(id);
@@ -35,7 +39,11 @@ class TagService {
         const bundle = await prisma_1.default.bundle.findUnique({ where: { id: dto.bundleId } });
         if (!bundle)
             throw new Error('Bundle not found');
-        return repo.assign(id, dto.bundleId, dto.assignedBy);
+        const assigned = await repo.assign(id, dto.bundleId, dto.assignedBy);
+        websocket_1.websocketService.publish('tag.updated', assigned);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: dto.bundleId });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return assigned;
     }
     async releaseTag(id) {
         const tag = await repo.findById(id);
@@ -43,7 +51,11 @@ class TagService {
             throw new Error('Tag not found');
         if (tag.status === 'AVAILABLE')
             throw new Error('Tag is already in Available pool');
-        return repo.release(id);
+        const released = await repo.release(id);
+        websocket_1.websocketService.publish('tag.updated', released);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return released;
     }
 }
 exports.TagService = TagService;

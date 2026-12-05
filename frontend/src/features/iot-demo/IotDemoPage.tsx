@@ -30,6 +30,7 @@ import { MachineDemoCard } from './components/MachineDemoCard';
 import { BundleDemoCard } from './components/BundleDemoCard';
 import { DemoActivityLog } from './components/DemoActivityLog';
 import { WorkerAttendanceModal } from './components/WorkerAttendanceModal';
+import { QCVerificationModal } from './components/QCVerificationModal';
 
 export default function IotDemoPage() {
   const navigate = useNavigate();
@@ -45,6 +46,7 @@ export default function IotDemoPage() {
     orders,
     selectedOrder,
     tasks,
+    qcAllocations = [],
     operations,
     bundles,
     attendances,
@@ -56,6 +58,8 @@ export default function IotDemoPage() {
     isTogglingMachine,
     advanceBundle,
     isAdvancingBundle,
+    verifyBundleQC,
+    pendingBundleId,
     resetDemo,
     isResettingDemo,
   } = useIotDemo();
@@ -63,6 +67,7 @@ export default function IotDemoPage() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [togglingWorkerId, setTogglingWorkerId] = useState<number | null>(null);
   const [activeModalWorkerId, setActiveModalWorkerId] = useState<number | null>(null);
+  const [activeQcAllocationId, setActiveQcAllocationId] = useState<number | null>(null);
   const [optimisticAttendanceMap, setOptimisticAttendanceMap] = useState<Record<number, { attendanceType: string; tapTime: string }>>({});
 
   // Filter tasks strictly for current order & selected operation ('ALL' or specific op)
@@ -75,6 +80,26 @@ export default function IotDemoPage() {
     ? taskList.filter((t: any) => !selectedOrderId || t.productionOrderId === selectedOrderId)
     : taskList.filter((t: any) => t.operationId === activeOpId && (!selectedOrderId || t.productionOrderId === selectedOrderId))
   ).sort((a: any, b: any) => (a.sequenceOrder ?? 999) - (b.sequenceOrder ?? 999) || (a.id - b.id));
+
+  const isQcOp = (op: any) =>
+    Boolean(op?.operationName?.toLowerCase().includes('qc') || op?.operationCode?.toLowerCase().includes('qc'));
+  const qcOperation = (operations || []).find(isQcOp) || null;
+  const activeSelectedOperation = activeOpId === 'ALL'
+    ? null
+    : (operations || []).find((o: any) => Number(o.id) === Number(activeOpId)) || null;
+  const isViewingQCTab = isQcOp(activeSelectedOperation);
+
+  const qcWaitingBundles = qcOperation
+    ? bundleList.filter((b: any) => (b.status === 'WAITING' || b.status === 'CREATED') && Number(b.currentOperationId) === Number(qcOperation.id))
+    : [];
+  const qcInProgressBundles = qcOperation
+    ? bundleList.filter((b: any) => b.status === 'IN_PROGRESS' && Number(b.currentOperationId) === Number(qcOperation.id))
+    : [];
+  const qcCompletedBundles = bundleList.filter((b: any) => b.status === 'COMPLETED' || b.status === 'QC_COMPLETED');
+
+  const activeQcAllocation = activeQcAllocationId
+    ? (qcAllocations || []).find((a: any) => Number(a.id) === Number(activeQcAllocationId)) || null
+    : null;
 
   // Extract assigned workers & machines strictly project-wise in Operation Routing Sequence order
   const assignedWorkerMap = new Map<number, any>();
@@ -182,13 +207,11 @@ export default function IotDemoPage() {
     toggleWorker(workerId, {
       onSuccess: (res: any) => {
         setTogglingWorkerId(null);
-        setTimeout(() => {
-          setOptimisticAttendanceMap(prev => {
-            const next = { ...prev };
-            delete next[workerId];
-            return next;
-          });
-        }, 500);
+        setOptimisticAttendanceMap(prev => {
+          const next = { ...prev };
+          delete next[workerId];
+          return next;
+        });
         toast.success(res.message || 'Worker presence updated');
       },
       onError: (err: any) => {
@@ -223,9 +246,9 @@ export default function IotDemoPage() {
     return latest?.attendanceType === 'IN';
   });
 
-  const handleAdvanceBundle = (bundleId: number, workerId?: number) => {
+  const handleAdvanceBundle = (bundleId: number, workerId?: number, qcStaffId?: number, verifyDirect?: boolean) => {
     advanceBundle(
-      { bundleId, workerId },
+      { bundleId, workerId, qcStaffId, verifyDirect },
       {
         onSuccess: (res: any) => {
           toast.success(res?.data?.message || res?.message || 'Bundle stage advanced');
@@ -514,6 +537,9 @@ export default function IotDemoPage() {
               </button>
               {operations.map((op: any) => {
                 const opTasksCount = taskList.filter((t: any) => t.operationId === op.id).length;
+                const qcTabBadge = isQcOp(op)
+                  ? (qcWaitingBundles.length + qcInProgressBundles.length || qcAllocations.length)
+                  : opTasksCount;
                 return (
                   <button
                     key={op.id}
@@ -526,9 +552,9 @@ export default function IotDemoPage() {
                     )}
                   >
                     <span>{op.operationName}</span>
-                    {opTasksCount > 0 && (
+                    {qcTabBadge > 0 && (
                       <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-white/10 text-white/60">
-                        {opTasksCount}
+                        {qcTabBadge}
                       </span>
                     )}
                   </button>
@@ -539,7 +565,128 @@ export default function IotDemoPage() {
 
           {/* Workflow Sections Scroll Area */}
           <div className="flex-1 overflow-y-auto space-y-6 custom-scrollbar pr-1">
+            {/* 0. ALLOCATED QC INSPECTORS (Shown on Final QC tab, or All Operations when QC staff are allocated) */}
+            {(isViewingQCTab || (activeOpId === 'ALL' && qcAllocations.length > 0)) && (
+              <section className="space-y-3">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-lg bg-amber-500/15 border border-amber-500/30 flex items-center justify-center">
+                      <ShieldCheck className="w-3.5 h-3.5 text-amber-400" />
+                    </div>
+                    <h2 className="text-xs font-bold text-white uppercase tracking-wider">
+                      Allocated QC Inspectors ({qcAllocations.length})
+                    </h2>
+                    <span className="text-[10px] text-white/40 font-sans hidden sm:inline">
+                      · Tap card to verify bundles waiting at Final QC
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-mono">
+                    <span className="px-2 py-0.5 rounded-full bg-cyan-500/10 border border-cyan-500/25 text-cyan-300">
+                      {qcWaitingBundles.length} Ready for QC
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/25 text-amber-300">
+                      {qcInProgressBundles.length} Inspecting
+                    </span>
+                  </div>
+                </div>
+
+                {qcAllocations.length === 0 ? (
+                  <div className="p-6 rounded-2xl bg-zinc-900/40 border border-amber-500/20 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-white/60">
+                    <span>No QC Inspector is allocated to this production order yet.</span>
+                    {selectedOrder && (
+                      <button
+                        onClick={() => navigate(`/planning?orderId=${selectedOrder.id}`)}
+                        className="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 font-bold text-xs transition-all cursor-pointer shrink-0"
+                      >
+                        Allocate QC Inspector in Planning →
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
+                    {qcAllocations.map((alloc: any) => {
+                      const staff = alloc.qcStaff || {};
+                      const inspectingBundle = qcInProgressBundles.find((b: any) =>
+                        Array.isArray(b.qcInspectionSessions) &&
+                        b.qcInspectionSessions.some((s: any) => s.status === 'ACTIVE' && Number(s.qcStaffId) === Number(staff.id))
+                      );
+                      const isInspecting = Boolean(inspectingBundle);
+                      const positions: string[] = Array.isArray(alloc.positions) ? alloc.positions : [];
+
+                      return (
+                        <div
+                          key={alloc.id}
+                          onClick={() => setActiveQcAllocationId(alloc.id)}
+                          className={cn(
+                            'group relative p-4 rounded-2xl border transition-all cursor-pointer select-none bg-zinc-900/90 hover:bg-zinc-900',
+                            isInspecting
+                              ? 'border-amber-500/50 hover:border-amber-400 shadow-lg shadow-amber-950/20'
+                              : 'border-amber-500/20 hover:border-amber-400/60'
+                          )}
+                        >
+                          <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-amber-500/50 via-emerald-400/50 to-amber-500/50" />
+                          <div className="flex items-start justify-between gap-2 mb-2.5">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="p-2 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shrink-0">
+                                <ShieldCheck className="w-4 h-4" />
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className="text-xs font-bold text-white truncate">{staff.name || 'QC Inspector'}</h4>
+                                <p className="text-[10px] font-mono text-white/40 truncate">
+                                  {staff.staffId} {staff.nfcCardId ? `· ${staff.nfcCardId}` : ''}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={cn(
+                                'text-[9px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider shrink-0',
+                                isInspecting
+                                  ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                                  : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              )}
+                            >
+                              {isInspecting ? 'Inspecting' : 'Ready for QC'}
+                            </span>
+                          </div>
+
+                          <div className="space-y-1 text-[10px] text-white/50 border-t border-white/5 pt-2">
+                            <div className="flex items-center justify-between">
+                              <span>Role:</span>
+                              <span className="text-white/80 font-medium">{staff.designation || 'QC Inspector'}</span>
+                            </div>
+                            {alloc.shift?.shiftName && (
+                              <div className="flex items-center justify-between">
+                                <span>Shift:</span>
+                                <span className="text-white/70">{alloc.shift.shiftName}</span>
+                              </div>
+                            )}
+                            {positions.length > 0 && (
+                              <div className="flex items-center justify-between gap-2">
+                                <span>Stations:</span>
+                                <span className="text-emerald-300 font-mono truncate">{positions.join(', ')}</span>
+                              </div>
+                            )}
+                            {inspectingBundle && (
+                              <div className="mt-1.5 px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 font-mono font-bold truncate">
+                                Active: {inspectingBundle.bundleNumber}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-2.5 pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-amber-300/80 group-hover:text-amber-300 font-semibold">
+                            <span>Verify & Complete Bundles</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            )}
+
             {/* 1. ASSIGNED WORKERS (Assigned → Ready → Present) */}
+            {(!isViewingQCTab || assignedWorkersList.length > 0) && (
             <section className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -590,8 +737,10 @@ export default function IotDemoPage() {
                 </div>
               )}
             </section>
+            )}
 
             {/* 2. ASSIGNED MACHINES (Idle → Ready → Running) */}
+            {(!isViewingQCTab || assignedMachinesList.length > 0) && (
             <section className="space-y-3 pt-2">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -637,6 +786,7 @@ export default function IotDemoPage() {
                 </div>
               )}
             </section>
+            )}
 
             {/* 3. STEP-WISE SEQUENTIAL BUNDLE PIPELINE (Active per Step + Completed Section) */}
             <section className="space-y-4 pt-2">
@@ -787,6 +937,25 @@ export default function IotDemoPage() {
                                           </div>
                                         );
                                       })}
+                                      {(Array.isArray(b.qcInspectionSessions) ? b.qcInspectionSessions : [])
+                                        .filter((s: any) => s.status === 'COMPLETED')
+                                        .map((s: any) => {
+                                          const startStr = s.firstTapTime ? formatTimeToIST(s.firstTapTime, { includeSeconds: true }) : '—';
+                                          const endStr = s.secondTapTime ? formatTimeToIST(s.secondTapTime, { includeSeconds: true }) : '—';
+                                          const qcName = s.qcStaff?.name
+                                            ? `${s.qcStaff.name}${s.qcStaff.staffId ? ` (${s.qcStaff.staffId})` : ''}`
+                                            : `QC Inspector #${s.qcStaffId}`;
+                                          return (
+                                            <div
+                                              key={s.id}
+                                              className="flex flex-wrap items-center justify-between gap-2 text-[10px] bg-amber-500/10 px-2.5 py-1.5 rounded-lg border border-amber-500/20 text-zinc-200"
+                                            >
+                                              <span className="font-semibold text-amber-300">Final QC Verification</span>
+                                              <span className="text-white/80">{qcName}</span>
+                                              <span className="font-mono text-zinc-300">{startStr} → {endStr} · {s.overallResult || 'PASS'}</span>
+                                            </div>
+                                          );
+                                        })}
                                     </div>
                                   </div>
                                 );
@@ -855,6 +1024,31 @@ export default function IotDemoPage() {
           handleAdvanceBundle(bundleId, workerId);
         }}
         isLoading={togglingWorkerId === activeModalWorker?.id || isAdvancingBundle}
+      />
+
+      {/* ── QC Verification Modal ── */}
+      <QCVerificationModal
+        allocation={activeQcAllocation}
+        isOpen={!!activeQcAllocation}
+        onClose={() => setActiveQcAllocationId(null)}
+        operations={operations}
+        waitingBundles={qcWaitingBundles}
+        inProgressBundles={qcInProgressBundles}
+        completedBundles={qcCompletedBundles}
+        onVerifyBundle={(bundleId, qcStaffId, verifyDirect) => {
+          handleAdvanceBundle(bundleId, undefined, qcStaffId, verifyDirect);
+        }}
+        onVerifyWithDefects={(payload) => {
+          verifyBundleQC(payload, {
+            onSuccess: (res: any) => {
+              toast.success(res?.message || 'QC verification & rework allocation saved');
+            },
+            onError: (err: any) => {
+              toast.error(err.response?.data?.error || err.message || 'QC verification failed');
+            },
+          });
+        }}
+        pendingBundleId={pendingBundleId}
       />
 
       {/* ── Reset Confirmation Modal ── */}

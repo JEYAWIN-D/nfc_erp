@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.QCCheckService = void 0;
 const qc_check_repository_1 = require("../repository/qc-check.repository");
 const prisma_1 = __importDefault(require("../../../config/prisma"));
+const websocket_1 = require("../../websocket");
 const repo = new qc_check_repository_1.QCCheckRepository();
 class QCCheckService {
     async getAll(filters) {
@@ -42,7 +43,7 @@ class QCCheckService {
         };
     }
     async create(dto) {
-        return prisma_1.default.$transaction(async (tx) => {
+        const createdCheck = await prisma_1.default.$transaction(async (tx) => {
             const [bundle, qcPerson] = await Promise.all([
                 tx.bundle.findUnique({ where: { id: dto.bundleId } }),
                 tx.worker.findUnique({ where: { id: dto.qcPersonId } }),
@@ -128,6 +129,14 @@ class QCCheckService {
             }
             return check;
         });
+        websocket_1.websocketService.publish(dto.status === 'FAIL' ? websocket_1.WEBSOCKET_EVENTS.QC_FAILED : websocket_1.WEBSOCKET_EVENTS.QC_COMPLETED, createdCheck);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.QC_UPDATED, createdCheck);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: dto.bundleId });
+        if (createdCheck.bundle?.productionOrderId) {
+            websocket_1.websocketService.publish('production-order.updated', { orderId: createdCheck.bundle.productionOrderId });
+        }
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return createdCheck;
     }
 }
 exports.QCCheckService = QCCheckService;

@@ -14,7 +14,10 @@ class TerminalService {
         if (existing) {
             throw new Error(`Terminal with code ${data.terminalCode} already exists`);
         }
-        return this.terminalRepo.create(data);
+        const created = await this.terminalRepo.create(data);
+        websocket_1.websocketService.publish('terminal.updated', created);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return created;
     }
     async getAllTerminals(params) {
         return this.terminalRepo.findAll(params);
@@ -29,7 +32,10 @@ class TerminalService {
         const terminal = await this.terminalRepo.findById(id);
         if (!terminal)
             throw new Error("Terminal not found");
-        return this.terminalRepo.update(id, data);
+        const updated = await this.terminalRepo.update(id, data);
+        websocket_1.websocketService.publish('terminal.updated', updated);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return updated;
     }
     async changeTerminalStatus(id, status) {
         const terminal = await this.terminalRepo.findById(id);
@@ -42,6 +48,8 @@ class TerminalService {
         else {
             websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_OFFLINE, updated);
         }
+        websocket_1.websocketService.publish('terminal.updated', updated);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         return updated;
     }
     async recordHeartbeat(identifier, ipAddress) {

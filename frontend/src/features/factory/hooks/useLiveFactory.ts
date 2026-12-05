@@ -132,18 +132,40 @@ export function useLiveFactory() {
     };
     const onSnapshotSync = () => {
       loadSnapshot();
+      loadTicker();
     };
+
+    const syncEvents = [
+      'bundle.updated',
+      'bundle.started',
+      'bundle.completed',
+      'iot.bundle.scanned',
+      'attendance.updated',
+      'attendance.in',
+      'attendance.out',
+      'iot.operator.verified',
+      'iot.operator.logged_out',
+      'machine.updated',
+      'machine.running',
+      'machine.idle',
+      'machine.online',
+      'machine.offline',
+      'assignment.created',
+      'assignment.updated',
+      'assignment.released',
+      'production-order.updated',
+      'qc.completed',
+      'qc.updated',
+      'dashboard.refresh',
+      'dashboard.livefloor.updated',
+      'reconnect',
+    ];
 
     socket.on('connect', onConnect);
     socket.on('disconnect', onDisconnect);
     socket.on('machine.status_changed', onMachineStatusChanged);
     socket.on('factory.ticker', onTicker);
-    socket.on('bundle.updated', onSnapshotSync);
-    socket.on('bundle.started', onSnapshotSync);
-    socket.on('bundle.completed', onSnapshotSync);
-    socket.on('iot.bundle.scanned', onSnapshotSync);
-    socket.on('attendance.updated', onSnapshotSync);
-    socket.on('dashboard.livefloor.updated', onSnapshotSync);
+    syncEvents.forEach((evt) => socket.on(evt, onSnapshotSync));
 
     return () => {
       mountedRef.current = false;
@@ -152,12 +174,7 @@ export function useLiveFactory() {
       socket.off('disconnect', onDisconnect);
       socket.off('machine.status_changed', onMachineStatusChanged);
       socket.off('factory.ticker', onTicker);
-      socket.off('bundle.updated', onSnapshotSync);
-      socket.off('bundle.started', onSnapshotSync);
-      socket.off('bundle.completed', onSnapshotSync);
-      socket.off('iot.bundle.scanned', onSnapshotSync);
-      socket.off('attendance.updated', onSnapshotSync);
-      socket.off('dashboard.livefloor.updated', onSnapshotSync);
+      syncEvents.forEach((evt) => socket.off(evt, onSnapshotSync));
     };
   }, [loadSnapshot, loadTicker]);
 

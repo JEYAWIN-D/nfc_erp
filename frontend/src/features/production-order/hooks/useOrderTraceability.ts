@@ -11,18 +11,22 @@ export function useOrderTraceability(orderId: string | number | undefined, filte
     queryKey: [TRACEABILITY_QUERY_KEY, String(orderId), filters],
     queryFn: () => productionOrderService.getOrderTraceability(orderId!, filters),
     enabled: Boolean(orderId),
-    staleTime: 5000,
+    staleTime: 0,
     refetchInterval: 10000 // auto-poll fallback alongside WebSockets
   });
 
   const startQCSessionMutation = useMutation({
     mutationFn: (payload: { bundleId: number; qcStaffId?: number; nfcCardId?: string; readerId?: string }) =>
       productionOrderService.startQCSession(orderId!, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)] });
-      queryClient.invalidateQueries({ queryKey: ['bundles'] });
-      queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
-    }
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['bundles'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['qc-checks'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['qc'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'], refetchType: 'active' }),
+    ]),
   });
 
   const submitQCInspectionMutation = useMutation({
@@ -40,20 +44,30 @@ export function useOrderTraceability(orderId: string | number | undefined, filte
       remarks?: string;
       isFinalComplete?: boolean;
     }) => productionOrderService.submitQCInspection(orderId!, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)] });
-      queryClient.invalidateQueries({ queryKey: ['bundles'] });
-      queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
-      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
-    }
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['bundles'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['qc-checks'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['qc'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['production-orders'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['reports'], refetchType: 'active' }),
+    ]),
   });
 
   const closeQCSessionMutation = useMutation({
     mutationFn: (sessionId: string) => productionOrderService.closeQCSession(orderId!, sessionId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)] });
-      queryClient.invalidateQueries({ queryKey: ['qc-checks'] });
-    }
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['bundles'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['qc-checks'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['qc'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'], refetchType: 'active' }),
+    ]),
   });
 
   const applyCorrectionMutation = useMutation({
@@ -66,10 +80,15 @@ export function useOrderTraceability(orderId: string | number | undefined, filte
       reason: string;
       modifiedBy: string;
     }) => productionOrderService.applyCorrection(orderId!, payload),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)] });
-      queryClient.invalidateQueries({ queryKey: ['production-orders'] });
-    }
+    onSuccess: () => Promise.all([
+      queryClient.invalidateQueries({ queryKey: [TRACEABILITY_QUERY_KEY, String(orderId)], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['production-orders'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['planning'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'], refetchType: 'active' }),
+      queryClient.invalidateQueries({ queryKey: ['reports'], refetchType: 'active' }),
+    ]),
   });
 
   return {

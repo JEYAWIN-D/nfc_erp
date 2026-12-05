@@ -22,12 +22,39 @@ export function useGlobalDataSync() {
       } catch {}
     };
 
-    const syncKeys = (keys: string[]) => {
-      keys.forEach((k) => {
-        queryClient.invalidateQueries({ queryKey: [k] });
-        queryClient.refetchQueries({ queryKey: [k], type: 'active' });
+    // Coalesce multi-event bursts within a single frame (~16ms) so back-to-back
+    // backend publishes do not cancel each other's active React Query refetches.
+    const pendingKeys = new Set<string>();
+    let pendingFullRefresh = false;
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const flushSync = () => {
+      flushTimer = null;
+      if (pendingFullRefresh) {
+        pendingFullRefresh = false;
+        pendingKeys.clear();
+        queryClient.invalidateQueries({ refetchType: 'active' });
+        refreshFactoryAndMachines();
+        return;
+      }
+
+      if (pendingKeys.size === 0) return;
+      const keysToSync = Array.from(pendingKeys);
+      pendingKeys.clear();
+      keysToSync.forEach((k) => {
+        queryClient.invalidateQueries({ queryKey: [k], refetchType: 'active' });
       });
       refreshFactoryAndMachines();
+    };
+
+    const scheduleFlush = () => {
+      if (flushTimer !== null) return;
+      flushTimer = setTimeout(flushSync, 16);
+    };
+
+    const syncKeys = (keys: string[]) => {
+      keys.forEach((k) => pendingKeys.add(k));
+      scheduleFlush();
     };
 
     const handleAttendanceChange = () => {
@@ -36,21 +63,34 @@ export function useGlobalDataSync() {
         'worker-attendances',
         'workers',
         'machines',
+        'planning',
+        'production-orders',
         'dashboard',
         'dashboardOverview',
         'order-traceability',
         'iot-demo-context',
+        'iot-demo-logs',
+        'shifts',
+        'shift-monitoring',
+        'reports',
       ]);
     };
 
     const handleMachineChange = () => {
       syncKeys([
         'machines',
+        'assignments',
         'planning',
+        'workers',
+        'production-orders',
         'dashboard',
         'dashboardOverview',
         'order-traceability',
         'iot-demo-context',
+        'iot-demo-logs',
+        'shifts',
+        'shift-monitoring',
+        'reports',
       ]);
     };
 
@@ -60,10 +100,17 @@ export function useGlobalDataSync() {
         'machines',
         'workers',
         'planning',
+        'production-orders',
+        'bundles',
+        'attendances',
         'dashboard',
         'dashboardOverview',
         'order-traceability',
         'iot-demo-context',
+        'iot-demo-logs',
+        'shifts',
+        'shift-monitoring',
+        'reports',
       ]);
     };
 
@@ -71,6 +118,10 @@ export function useGlobalDataSync() {
       syncKeys([
         'bundles',
         'planning',
+        'production-orders',
+        'workers',
+        'machines',
+        'attendances',
         'dashboard',
         'dashboardOverview',
         'tags',
@@ -78,127 +129,173 @@ export function useGlobalDataSync() {
         'qc-checks',
         'qc',
         'qcs',
+        'qc-staff',
         'order-traceability',
         'iot-demo-context',
+        'iot-demo-logs',
+        'shifts',
+        'shift-monitoring',
+        'reports',
       ]);
     };
 
     const handleOrderChange = () => {
       syncKeys([
         'production-orders',
+        'order-traceability',
         'planning',
+        'bundles',
+        'workers',
+        'machines',
+        'assignments',
+        'attendances',
         'dashboard',
         'dashboardOverview',
+        'iot-demo-context',
+        'iot-demo-logs',
+        'shifts',
+        'shift-monitoring',
+        'reports',
+      ]);
+    };
+
+    const handleShiftChange = () => {
+      syncKeys([
+        'shifts',
+        'shift-monitoring',
+        'planning',
+        'production-orders',
+        'machines',
+        'assignments',
+        'dashboard',
+        'dashboardOverview',
+        'iot-demo-context',
+        'reports',
+      ]);
+    };
+
+    const handleQCStaffChange = () => {
+      syncKeys([
+        'qc-staff',
+        'qc',
+        'planning',
         'order-traceability',
+        'dashboard',
+        'dashboardOverview',
+        'reports',
+      ]);
+    };
+
+    const handleMasterDataChange = () => {
+      syncKeys([
+        'departments',
+        'operations',
+        'machineTypes',
+        'terminals',
+        'terminalKPIs',
+        'tags',
+        'skills',
+        'planning',
+        'machines',
+        'workers',
+        'bundles',
+        'dashboard',
+        'dashboardOverview',
         'iot-demo-context',
       ]);
     };
 
-    const handleFullRefresh = () => {
-      queryClient.invalidateQueries();
-      queryClient.refetchQueries({ type: 'active' });
-      refreshFactoryAndMachines();
+    const handleIotLogChange = () => {
+      syncKeys(['iot-demo-logs', 'iot-demo-context']);
     };
 
-    // Register event listeners
-    socketService.on('attendance.updated', handleAttendanceChange);
-    socketService.on('attendance.in', handleAttendanceChange);
-    socketService.on('attendance.out', handleAttendanceChange);
-    socketService.on('iot.operator.verified', handleAttendanceChange);
-    socketService.on('iot.operator.logged_out', handleAttendanceChange);
+    const handleFullRefresh = () => {
+      pendingFullRefresh = true;
+      scheduleFlush();
+    };
 
-    socketService.on('machine.updated', handleMachineChange);
-    socketService.on('machine.running', handleMachineChange);
-    socketService.on('machine.idle', handleMachineChange);
-    socketService.on('machine.online', handleMachineChange);
-    socketService.on('machine.offline', handleMachineChange);
-    socketService.on('machine.created', handleMachineChange);
+    const eventHandlers: Array<[string, () => void]> = [
+      ['attendance.updated', handleAttendanceChange],
+      ['attendance.in', handleAttendanceChange],
+      ['attendance.out', handleAttendanceChange],
+      ['iot.operator.verified', handleAttendanceChange],
+      ['iot.operator.logged_out', handleAttendanceChange],
 
-    socketService.on('assignment.created', handleAssignmentChange);
-    socketService.on('assignment.updated', handleAssignmentChange);
-    socketService.on('assignment.released', handleAssignmentChange);
+      ['machine.updated', handleMachineChange],
+      ['machine.running', handleMachineChange],
+      ['machine.idle', handleMachineChange],
+      ['machine.online', handleMachineChange],
+      ['machine.offline', handleMachineChange],
+      ['machine.created', handleMachineChange],
+      ['machine.status_changed', handleMachineChange],
 
-    socketService.on('bundle.updated', handleBundleChange);
-    socketService.on('bundle.created', handleBundleChange);
-    socketService.on('bundle.started', handleBundleChange);
-    socketService.on('bundle.completed', handleBundleChange);
-    socketService.on('bundle.transferred', handleBundleChange);
-    socketService.on('iot.bundle.scanned', handleBundleChange);
+      ['assignment.created', handleAssignmentChange],
+      ['assignment.updated', handleAssignmentChange],
+      ['assignment.released', handleAssignmentChange],
+      ['task.updated', handleAssignmentChange],
 
-    socketService.on('qc.completed', handleBundleChange);
-    socketService.on('qc.failed', handleBundleChange);
-    socketService.on('qc.updated', handleBundleChange);
-    socketService.on('qc.bundle_opened_inspection', handleBundleChange);
-    socketService.on('qc.session_started', handleBundleChange);
-    socketService.on('qc.session_closed', handleBundleChange);
-    socketService.on('qc.session.started', handleBundleChange);
-    socketService.on('qc.session.completed', handleBundleChange);
-    socketService.on('qc.session.updated', handleBundleChange);
-    socketService.on('qc.defect.detected', handleBundleChange);
-    socketService.on('qc.defect.updated', handleBundleChange);
-    socketService.on('qc.allocation.created', handleBundleChange);
-    socketService.on('qc.allocation.updated', handleBundleChange);
+      ['bundle.updated', handleBundleChange],
+      ['bundle.created', handleBundleChange],
+      ['bundle.started', handleBundleChange],
+      ['bundle.completed', handleBundleChange],
+      ['bundle.transferred', handleBundleChange],
+      ['iot.bundle.scanned', handleBundleChange],
 
-    socketService.on('worker.created', handleAttendanceChange);
-    socketService.on('worker.updated', handleAttendanceChange);
-    socketService.on('worker.status_changed', handleAttendanceChange);
+      ['qc.completed', handleBundleChange],
+      ['qc.failed', handleBundleChange],
+      ['qc.updated', handleBundleChange],
+      ['qc.bundle_opened_inspection', handleBundleChange],
+      ['qc.session_started', handleBundleChange],
+      ['qc.session_closed', handleBundleChange],
+      ['qc.session.started', handleBundleChange],
+      ['qc.session.completed', handleBundleChange],
+      ['qc.session.updated', handleBundleChange],
+      ['qc.session.supervisor_closed', handleBundleChange],
+      ['qc.defect.detected', handleBundleChange],
+      ['qc.defect.updated', handleBundleChange],
+      ['qc.allocation.created', handleBundleChange],
+      ['qc.allocation.updated', handleBundleChange],
+      ['qc.allocation.swapped', handleBundleChange],
+      ['qc.allocation.transferred', handleBundleChange],
+      ['qc.allocation.deactivated', handleBundleChange],
 
-    socketService.on('production-order.updated', handleOrderChange);
-    socketService.on('order.updated', handleOrderChange);
+      ['worker.created', handleAttendanceChange],
+      ['worker.updated', handleAttendanceChange],
+      ['worker.status_changed', handleAttendanceChange],
 
-    socketService.on('dashboard.refresh', handleFullRefresh);
-    socketService.on('dashboard.overview.updated', handleFullRefresh);
-    socketService.on('dashboard.livefloor.updated', handleFullRefresh);
+      ['production-order.created', handleOrderChange],
+      ['production-order.updated', handleOrderChange],
+      ['production-order.deleted', handleOrderChange],
+      ['order.created', handleOrderChange],
+      ['order.updated', handleOrderChange],
+      ['order.deleted', handleOrderChange],
+
+      ['shift.updated', handleShiftChange],
+      ['qc-staff.updated', handleQCStaffChange],
+
+      ['department.updated', handleMasterDataChange],
+      ['operation.updated', handleMasterDataChange],
+      ['machine-type.updated', handleMasterDataChange],
+      ['terminal.updated', handleMasterDataChange],
+      ['terminal.heartbeat', handleMasterDataChange],
+      ['tag.updated', handleMasterDataChange],
+      ['skill.assigned', handleMasterDataChange],
+      ['skill.revoked', handleMasterDataChange],
+
+      ['iot.demo.log', handleIotLogChange],
+
+      ['dashboard.refresh', handleFullRefresh],
+      ['dashboard.overview.updated', handleFullRefresh],
+      ['dashboard.livefloor.updated', handleFullRefresh],
+    ];
+
+    eventHandlers.forEach(([evt, handler]) => socketService.on(evt, handler));
+    socket.on('reconnect', handleFullRefresh);
 
     return () => {
-      socketService.off('attendance.updated', handleAttendanceChange);
-      socketService.off('attendance.in', handleAttendanceChange);
-      socketService.off('attendance.out', handleAttendanceChange);
-      socketService.off('iot.operator.verified', handleAttendanceChange);
-      socketService.off('iot.operator.logged_out', handleAttendanceChange);
-
-      socketService.off('machine.updated', handleMachineChange);
-      socketService.off('machine.running', handleMachineChange);
-      socketService.off('machine.idle', handleMachineChange);
-      socketService.off('machine.online', handleMachineChange);
-      socketService.off('machine.offline', handleMachineChange);
-      socketService.off('machine.created', handleMachineChange);
-
-      socketService.off('assignment.created', handleAssignmentChange);
-      socketService.off('assignment.updated', handleAssignmentChange);
-      socketService.off('assignment.released', handleAssignmentChange);
-
-      socketService.off('bundle.updated', handleBundleChange);
-      socketService.off('bundle.created', handleBundleChange);
-      socketService.off('bundle.started', handleBundleChange);
-      socketService.off('bundle.completed', handleBundleChange);
-      socketService.off('bundle.transferred', handleBundleChange);
-      socketService.off('iot.bundle.scanned', handleBundleChange);
-
-      socketService.off('qc.completed', handleBundleChange);
-      socketService.off('qc.failed', handleBundleChange);
-      socketService.off('qc.updated', handleBundleChange);
-      socketService.off('qc.bundle_opened_inspection', handleBundleChange);
-      socketService.off('qc.session_started', handleBundleChange);
-      socketService.off('qc.session_closed', handleBundleChange);
-      socketService.off('qc.session.started', handleBundleChange);
-      socketService.off('qc.session.completed', handleBundleChange);
-      socketService.off('qc.session.updated', handleBundleChange);
-      socketService.off('qc.defect.detected', handleBundleChange);
-      socketService.off('qc.defect.updated', handleBundleChange);
-      socketService.off('qc.allocation.created', handleBundleChange);
-      socketService.off('qc.allocation.updated', handleBundleChange);
-
-      socketService.off('worker.created', handleAttendanceChange);
-      socketService.off('worker.updated', handleAttendanceChange);
-      socketService.off('worker.status_changed', handleAttendanceChange);
-
-      socketService.off('production-order.updated', handleOrderChange);
-      socketService.off('order.updated', handleOrderChange);
-
-      socketService.off('dashboard.refresh', handleFullRefresh);
-      socketService.off('dashboard.overview.updated', handleFullRefresh);
-      socketService.off('dashboard.livefloor.updated', handleFullRefresh);
+      if (flushTimer !== null) clearTimeout(flushTimer);
+      eventHandlers.forEach(([evt, handler]) => socketService.off(evt, handler));
+      socket.off('reconnect', handleFullRefresh);
     };
   }, [queryClient]);
 }

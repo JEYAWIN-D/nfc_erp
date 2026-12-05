@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.OperationService = void 0;
 const operation_repository_1 = require("../repository/operation.repository");
+const websocket_1 = require("../../websocket");
 class OperationService {
     repository = new operation_repository_1.OperationRepository();
     async create(data) {
@@ -13,7 +14,10 @@ class OperationService {
         if (existingName) {
             throw new Error("Operation Name already exists");
         }
-        return await this.repository.create(data);
+        const created = await this.repository.create(data);
+        websocket_1.websocketService.publish("operation.updated", created);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return created;
     }
     async getAll(params) {
         try {
@@ -55,14 +59,20 @@ class OperationService {
                 throw new Error("Operation Name already exists");
             }
         }
-        return await this.repository.update(id, data);
+        const updated = await this.repository.update(id, data);
+        websocket_1.websocketService.publish("operation.updated", updated);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return updated;
     }
     async changeStatus(id, status) {
         const operation = await this.repository.findById(id);
         if (!operation) {
             throw new Error("Operation not found");
         }
-        return await this.repository.changeStatus(id, status);
+        const updated = await this.repository.changeStatus(id, status);
+        websocket_1.websocketService.publish("operation.updated", updated);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return updated;
     }
 }
 exports.OperationService = OperationService;

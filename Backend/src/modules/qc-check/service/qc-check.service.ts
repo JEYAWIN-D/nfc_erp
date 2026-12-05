@@ -2,6 +2,7 @@ import { QCCheckRepository } from '../repository/qc-check.repository';
 import { CreateQCCheckDTO } from '../dto/qc-check.dto';
 import prisma from '../../../config/prisma';
 import { QCTier, QCCheckStatus } from '@prisma/client';
+import { websocketService, WEBSOCKET_EVENTS } from '../../websocket';
 
 const repo = new QCCheckRepository();
 
@@ -46,7 +47,7 @@ export class QCCheckService {
   }
 
   async create(dto: CreateQCCheckDTO) {
-    return prisma.$transaction(async (tx) => {
+    const createdCheck = await prisma.$transaction(async (tx) => {
       const [bundle, qcPerson] = await Promise.all([
         tx.bundle.findUnique({ where: { id: dto.bundleId } }),
         tx.worker.findUnique({ where: { id: dto.qcPersonId } }),
@@ -135,5 +136,18 @@ export class QCCheckService {
 
       return check;
     });
+
+    websocketService.publish(
+      dto.status === 'FAIL' ? WEBSOCKET_EVENTS.QC_FAILED : WEBSOCKET_EVENTS.QC_COMPLETED,
+      createdCheck
+    );
+    websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, createdCheck);
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: dto.bundleId });
+    if (createdCheck.bundle?.productionOrderId) {
+      websocketService.publish('production-order.updated', { orderId: createdCheck.bundle.productionOrderId });
+    }
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+
+    return createdCheck;
   }
 }

@@ -116,7 +116,7 @@ class PlanningService {
         });
     }
     async createTask(data) {
-        return prisma_1.default.$transaction(async (tx) => {
+        const created = await prisma_1.default.$transaction(async (tx) => {
             const [taskId] = await this.generateUniqueTaskIds(tx, 1);
             return tx.productionTask.create({
                 data: {
@@ -129,6 +129,11 @@ class PlanningService {
                 },
             });
         });
+        websocket_1.websocketService.publish("task.updated", created);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_CREATED, created);
+        websocket_1.websocketService.publish("production-order.updated", { orderId: created.productionOrderId });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return created;
     }
     async updateTask(id, data) {
         if (data.status) {
@@ -153,10 +158,15 @@ class PlanningService {
                 }
             }
         }
-        return prisma_1.default.productionTask.update({
+        const updated = await prisma_1.default.productionTask.update({
             where: { id },
             data,
         });
+        websocket_1.websocketService.publish("task.updated", updated);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ASSIGNMENT_UPDATED, updated);
+        websocket_1.websocketService.publish("production-order.updated", { orderId: updated.productionOrderId });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return updated;
     }
     async getResourceAvailability(shiftId) {
         const workers = await resource_availability_service_1.resourceAvailabilityService.getAvailableWorkers({ shiftId });

@@ -47,9 +47,12 @@ export function BundleDemoCard({
     : 0;
 
   const currentWorker = bundle.currentWorker || (Array.isArray(presentWorkers) ? presentWorkers.find((w: any) => w.id === bundle.currentWorkerId) : null);
+  const activeQcSession = Array.isArray(bundle.qcInspectionSessions)
+    ? bundle.qcInspectionSessions.find((s: any) => s.status === 'ACTIVE') || bundle.qcInspectionSessions[0]
+    : null;
   const assignedWorkerName = currentWorker
     ? `${currentWorker.firstName || ''} ${currentWorker.lastName || ''}`.trim() || currentWorker.employeeCode
-    : null;
+    : (isFinalStep && activeQcSession?.qcStaff?.name ? `QC: ${activeQcSession.qcStaff.name}` : null);
 
   const statusConfig: Record<string, { label: string; badge: string; dot: string; nextLabel: string }> = {
     CREATED: {
@@ -61,10 +64,10 @@ export function BundleDemoCard({
         : `Start Step 1: ${operations[0]?.operationName || 'First Operation'} →`,
     },
     WAITING: {
-      label: `Ready · Step ${stepNumber}/${totalSteps}`,
-      badge: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
-      dot: 'bg-cyan-400',
-      nextLabel: `Start Step ${stepNumber}: ${currentOpName} →`,
+      label: isFinalStep ? `Ready · Final QC` : `Ready · Step ${stepNumber}/${totalSteps}`,
+      badge: isFinalStep ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30',
+      dot: isFinalStep ? 'bg-amber-400' : 'bg-cyan-400',
+      nextLabel: isFinalStep ? `Start Final QC Verification →` : `Start Step ${stepNumber}: ${currentOpName} →`,
     },
     IN_PROGRESS: {
       label: isFinalStep
@@ -75,7 +78,7 @@ export function BundleDemoCard({
         : 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
       dot: isFinalStep ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400 animate-pulse',
       nextLabel: isFinalStep
-        ? 'Complete Final Step →'
+        ? 'Verify & Complete Bundle →'
         : nextOp
         ? `Complete Step ${stepNumber} → Release to ${nextOp.operationName} →`
         : `Complete Step ${stepNumber} →`,
@@ -143,9 +146,16 @@ export function BundleDemoCard({
               <Layers className="w-3.5 h-3.5" />
             </div>
             <div className="min-w-0">
-              <h4 className="text-xs font-bold font-mono text-white group-hover:text-blue-300 transition-colors truncate">
-                {bundle.bundleNumber}
-              </h4>
+              <div className="flex items-center gap-1.5">
+                <h4 className="text-xs font-bold font-mono text-white group-hover:text-blue-300 transition-colors truncate">
+                  {bundle.bundleNumber}
+                </h4>
+                {(bundle.qcStatus === 'REWORK' || String(bundle.bundleNumber || '').includes('-RW')) && (
+                  <span className="text-[8px] font-bold px-1.5 py-0.2 rounded bg-amber-500/20 border border-amber-500/35 text-amber-300 uppercase shrink-0">
+                    Rework
+                  </span>
+                )}
+              </div>
               <p className="text-[10px] text-zinc-400 font-mono">
                 {bundle.quantity} Pcs Batch
               </p>

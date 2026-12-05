@@ -2,6 +2,7 @@ import { OperationRepository } from "../repository/operation.repository";
 import { CreateOperationDto, UpdateOperationDto } from "../dto/operation.dto";
 import { RecordStatus } from "@prisma/client";
 import { OperationSearchParams } from "../types/operation.types";
+import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
 
 export class OperationService {
   private repository = new OperationRepository();
@@ -17,7 +18,10 @@ export class OperationService {
       throw new Error("Operation Name already exists");
     }
 
-    return await this.repository.create(data);
+    const created = await this.repository.create(data);
+    websocketService.publish("operation.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getAll(params: any) {
@@ -63,7 +67,10 @@ export class OperationService {
       }
     }
 
-    return await this.repository.update(id, data);
+    const updated = await this.repository.update(id, data);
+    websocketService.publish("operation.updated", updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   async changeStatus(id: number, status: RecordStatus) {
@@ -71,6 +78,9 @@ export class OperationService {
     if (!operation) {
       throw new Error("Operation not found");
     }
-    return await this.repository.changeStatus(id, status);
+    const updated = await this.repository.changeStatus(id, status);
+    websocketService.publish("operation.updated", updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 }

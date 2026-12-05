@@ -10,6 +10,7 @@ const LIVE_EVENTS = [
   'machine.created', 'machine.updated',
   'skill.assigned', 'skill.revoked',
   'assignment.created', 'assignment.released', 'assignment.updated',
+  'production-order.updated', 'shift.updated', 'dashboard.refresh',
 ];
 
 export function useLivePlanningResources(shiftId?: number) {

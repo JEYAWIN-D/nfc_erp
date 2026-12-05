@@ -39,6 +39,7 @@ router.get('/demo/context', auth_middleware_1.requireAuth, iot_demo_controller_1
 router.post('/demo/worker/toggle', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.toggleWorker.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/machine/toggle', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.toggleMachine.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/bundle/advance', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.advanceBundle.bind(iot_demo_controller_1.iotDemoController));
+router.post('/demo/bundle/qc-verify', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.verifyBundleQC.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/reset', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.resetDemo.bind(iot_demo_controller_1.iotDemoController));
 router.get('/demo/logs', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.getActivityLogs.bind(iot_demo_controller_1.iotDemoController));
 exports.default = router;

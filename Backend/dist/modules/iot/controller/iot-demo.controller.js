@@ -43,15 +43,36 @@ class IotDemoController {
     }
     async advanceBundle(req, res) {
         try {
-            const { bundleId, workerId } = req.body;
+            const { bundleId, workerId, qcStaffId, verifyDirect } = req.body;
             if (!bundleId) {
                 return res.status(400).json({ success: false, error: 'bundleId is required' });
             }
-            const result = await iot_demo_service_1.iotDemoService.advanceBundle(Number(bundleId), workerId ? Number(workerId) : undefined);
+            const result = await iot_demo_service_1.iotDemoService.advanceBundle(Number(bundleId), workerId ? Number(workerId) : undefined, qcStaffId ? Number(qcStaffId) : undefined, Boolean(verifyDirect));
             return res.status(200).json({ success: true, data: result });
         }
         catch (err) {
             return res.status(400).json({ success: false, error: err.message || 'Failed to advance bundle' });
+        }
+    }
+    async verifyBundleQC(req, res) {
+        try {
+            const { bundleId, qcStaffId, defectiveQty, defectCategory, severity, notes, returnToOperationId } = req.body;
+            if (!bundleId) {
+                return res.status(400).json({ success: false, error: 'bundleId is required' });
+            }
+            const result = await iot_demo_service_1.iotDemoService.verifyBundleQC({
+                bundleId: Number(bundleId),
+                qcStaffId: qcStaffId ? Number(qcStaffId) : undefined,
+                defectiveQty: defectiveQty !== undefined ? Number(defectiveQty) : 0,
+                defectCategory,
+                severity,
+                notes,
+                returnToOperationId: returnToOperationId ? Number(returnToOperationId) : undefined,
+            });
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Failed to verify QC for bundle' });
         }
     }
     async resetDemo(req, res) {

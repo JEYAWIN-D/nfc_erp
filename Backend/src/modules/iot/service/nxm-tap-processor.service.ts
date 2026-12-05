@@ -248,6 +248,10 @@ export class NxmTapProcessorService {
           qcStaffName: qcStaff.name,
           durationMinutes
         });
+        websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: activeSession.bundleId });
+        websocketService.publish('production-order.updated', { orderId: updatedSession.productionOrderId });
+        websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
 
         return {
           eventId,
@@ -426,6 +430,10 @@ export class NxmTapProcessorService {
         firstTapTime: tapTime.toISOString()
       });
       websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, newSession);
+      websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: targetBundleId });
+      websocketService.publish('production-order.updated', { orderId: newSession.productionOrderId });
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
 
       return {
         eventId,
@@ -484,6 +492,10 @@ export class NxmTapProcessorService {
 
         websocketService.publish('qc.session_started', newQcSession);
         websocketService.publish(WEBSOCKET_EVENTS.QC_UPDATED, newQcSession);
+        websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { id: bundle.id, productionOrderId: bundle.productionOrderId });
+        websocketService.publish('production-order.updated', { orderId: bundle.productionOrderId });
+        websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
 
         return {
           eventId,
@@ -547,6 +559,10 @@ export class NxmTapProcessorService {
 
         websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_COMPLETED, updatedBundle);
         websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, updatedBundle);
+        websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, { id: machine.id });
+        websocketService.publish('production-order.updated', { orderId: bundle.productionOrderId });
+        websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
         websocketService.publish('iot.bundle.scanned', {
           action: 'SCAN_OUT',
           bundleNumber: bundle.bundleNumber,
@@ -596,6 +612,10 @@ export class NxmTapProcessorService {
 
       websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_STARTED, updatedBundle);
       websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, updatedBundle);
+      websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, { id: machine.id });
+      websocketService.publish('production-order.updated', { orderId: bundle.productionOrderId });
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
       websocketService.publish('iot.bundle.scanned', {
         action: 'SCAN_IN',
         bundleNumber: bundle.bundleNumber,
@@ -715,6 +735,8 @@ export class NxmTapProcessorService {
         machineId: machine.id,
         workerId: worker.id
       });
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
 
       return {
         eventId,
@@ -808,6 +830,8 @@ export class NxmTapProcessorService {
       workerName: `${worker.firstName} ${worker.lastName}`,
       seatId
     });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
 
     return {
       eventId,

@@ -1,5 +1,6 @@
 import { QCStaffRepository } from '../repository/qc-staff.repository';
 import { CreateQCStaffDTO, UpdateQCStaffDTO, QCStaffFilterDTO } from '../dto/qc-staff.dto';
+import { websocketService, WEBSOCKET_EVENTS } from '../../websocket';
 
 export class QCStaffService {
   private repo = new QCStaffRepository();
@@ -17,7 +18,10 @@ export class QCStaffService {
       }
     }
 
-    return this.repo.create(dto);
+    const created = await this.repo.create(dto);
+    websocketService.publish('qc-staff.updated', created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   async getAll(filter: QCStaffFilterDTO) {
@@ -49,7 +53,10 @@ export class QCStaffService {
       }
     }
 
-    return this.repo.update(id, dto);
+    const updated = await this.repo.update(id, dto);
+    websocketService.publish('qc-staff.updated', updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   async delete(id: number) {
@@ -60,10 +67,16 @@ export class QCStaffService {
 
     // If staff has allocations or inspection sessions, soft delete (deactivate) instead
     if ((existing.allocations && existing.allocations.length > 0) || (existing.inspectionSessions && existing.inspectionSessions.length > 0)) {
-      return this.repo.update(id, { status: 'INACTIVE', remarks: (existing.remarks || '') + ' [Deactivated by Admin]' });
+      const deactivated = await this.repo.update(id, { status: 'INACTIVE', remarks: (existing.remarks || '') + ' [Deactivated by Admin]' });
+      websocketService.publish('qc-staff.updated', deactivated);
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+      return deactivated;
     }
 
-    return this.repo.delete(id);
+    const deleted = await this.repo.delete(id);
+    websocketService.publish('qc-staff.updated', { id });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return deleted;
   }
 
   async getStats() {

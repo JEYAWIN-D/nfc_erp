@@ -3,7 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { socketService } from '@/services/socket';
 import { useIotDemoStore } from '../store/iot-demo.store';
 import { attendanceService } from '@/features/attendance/services/attendance.service';
-import type { DemoActivityLog } from '../types/iot-demo.types';
+import type { DemoActivityLog, VerifyBundleQCPayload } from '../types/iot-demo.types';
+import { iotDemoApiService } from '../services/iot-demo.service';
 
 import { useSearchParams } from 'react-router-dom';
 
@@ -72,31 +73,93 @@ export function useIotDemo() {
     }
   }, [logsQuery.data, setLogs]);
 
-  // Real-time WebSocket Listeners
+  // Patch or insert a bundle immediately across all cached iot-demo-context entries (< 5ms UI sync)
+  const patchBundleInCache = (updatedBundle: any) => {
+    if (!updatedBundle || !updatedBundle.id) return;
+    queryClient.setQueriesData({ queryKey: ['iot-demo-context'] }, (old: any) => {
+      if (!old || !Array.isArray(old.bundles)) return old;
+      if (
+        updatedBundle.productionOrderId &&
+        old.selectedOrder?.id &&
+        Number(updatedBundle.productionOrderId) !== Number(old.selectedOrder.id)
+      ) {
+        return old;
+      }
+
+      const idx = old.bundles.findIndex((b: any) => Number(b.id) === Number(updatedBundle.id));
+      let nextBundles: any[];
+
+      if (idx === -1) {
+        nextBundles = [...old.bundles, updatedBundle];
+      } else {
+        const prevBundle = old.bundles[idx];
+        const mergedBundle = {
+          ...prevBundle,
+          ...updatedBundle,
+          stageLogs: Array.isArray(updatedBundle.stageLogs) ? updatedBundle.stageLogs : prevBundle.stageLogs,
+          qcInspectionSessions: Array.isArray(updatedBundle.qcInspectionSessions)
+            ? updatedBundle.qcInspectionSessions
+            : prevBundle.qcInspectionSessions,
+        };
+        nextBundles = [...old.bundles];
+        nextBundles[idx] = mergedBundle;
+      }
+
+      const totalCompleted = nextBundles.reduce(
+        (sum: number, b: any) => sum + (b.completedQuantity || 0),
+        0
+      );
+
+      return {
+        ...old,
+        bundles: nextBundles,
+        selectedOrder: old.selectedOrder
+          ? { ...old.selectedOrder, completedQuantity: totalCompleted }
+          : old.selectedOrder,
+      };
+    });
+  };
+
+  // Real-time WebSocket Listeners (instant cache patch + 16ms coalesced background refetch)
   useEffect(() => {
     const socket = socketService.connect();
+    let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const invalidateAll = () => {
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] });
-      queryClient.invalidateQueries({ queryKey: ['attendances'] });
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-logs'] });
-      queryClient.invalidateQueries({ queryKey: ['machines'] });
-      queryClient.invalidateQueries({ queryKey: ['bundles'] });
-      queryClient.invalidateQueries({ queryKey: ['workers'] });
-      queryClient.invalidateQueries({ queryKey: ['planning'] });
-      queryClient.refetchQueries({ queryKey: ['iot-demo-context'] });
-      queryClient.refetchQueries({ queryKey: ['attendances'] });
+    const scheduleInvalidate = () => {
+      if (flushTimer !== null) return;
+      flushTimer = setTimeout(() => {
+        flushTimer = null;
+        queryClient.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' });
+        queryClient.invalidateQueries({ queryKey: ['attendances'], refetchType: 'active' });
+        queryClient.invalidateQueries({ queryKey: ['iot-demo-logs'], refetchType: 'active' });
+      }, 16);
     };
 
-    socket.on('attendance.updated', invalidateAll);
-    socket.on('attendance.in', invalidateAll);
-    socket.on('attendance.out', invalidateAll);
-    socket.on('machine.updated', invalidateAll);
-    socket.on('bundle.updated', invalidateAll);
-    socket.on('bundle.started', invalidateAll);
-    socket.on('bundle.completed', invalidateAll);
-    socket.on('iot.bundle.scanned', invalidateAll);
-    socket.on('dashboard.refresh', invalidateAll);
+    const handleBundlePayload = (payload: any) => {
+      if (payload && payload.id) {
+        patchBundleInCache(payload);
+      }
+      scheduleInvalidate();
+    };
+
+    const handleGenericSync = () => {
+      scheduleInvalidate();
+    };
+
+    const bundleEvents = ['bundle.created', 'bundle.updated', 'bundle.started', 'bundle.completed', 'qc.completed', 'qc.updated'];
+    const genericEvents = [
+      'attendance.updated',
+      'attendance.in',
+      'attendance.out',
+      'machine.updated',
+      'iot.bundle.scanned',
+      'production-order.updated',
+      'dashboard.refresh',
+      'reconnect',
+    ];
+
+    bundleEvents.forEach((evt) => socket.on(evt, handleBundlePayload));
+    genericEvents.forEach((evt) => socket.on(evt, handleGenericSync));
 
     const handleLog = (entry: DemoActivityLog) => {
       addLog(entry);
@@ -104,44 +167,41 @@ export function useIotDemo() {
     socket.on('iot.demo.log', handleLog);
 
     return () => {
-      socket.off('attendance.updated', invalidateAll);
-      socket.off('attendance.in', invalidateAll);
-      socket.off('attendance.out', invalidateAll);
-      socket.off('machine.updated', invalidateAll);
-      socket.off('bundle.updated', invalidateAll);
-      socket.off('bundle.started', invalidateAll);
-      socket.off('bundle.completed', invalidateAll);
-      socket.off('iot.bundle.scanned', invalidateAll);
-      socket.off('dashboard.refresh', invalidateAll);
+      if (flushTimer !== null) clearTimeout(flushTimer);
+      bundleEvents.forEach((evt) => socket.off(evt, handleBundlePayload));
+      genericEvents.forEach((evt) => socket.off(evt, handleGenericSync));
       socket.off('iot.demo.log', handleLog);
     };
   }, [queryClient, addLog]);
 
-  // Synchronize all dependent modules across the ERP
-  const invalidateAllModules = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] }),
-      queryClient.invalidateQueries({ queryKey: ['attendances'] }),
-      queryClient.invalidateQueries({ queryKey: ['iot-demo-logs'] }),
-      queryClient.invalidateQueries({ queryKey: ['machines'] }),
-      queryClient.invalidateQueries({ queryKey: ['workers'] }),
-      queryClient.invalidateQueries({ queryKey: ['bundles'] }),
-      queryClient.invalidateQueries({ queryKey: ['assignments'] }),
-      queryClient.invalidateQueries({ queryKey: ['production-orders'] }),
-      queryClient.invalidateQueries({ queryKey: ['planning'] }),
-      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
-      queryClient.invalidateQueries({ queryKey: ['dashboardOverview'] }),
-      queryClient.invalidateQueries({ queryKey: ['tags'] }),
-      queryClient.invalidateQueries({ queryKey: ['stage-logs'] }),
-      queryClient.invalidateQueries({ queryKey: ['qc-checks'] }),
-      queryClient.invalidateQueries({ queryKey: ['qc'] }),
-    ]);
-    await Promise.all([
-      queryClient.refetchQueries({ queryKey: ['iot-demo-context'] }),
-      queryClient.refetchQueries({ queryKey: ['attendances'] }),
-      queryClient.refetchQueries({ queryKey: ['iot-demo-logs'] }),
-    ]);
-    import('@/features/machine/store/machine.store').then(m => {
+  // Synchronize all dependent modules across the ERP (non-blocking for instant UI feedback)
+  const invalidateAllModules = () => {
+    const keys = [
+      'iot-demo-context',
+      'attendances',
+      'iot-demo-logs',
+      'machines',
+      'workers',
+      'bundles',
+      'assignments',
+      'production-orders',
+      'order-traceability',
+      'planning',
+      'dashboard',
+      'dashboardOverview',
+      'tags',
+      'stage-logs',
+      'qc-checks',
+      'qc',
+      'qc-staff',
+      'shifts',
+      'shift-monitoring',
+      'reports',
+    ];
+    Promise.all(
+      keys.map((k) => queryClient.invalidateQueries({ queryKey: [k], refetchType: 'active' }))
+    ).catch(() => {});
+    import('@/features/machine/store/machine.store').then((m) => {
       m.useMachineStore.getState().triggerRefresh();
     });
   };
@@ -157,18 +217,146 @@ export function useIotDemo() {
   const toggleMachineMutation = useMutation({
     mutationFn: ({ machineId, targetStatus }: { machineId: number; targetStatus?: string }) =>
       strategy.toggleMachine(machineId, targetStatus),
+    onMutate: async ({ machineId, targetStatus }) => {
+      await queryClient.cancelQueries({ queryKey: ['iot-demo-context'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['iot-demo-context'] });
+      const nextStatus = targetStatus === 'running' ? 'ACTIVE' : 'INACTIVE';
+      queryClient.setQueriesData({ queryKey: ['iot-demo-context'] }, (old: any) => {
+        if (!old || !Array.isArray(old.tasks)) return old;
+        return {
+          ...old,
+          tasks: old.tasks.map((t: any) =>
+            t.machine && Number(t.machine.id) === Number(machineId)
+              ? { ...t, machine: { ...t.machine, status: nextStatus } }
+              : t
+          ),
+        };
+      });
+      return { previous };
+    },
+    onError: (_err, _vars, ctx: any) => {
+      if (ctx?.previous) {
+        ctx.previous.forEach(([key, data]: [any, any]) => queryClient.setQueryData(key, data));
+      }
+    },
     onSuccess: () => {
       invalidateAllModules();
     },
   });
 
   const advanceBundleMutation = useMutation({
-    mutationFn: (payload: { bundleId: number; workerId?: number } | number) => {
+    mutationFn: (payload: { bundleId: number; workerId?: number; qcStaffId?: number; verifyDirect?: boolean } | number) => {
       const bundleId = typeof payload === 'number' ? payload : payload.bundleId;
       const workerId = typeof payload === 'number' ? undefined : payload.workerId;
-      return strategy.advanceBundle(bundleId, workerId);
+      const qcStaffId = typeof payload === 'number' ? undefined : payload.qcStaffId;
+      const verifyDirect = typeof payload === 'number' ? undefined : payload.verifyDirect;
+      return strategy.advanceBundle(bundleId, workerId, qcStaffId, verifyDirect);
     },
-    onSuccess: () => {
+    onMutate: async (payload) => {
+      const bundleId = typeof payload === 'number' ? payload : payload.bundleId;
+      const qcStaffId = typeof payload === 'number' ? undefined : payload.qcStaffId;
+      const verifyDirect = typeof payload === 'number' ? undefined : payload.verifyDirect;
+
+      await queryClient.cancelQueries({ queryKey: ['iot-demo-context'] });
+      const previous = queryClient.getQueriesData({ queryKey: ['iot-demo-context'] });
+
+      queryClient.setQueriesData({ queryKey: ['iot-demo-context'] }, (old: any) => {
+        if (!old || !Array.isArray(old.bundles)) return old;
+        const target = old.bundles.find((b: any) => Number(b.id) === Number(bundleId));
+        if (!target) return old;
+
+        const ops = Array.isArray(old.operations) ? old.operations : [];
+        const currentOpIdx = target.currentOperationId
+          ? ops.findIndex((o: any) => Number(o.id) === Number(target.currentOperationId))
+          : 0;
+        const currentOp = ops[currentOpIdx] || target.currentOperation;
+        const isAtFinalStep =
+          (currentOpIdx !== -1 && currentOpIdx >= ops.length - 1) ||
+          Boolean(currentOp?.operationName?.toLowerCase().includes('qc')) ||
+          Boolean(currentOp?.operationCode?.toLowerCase().includes('qc'));
+
+        if (!isAtFinalStep && !qcStaffId) {
+          return old;
+        }
+
+        const matchedQcAlloc = (old.qcAllocations || []).find(
+          (a: any) => !qcStaffId || Number(a.qcStaffId) === Number(qcStaffId)
+        );
+        const qcStaff = matchedQcAlloc?.qcStaff || null;
+        const nowIso = new Date().toISOString();
+
+        let nextBundle = { ...target };
+        if (verifyDirect || target.status === 'IN_PROGRESS') {
+          nextBundle = {
+            ...target,
+            status: 'COMPLETED',
+            qcStatus: 'PASSED',
+            completedQuantity: target.quantity,
+            currentWorkerId: null,
+            currentWorker: null,
+            closedAt: nowIso,
+            qcInspectionSessions: [
+              {
+                id: `opt-${Date.now()}`,
+                qcStaffId: qcStaff?.id || qcStaffId || 0,
+                qcStaff,
+                status: 'COMPLETED',
+                overallResult: 'PASS',
+                firstTapTime: nowIso,
+                secondTapTime: nowIso,
+              },
+              ...(Array.isArray(target.qcInspectionSessions) ? target.qcInspectionSessions : []).filter(
+                (s: any) => s.status !== 'ACTIVE'
+              ),
+            ],
+          };
+        } else if (target.status === 'WAITING' || target.status === 'CREATED') {
+          nextBundle = {
+            ...target,
+            status: 'IN_PROGRESS',
+            qcStatus: 'QC_IN_PROGRESS',
+            qcInspectionSessions: [
+              {
+                id: `opt-${Date.now()}`,
+                qcStaffId: qcStaff?.id || qcStaffId || 0,
+                qcStaff,
+                status: 'ACTIVE',
+                firstTapTime: nowIso,
+              },
+              ...(Array.isArray(target.qcInspectionSessions) ? target.qcInspectionSessions : []),
+            ],
+          };
+        }
+
+        const nextBundles = old.bundles.map((b: any) => (Number(b.id) === Number(bundleId) ? nextBundle : b));
+        return { ...old, bundles: nextBundles };
+      });
+
+      return { previous };
+    },
+    onError: (_err, _vars, ctx: any) => {
+      if (ctx?.previous) {
+        ctx.previous.forEach(([key, data]: [any, any]) => queryClient.setQueryData(key, data));
+      }
+    },
+    onSuccess: (data: any) => {
+      if (data?.updatedBundle) {
+        patchBundleInCache(data.updatedBundle);
+      }
+      invalidateAllModules();
+    },
+  });
+
+  const verifyBundleQCMutation = useMutation({
+    mutationFn: (payload: VerifyBundleQCPayload) =>
+      strategy.verifyBundleQC ? strategy.verifyBundleQC(payload) : iotDemoApiService.verifyBundleQC(payload),
+    onSuccess: (data: any) => {
+      if (data?.updatedBundle) {
+        patchBundleInCache(data.updatedBundle);
+      }
+      if (data?.reworkBundle) {
+        patchBundleInCache(data.reworkBundle);
+      }
       invalidateAllModules();
     },
   });
@@ -176,8 +364,8 @@ export function useIotDemo() {
   const resetDemoMutation = useMutation({
     mutationFn: (productionOrderId?: number) => strategy.resetDemo(productionOrderId),
     onSuccess: () => {
-      invalidateAllModules();
       useIotDemoStore.getState().clearLogs();
+      invalidateAllModules();
     },
   });
 
@@ -193,11 +381,22 @@ export function useIotDemo() {
   const rawAttendances = (attendancesQuery.data as any)?.data?.data || (attendancesQuery.data as any)?.data || (Array.isArray(attendancesQuery.data) ? attendancesQuery.data : []);
   const combinedAttendances = [...contextAttendances, ...rawAttendances];
 
+  const pendingAdvanceBundleId = advanceBundleMutation.isPending
+    ? (typeof advanceBundleMutation.variables === 'number'
+        ? advanceBundleMutation.variables
+        : advanceBundleMutation.variables?.bundleId ?? null)
+    : null;
+  const pendingVerifyBundleId = verifyBundleQCMutation.isPending
+    ? (verifyBundleQCMutation.variables?.bundleId ?? null)
+    : null;
+  const pendingBundleId = pendingAdvanceBundleId ?? pendingVerifyBundleId;
+
   return {
     context,
     orders: context.orders || [],
     selectedOrder: context.selectedOrder || null,
     tasks: context.tasks || [],
+    qcAllocations: context.qcAllocations || [],
     operations: context.operations || [],
     bundles: context.bundles || [],
     attendances: combinedAttendances,
@@ -209,6 +408,9 @@ export function useIotDemo() {
     isTogglingMachine: toggleMachineMutation.isPending,
     advanceBundle: advanceBundleMutation.mutate,
     isAdvancingBundle: advanceBundleMutation.isPending,
+    verifyBundleQC: verifyBundleQCMutation.mutate,
+    isVerifyingQC: verifyBundleQCMutation.isPending,
+    pendingBundleId,
     resetDemo: resetDemoMutation.mutate,
     isResettingDemo: resetDemoMutation.isPending,
   };

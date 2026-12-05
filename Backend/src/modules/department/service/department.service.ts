@@ -1,5 +1,6 @@
 import { DepartmentRepository } from "../repository/department.repository";
 import { CreateDepartmentDTO, UpdateDepartmentDTO } from "../validation/department.validation";
+import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
 
 export class DepartmentService {
   private repository: DepartmentRepository;
@@ -24,12 +25,15 @@ export class DepartmentService {
       throw new Error("Department name already exists.");
     }
 
-    return await this.repository.create({
+    const created = await this.repository.create({
       code: data.code,
       name: data.name,
       description: data.description,
       status: data.status as any,
     });
+    websocketService.publish("department.updated", created);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return created;
   }
 
   /**
@@ -72,12 +76,15 @@ export class DepartmentService {
       }
     }
 
-    return await this.repository.update(id, {
+    const updated = await this.repository.update(id, {
       ...(data.code !== undefined && { code: data.code }),
       ...(data.name !== undefined && { name: data.name }),
       ...(data.description !== undefined && { description: data.description }),
       ...(data.status !== undefined && { status: data.status as any }),
     });
+    websocketService.publish("department.updated", updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   /**
@@ -88,6 +95,9 @@ export class DepartmentService {
     if (!existing) {
       throw new Error("Department not found.");
     }
-    return await this.repository.delete(id);
+    const deleted = await this.repository.delete(id);
+    websocketService.publish("department.updated", { id });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return deleted;
   }
 }

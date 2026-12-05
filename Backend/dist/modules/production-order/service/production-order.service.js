@@ -20,11 +20,15 @@ class ProductionOrderService {
         if (new Date(data.plannedStartDate) > new Date(data.plannedEndDate)) {
             throw new Error("Planned start date cannot be after planned end date");
         }
-        return this.repository.create({
+        const created = await this.repository.create({
             ...data,
             plannedStartDate: new Date(data.plannedStartDate),
             plannedEndDate: new Date(data.plannedEndDate),
         });
+        websocket_1.websocketService.publish("production-order.created", created);
+        websocket_1.websocketService.publish("production-order.updated", { orderId: created.id });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return created;
     }
     async findAll() {
         return this.repository.findAll();
@@ -54,11 +58,18 @@ class ProductionOrderService {
             updateData.plannedStartDate = new Date(data.plannedStartDate);
         if (data.plannedEndDate)
             updateData.plannedEndDate = new Date(data.plannedEndDate);
-        return this.repository.update(id, updateData);
+        const updated = await this.repository.update(id, updateData);
+        websocket_1.websocketService.publish("production-order.updated", { orderId: id });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return updated;
     }
     async changeStatus(id, status) {
         await this.findById(id);
-        return this.repository.changeStatus(id, status);
+        const updated = await this.repository.changeStatus(id, status);
+        websocket_1.websocketService.publish("production-order.updated", { orderId: id, status });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        return updated;
     }
     /**
      * Delete Production Order:
@@ -102,6 +113,8 @@ class ProductionOrderService {
         // Hard delete order and associated records from database
         const deletedOrder = await this.repository.delete(id);
         // Broadcast WebSocket updates for instant UI synchronization
+        websocket_1.websocketService.publish("production-order.deleted", { orderId: id });
+        websocket_1.websocketService.publish("production-order.updated", { orderId: id });
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, {});

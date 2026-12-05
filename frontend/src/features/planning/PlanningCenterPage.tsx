@@ -227,7 +227,7 @@ export default function PlanningCenterPage() {
     queryKey: ['planning', 'tasks', selectedOrderId],
     queryFn: () => planningService.getAllTasks({ productionOrderId: Number(selectedOrderId) }),
     enabled: !!selectedOrderId,
-    staleTime: 5000,
+    staleTime: 0,
   });
 
   // Auto-populate active plan from existing DB tasks if no local draft exists

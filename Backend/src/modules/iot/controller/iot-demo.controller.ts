@@ -42,17 +42,40 @@ export class IotDemoController {
 
   async advanceBundle(req: Request, res: Response) {
     try {
-      const { bundleId, workerId } = req.body;
+      const { bundleId, workerId, qcStaffId, verifyDirect } = req.body;
       if (!bundleId) {
         return res.status(400).json({ success: false, error: 'bundleId is required' });
       }
       const result = await iotDemoService.advanceBundle(
         Number(bundleId),
-        workerId ? Number(workerId) : undefined
+        workerId ? Number(workerId) : undefined,
+        qcStaffId ? Number(qcStaffId) : undefined,
+        Boolean(verifyDirect)
       );
       return res.status(200).json({ success: true, data: result });
     } catch (err: any) {
       return res.status(400).json({ success: false, error: err.message || 'Failed to advance bundle' });
+    }
+  }
+
+  async verifyBundleQC(req: Request, res: Response) {
+    try {
+      const { bundleId, qcStaffId, defectiveQty, defectCategory, severity, notes, returnToOperationId } = req.body;
+      if (!bundleId) {
+        return res.status(400).json({ success: false, error: 'bundleId is required' });
+      }
+      const result = await iotDemoService.verifyBundleQC({
+        bundleId: Number(bundleId),
+        qcStaffId: qcStaffId ? Number(qcStaffId) : undefined,
+        defectiveQty: defectiveQty !== undefined ? Number(defectiveQty) : 0,
+        defectCategory,
+        severity,
+        notes,
+        returnToOperationId: returnToOperationId ? Number(returnToOperationId) : undefined,
+      });
+      return res.status(200).json({ success: true, data: result });
+    } catch (err: any) {
+      return res.status(400).json({ success: false, error: err.message || 'Failed to verify QC for bundle' });
     }
   }
 

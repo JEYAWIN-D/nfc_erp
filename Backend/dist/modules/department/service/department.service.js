@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.DepartmentService = void 0;
 const department_repository_1 = require("../repository/department.repository");
+const websocket_1 = require("../../websocket");
 class DepartmentService {
     repository;
     constructor(repository) {
@@ -21,12 +22,15 @@ class DepartmentService {
         if (existingName) {
             throw new Error("Department name already exists.");
         }
-        return await this.repository.create({
+        const created = await this.repository.create({
             code: data.code,
             name: data.name,
             description: data.description,
             status: data.status,
         });
+        websocket_1.websocketService.publish("department.updated", created);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return created;
     }
     /**
      * Get Department by ID
@@ -63,12 +67,15 @@ class DepartmentService {
                 throw new Error("Department name already exists.");
             }
         }
-        return await this.repository.update(id, {
+        const updated = await this.repository.update(id, {
             ...(data.code !== undefined && { code: data.code }),
             ...(data.name !== undefined && { name: data.name }),
             ...(data.description !== undefined && { description: data.description }),
             ...(data.status !== undefined && { status: data.status }),
         });
+        websocket_1.websocketService.publish("department.updated", updated);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return updated;
     }
     /**
      * Delete Department
@@ -78,7 +85,10 @@ class DepartmentService {
         if (!existing) {
             throw new Error("Department not found.");
         }
-        return await this.repository.delete(id);
+        const deleted = await this.repository.delete(id);
+        websocket_1.websocketService.publish("department.updated", { id });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        return deleted;
     }
 }
 exports.DepartmentService = DepartmentService;

@@ -57,25 +57,119 @@ class IotDemoService {
      * Loads production orders, tasks, assigned workers, assigned machines, bundles, and timeline logs.
      */
     async getOrderWorkflowContext(productionOrderId) {
-        const orders = await prisma_1.default.productionOrder.findMany({
+        const orderInclude = {
+            bundles: {
+                orderBy: { id: 'asc' },
+                include: {
+                    currentWorker: true,
+                    currentMachine: true,
+                    currentOperation: true,
+                    stageLogs: {
+                        include: { operation: true, operator: true },
+                        orderBy: { id: 'asc' },
+                    },
+                    qcInspectionSessions: {
+                        include: { qcStaff: true },
+                        orderBy: { firstTapTime: 'desc' },
+                    },
+                },
+            },
+            productionTasks: {
+                include: {
+                    operation: true,
+                    worker: { include: { department: true } },
+                    machine: { include: { department: true } },
+                    shift: true,
+                },
+                orderBy: { sequenceOrder: 'asc' },
+            },
+        };
+        const ordersPromise = prisma_1.default.productionOrder.findMany({
             orderBy: { createdAt: 'desc' },
-            take: 100,
+            take: 50,
         });
-        if (!productionOrderId && orders.length > 0) {
-            const activeOrder = orders.find((o) => o.status === 'RUNNING' ||
-                o.status === 'READY_FOR_PRODUCTION' ||
-                o.status === 'IN_PROGRESS' ||
-                o.status === 'PLANNED' ||
-                o.status === 'DRAFT') || orders[0];
-            productionOrderId = activeOrder.id;
+        let orders;
+        let selectedOrder = null;
+        let activityLogs = [];
+        let qcAllocations = [];
+        let latestAttendances = [];
+        let fallbackQcOp = null;
+        if (productionOrderId) {
+            const [fetchedOrders, fetchedOrder, fetchedLogs, fetchedQcAllocations, fetchedAttendances, fetchedQcOp] = await Promise.all([
+                ordersPromise,
+                prisma_1.default.productionOrder.findUnique({ where: { id: productionOrderId }, include: orderInclude }),
+                this.getActivityLogs(productionOrderId),
+                prisma_1.default.qCStaffAllocation.findMany({
+                    where: { productionOrderId, status: 'ACTIVE' },
+                    include: { qcStaff: true, shift: true, floor: true, room: true },
+                    orderBy: { id: 'asc' },
+                }),
+                prisma_1.default.attendance.findMany({
+                    orderBy: { tapTime: 'desc' },
+                    take: 120,
+                }),
+                prisma_1.default.operation.findFirst({
+                    where: {
+                        OR: [
+                            { operationCode: 'OP-FQC' },
+                            { operationCode: 'OP-QC' },
+                            { operationName: { contains: 'QC', mode: 'insensitive' } },
+                        ],
+                    },
+                }),
+            ]);
+            orders = fetchedOrders;
+            selectedOrder = fetchedOrder;
+            activityLogs = fetchedLogs;
+            qcAllocations = fetchedQcAllocations;
+            latestAttendances = fetchedAttendances;
+            fallbackQcOp = fetchedQcOp;
         }
-        const activityLogs = await this.getActivityLogs(productionOrderId);
-        if (!productionOrderId) {
+        else {
+            orders = await ordersPromise;
+            if (orders.length > 0) {
+                const activeOrder = orders.find((o) => o.status === 'RUNNING' ||
+                    o.status === 'READY_FOR_PRODUCTION' ||
+                    o.status === 'IN_PROGRESS' ||
+                    o.status === 'PLANNED' ||
+                    o.status === 'DRAFT') || orders[0];
+                productionOrderId = activeOrder.id;
+                const [fetchedOrder, fetchedLogs, fetchedQcAllocations, fetchedAttendances, fetchedQcOp] = await Promise.all([
+                    prisma_1.default.productionOrder.findUnique({ where: { id: productionOrderId }, include: orderInclude }),
+                    this.getActivityLogs(productionOrderId),
+                    prisma_1.default.qCStaffAllocation.findMany({
+                        where: { productionOrderId, status: 'ACTIVE' },
+                        include: { qcStaff: true, shift: true, floor: true, room: true },
+                        orderBy: { id: 'asc' },
+                    }),
+                    prisma_1.default.attendance.findMany({
+                        orderBy: { tapTime: 'desc' },
+                        take: 120,
+                    }),
+                    prisma_1.default.operation.findFirst({
+                        where: {
+                            OR: [
+                                { operationCode: 'OP-FQC' },
+                                { operationCode: 'OP-QC' },
+                                { operationName: { contains: 'QC', mode: 'insensitive' } },
+                            ],
+                        },
+                    }),
+                ]);
+                selectedOrder = fetchedOrder;
+                activityLogs = fetchedLogs;
+                qcAllocations = fetchedQcAllocations;
+                latestAttendances = fetchedAttendances;
+                fallbackQcOp = fetchedQcOp;
+            }
+        }
+        if (!productionOrderId && orders.length === 0) {
             return {
                 orders: [],
                 selectedOrder: null,
                 tasks: [],
                 activeAssignments: [],
+                qcAllocations: [],
                 operations: [],
                 assignedWorkers: [],
                 assignedMachines: [],
@@ -83,67 +177,23 @@ class IotDemoService {
                 timeline: [],
             };
         }
-        let selectedOrder = productionOrderId
-            ? await prisma_1.default.productionOrder.findUnique({
-                where: { id: productionOrderId },
-                include: {
-                    bundles: {
-                        orderBy: { id: 'asc' },
-                        include: {
-                            currentWorker: true,
-                            currentMachine: true,
-                            currentOperation: true,
-                            stageLogs: {
-                                include: { operation: true, operator: true },
-                                orderBy: { id: 'asc' },
-                            },
-                        },
-                    },
-                    productionTasks: {
-                        include: {
-                            operation: true,
-                            worker: { include: { department: true } },
-                            machine: { include: { department: true } },
-                            shift: true,
-                        },
-                        orderBy: { sequenceOrder: 'asc' },
-                    },
-                },
-            })
-            : null;
-        // Fallback if productionOrderId is missing, stale, or deleted
+        // Fallback if productionOrderId was stale or deleted
         if (!selectedOrder && orders.length > 0) {
             const fallbackOrder = orders.find((o) => o.status === 'RUNNING' ||
                 o.status === 'READY_FOR_PRODUCTION' ||
                 o.status === 'IN_PROGRESS' ||
                 o.status === 'PLANNED' ||
                 o.status === 'DRAFT') || orders[0];
-            selectedOrder = await prisma_1.default.productionOrder.findUnique({
-                where: { id: fallbackOrder.id },
-                include: {
-                    bundles: {
-                        orderBy: { id: 'asc' },
-                        include: {
-                            currentWorker: true,
-                            currentMachine: true,
-                            currentOperation: true,
-                            stageLogs: {
-                                include: { operation: true, operator: true },
-                                orderBy: { id: 'asc' },
-                            },
-                        },
-                    },
-                    productionTasks: {
-                        include: {
-                            operation: true,
-                            worker: { include: { department: true } },
-                            machine: { include: { department: true } },
-                            shift: true,
-                        },
-                        orderBy: { sequenceOrder: 'asc' },
-                    },
-                },
-            });
+            const [fetchedOrder, fetchedQcAllocations] = await Promise.all([
+                prisma_1.default.productionOrder.findUnique({ where: { id: fallbackOrder.id }, include: orderInclude }),
+                prisma_1.default.qCStaffAllocation.findMany({
+                    where: { productionOrderId: fallbackOrder.id, status: 'ACTIVE' },
+                    include: { qcStaff: true, shift: true, floor: true, room: true },
+                    orderBy: { id: 'asc' },
+                }),
+            ]);
+            selectedOrder = fetchedOrder;
+            qcAllocations = fetchedQcAllocations;
         }
         if (!selectedOrder) {
             return {
@@ -151,6 +201,7 @@ class IotDemoService {
                 selectedOrder: null,
                 tasks: [],
                 activeAssignments: [],
+                qcAllocations: [],
                 operations: [],
                 bundles: [],
                 attendances: [],
@@ -165,35 +216,14 @@ class IotDemoService {
             }
         });
         // Ensure Final QC Check is always represented as the terminal operation
-        const hasQCOperation = Array.from(operationsMap.values()).some((op) => op.operationName?.toLowerCase().includes('qc') || op.operationCode?.toLowerCase().includes('qc'));
-        if (!hasQCOperation) {
-            try {
-                const qcOp = await prisma_1.default.operation.findFirst({
-                    where: {
-                        OR: [
-                            { operationCode: 'OP-FQC' },
-                            { operationCode: 'OP-QC' },
-                            { operationName: { contains: 'QC', mode: 'insensitive' } },
-                        ],
-                    },
-                });
-                if (qcOp) {
-                    operationsMap.set(qcOp.id, qcOp);
-                }
-                else {
-                    operationsMap.set(999999, {
-                        id: 999999,
-                        operationCode: 'OP-FQC',
-                        operationName: 'Final QC Check',
-                        description: 'End-of-line quality control inspection and verification',
-                        standardMinuteValue: 0.5,
-                        displayOrder: 99,
-                        status: 'ACTIVE',
-                    });
-                }
+        const allOpsOrdered = Array.from(operationsMap.values());
+        const qcIndexInOps = allOpsOrdered.findIndex((op) => op.operationName?.toLowerCase().includes('qc') || op.operationCode?.toLowerCase().includes('qc'));
+        if (qcIndexInOps === -1) {
+            if (fallbackQcOp) {
+                allOpsOrdered.push(fallbackQcOp);
             }
-            catch {
-                operationsMap.set(999999, {
+            else {
+                allOpsOrdered.push({
                     id: 999999,
                     operationCode: 'OP-FQC',
                     operationName: 'Final QC Check',
@@ -204,20 +234,22 @@ class IotDemoService {
                 });
             }
         }
-        // Also fetch active assignments to guarantee worker/machine mapping alignment
-        const activeAssignments = await prisma_1.default.assignment.findMany({
-            where: { status: 'ACTIVE' },
-            include: {
-                worker: { include: { department: true } },
-                machine: { include: { department: true } },
-                operation: true,
-                shift: true,
-            },
-        });
-        const latestAttendances = await prisma_1.default.attendance.findMany({
-            orderBy: { tapTime: 'desc' },
-            take: 200,
-        });
+        else if (qcIndexInOps !== allOpsOrdered.length - 1) {
+            const [qcOp] = allOpsOrdered.splice(qcIndexInOps, 1);
+            allOpsOrdered.push(qcOp);
+        }
+        // Only fetch global activeAssignments if the order has no productionTasks
+        const activeAssignments = selectedOrder.productionTasks.length === 0
+            ? await prisma_1.default.assignment.findMany({
+                where: { status: 'ACTIVE' },
+                include: {
+                    worker: { include: { department: true } },
+                    machine: { include: { department: true } },
+                    operation: true,
+                    shift: true,
+                },
+            })
+            : [];
         // Calculate worker timing metrics from DB activity logs & bundles
         const workerTimingStats = {};
         activityLogs.forEach((log) => {
@@ -249,7 +281,8 @@ class IotDemoService {
             selectedOrder,
             tasks: selectedOrder.productionTasks,
             activeAssignments,
-            operations: Array.from(operationsMap.values()),
+            qcAllocations,
+            operations: allOpsOrdered,
             bundles: selectedOrder.bundles,
             attendances: latestAttendances,
             workerTimingStats,
@@ -424,7 +457,7 @@ class IotDemoService {
      * 4. Worker Attendance Check & Fallback: Ensures a checked-in worker is assigned.
      * 5. Prisma $transaction wrapping all writes.
      */
-    async advanceBundle(bundleId, workerId) {
+    async advanceBundle(bundleId, workerId, qcStaffId, verifyDirect) {
         // Wrap all reads, validations, and writes inside a single serialized Prisma transaction
         // so simultaneous requests on the same bundle or by the same operator cannot race.
         const result = await prisma_1.default.$transaction(async (tx) => {
@@ -545,6 +578,14 @@ class IotDemoService {
             let targetMachineId = bundle.currentMachineId || undefined;
             let logMsg = '';
             let eventType = 'BUNDLE_UPDATED';
+            let nextQcStatus = bundle.qcStatus;
+            let resolvedQcStaffId = qcStaffId;
+            let resolvedQcAllocId;
+            let resolvedQcNfcCardId;
+            let resolvedQcStaffName;
+            let resolvedQcShiftId;
+            let qcAction = null;
+            let qcOperationId;
             // Calculate duration transparently
             const hasRealStartTime = Boolean(bundle.updatedAt);
             const startTimeMs = bundle.updatedAt ? new Date(bundle.updatedAt).getTime() : Date.now();
@@ -601,14 +642,33 @@ class IotDemoService {
                 if (!assignedWorkerId) {
                     assignedWorkerId = targetStep.workerId || stepTasks[0]?.workerId;
                 }
+                let resolvedQcAlloc = null;
                 if (!assignedWorkerId && targetStep.isFinalQC) {
-                    const qcStaffAlloc = await tx.qCStaffAllocation.findFirst({
-                        where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
-                        include: { qcStaff: true },
-                    });
-                    if (!qcStaffAlloc) {
-                        throw new Error(`Cannot start Step ${safeStepIdx + 1} (${targetStep.operationName}): No QC Inspector is allocated to this order.`);
+                    resolvedQcAlloc = qcStaffId
+                        ? await tx.qCStaffAllocation.findFirst({
+                            where: { productionOrderId: bundle.productionOrderId, qcStaffId, status: 'ACTIVE' },
+                            include: { qcStaff: true },
+                        })
+                        : await tx.qCStaffAllocation.findFirst({
+                            where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+                            include: { qcStaff: true },
+                            orderBy: { id: 'asc' },
+                        });
+                    if (!resolvedQcAlloc && qcStaffId) {
+                        const directStaff = await tx.qCStaff.findUnique({ where: { id: qcStaffId } });
+                        if (directStaff) {
+                            resolvedQcAlloc = { id: undefined, qcStaffId: directStaff.id, qcStaff: directStaff, shiftId: undefined };
+                        }
                     }
+                    if (!resolvedQcAlloc) {
+                        throw new Error(`Cannot start Step ${safeStepIdx + 1} (${targetStep.operationName}): No QC Inspector is allocated to this order. Please allocate a QC Inspector in Production Planning.`);
+                    }
+                    resolvedQcStaffId = resolvedQcAlloc.qcStaffId;
+                    resolvedQcAllocId = resolvedQcAlloc.id;
+                    resolvedQcNfcCardId = resolvedQcAlloc.qcStaff?.nfcCardId || 'QC-CONSOLE';
+                    resolvedQcStaffName = resolvedQcAlloc.qcStaff?.name;
+                    resolvedQcShiftId = resolvedQcAlloc.shiftId || undefined;
+                    qcOperationId = targetStep.operationId;
                 }
                 else if (!assignedWorkerId) {
                     throw new Error(`Cannot start bundle: No operator is assigned to Step ${safeStepIdx + 1} (${targetStep.operationName}). Please assign an operator in Production Planning first.`);
@@ -642,13 +702,33 @@ class IotDemoService {
                     }
                 }
                 const matchedTaskForWorker = stepTasks.find((t) => Number(t.workerId) === Number(assignedWorkerId)) || stepTasks[0];
-                nextStatus = 'IN_PROGRESS';
-                targetOperationId = targetStep.operationId;
-                targetWorkerId = assignedWorkerId || undefined;
-                targetMachineId = matchedTaskForWorker?.machineId || targetStep.machineId || undefined;
-                nextCompletedQty = Math.round((safeStepIdx / totalSteps) * bundle.quantity);
-                logMsg = `Bundle ${bundle.bundleNumber} Started at Step ${safeStepIdx + 1}: ${targetStep.operationName} (IN PROGRESS)`;
-                eventType = 'BUNDLE_STARTED';
+                if (targetStep.isFinalQC && resolvedQcAlloc && verifyDirect) {
+                    nextStatus = 'COMPLETED';
+                    nextQcStatus = 'PASSED';
+                    targetOperationId = targetStep.operationId;
+                    targetWorkerId = undefined;
+                    targetMachineId = undefined;
+                    nextCompletedQty = bundle.quantity;
+                    qcAction = 'DIRECT_VERIFY';
+                    logMsg = `Bundle ${bundle.bundleNumber} Verified & Passed Final QC by ${resolvedQcStaffName || 'QC Inspector'} (${bundle.quantity}/${bundle.quantity} pcs)`;
+                    eventType = 'BUNDLE_COMPLETED';
+                }
+                else {
+                    nextStatus = 'IN_PROGRESS';
+                    targetOperationId = targetStep.operationId;
+                    targetWorkerId = assignedWorkerId || undefined;
+                    targetMachineId = matchedTaskForWorker?.machineId || targetStep.machineId || undefined;
+                    nextCompletedQty = Math.round((safeStepIdx / totalSteps) * bundle.quantity);
+                    if (targetStep.isFinalQC && resolvedQcAlloc) {
+                        nextQcStatus = 'QC_IN_PROGRESS';
+                        qcAction = 'OPEN';
+                        logMsg = `Bundle ${bundle.bundleNumber} Started Final QC Inspection with ${resolvedQcStaffName || 'QC Inspector'} (IN PROGRESS)`;
+                    }
+                    else {
+                        logMsg = `Bundle ${bundle.bundleNumber} Started at Step ${safeStepIdx + 1}: ${targetStep.operationName} (IN PROGRESS)`;
+                    }
+                    eventType = 'BUNDLE_STARTED';
+                }
             }
             else if (bundle.status === 'IN_PROGRESS') {
                 // Ownership check: prevent another worker from completing or claiming someone else's active bundle
@@ -684,24 +764,50 @@ class IotDemoService {
                     // Final step finished!
                     const finalOp = orderedOperations[safeCurrentIdx];
                     const finalOpTask = orderTasks.find((t) => t.operationId === finalOp.operationId && t.workerId !== null);
-                    const qcStaffAlloc = await tx.qCStaffAllocation.findFirst({
-                        where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+                    const openQcSession = await tx.qCInspectionSession.findFirst({
+                        where: { bundleId, status: 'ACTIVE' },
+                        include: { qcStaff: true },
+                        orderBy: { firstTapTime: 'desc' },
                     });
-                    if (!finalOpTask?.workerId && !finalOp.workerId && !qcStaffAlloc && !workerId) {
+                    const qcStaffAlloc = qcStaffId
+                        ? await tx.qCStaffAllocation.findFirst({
+                            where: { productionOrderId: bundle.productionOrderId, qcStaffId, status: 'ACTIVE' },
+                            include: { qcStaff: true },
+                        })
+                        : await tx.qCStaffAllocation.findFirst({
+                            where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+                            include: { qcStaff: true },
+                            orderBy: { id: 'asc' },
+                        });
+                    if (!finalOpTask?.workerId && !finalOp.workerId && !qcStaffAlloc && !openQcSession && !workerId) {
                         throw new Error(`Cannot complete Final QC Check: No QC Inspector is allocated to this order. Please assign a QC Inspector in Planning.`);
                     }
+                    if (openQcSession || qcStaffAlloc) {
+                        resolvedQcStaffId = qcStaffId || openQcSession?.qcStaffId || qcStaffAlloc?.qcStaffId;
+                        resolvedQcAllocId = openQcSession?.allocationId || qcStaffAlloc?.id;
+                        resolvedQcNfcCardId = openQcSession?.nfcCardId || qcStaffAlloc?.qcStaff?.nfcCardId || 'QC-CONSOLE';
+                        resolvedQcStaffName = openQcSession?.qcStaff?.name || qcStaffAlloc?.qcStaff?.name;
+                        resolvedQcShiftId = openQcSession?.shiftId || qcStaffAlloc?.shiftId || undefined;
+                        qcOperationId = finalOp.operationId;
+                        qcAction = 'COMPLETE';
+                    }
                     nextStatus = 'COMPLETED';
+                    nextQcStatus = 'PASSED';
                     targetOperationId = finalOp.operationId;
                     targetWorkerId = undefined;
                     targetMachineId = undefined;
                     nextCompletedQty = bundle.quantity;
-                    logMsg = `Bundle ${bundle.bundleNumber} Completed all ${totalSteps} operations (Final QC Check Passed: ${bundle.quantity}/${bundle.quantity} pcs) in ${durationText}`;
+                    logMsg = resolvedQcStaffName
+                        ? `Bundle ${bundle.bundleNumber} Verified & Passed Final QC by ${resolvedQcStaffName} (${bundle.quantity}/${bundle.quantity} pcs) in ${durationText}`
+                        : `Bundle ${bundle.bundleNumber} Completed all ${totalSteps} operations (Final QC Check Passed: ${bundle.quantity}/${bundle.quantity} pcs) in ${durationText}`;
                     eventType = 'BUNDLE_COMPLETED';
                 }
             }
             else if (bundle.status === 'COMPLETED') {
                 nextStatus = 'QC_COMPLETED';
+                nextQcStatus = 'PASSED';
                 nextCompletedQty = bundle.quantity;
+                qcAction = 'COMPLETE';
                 logMsg = `Bundle ${bundle.bundleNumber} QC Inspection Verified & Closed`;
                 eventType = 'BUNDLE_QC_VERIFIED';
             }
@@ -738,21 +844,90 @@ class IotDemoService {
                     currentMachineId: targetMachineId ?? null,
                     currentOperationId: targetOperationId ?? null,
                     previousOperationId: bundle.currentOperationId ?? null,
-                    qcStatus: nextStatus === 'COMPLETED' || nextStatus === 'QC_COMPLETED' ? 'PASSED' : bundle.qcStatus,
+                    qcStatus: nextStatus === 'COMPLETED' || nextStatus === 'QC_COMPLETED' ? 'PASSED' : nextQcStatus,
                     closedAt: nextStatus === 'COMPLETED' || nextStatus === 'QC_COMPLETED' ? new Date() : null,
                 },
             });
             if (guardResult.count === 0) {
                 throw new Error(`Bundle ${bundle.bundleNumber} was modified concurrently. Please refresh and try again.`);
             }
-            const updatedBundle = await tx.bundle.findUniqueOrThrow({
-                where: { id: bundleId },
-                include: {
-                    currentWorker: true,
-                    currentMachine: true,
-                    currentOperation: true,
-                },
-            });
+            // Sync QCInspectionSession when Final QC starts or completes
+            if (qcAction === 'OPEN' && resolvedQcStaffId) {
+                const existingActiveQc = await tx.qCInspectionSession.findFirst({
+                    where: { bundleId, status: 'ACTIVE' },
+                });
+                if (!existingActiveQc) {
+                    await tx.qCInspectionSession.create({
+                        data: {
+                            sessionNumber: `QC-FLR-${Date.now()}-${bundleId}-${Math.random().toString(36).slice(2, 6)}`,
+                            qcStaffId: resolvedQcStaffId,
+                            nfcCardId: resolvedQcNfcCardId || 'QC-CONSOLE',
+                            readerId: 'FLOOR-QC-01',
+                            allocationId: resolvedQcAllocId ?? null,
+                            productionOrderId: bundle.productionOrderId,
+                            bundleId,
+                            operationId: qcOperationId ?? null,
+                            shiftId: resolvedQcShiftId ?? null,
+                            inspectionType: 'FINAL_QC',
+                            firstTapTime: new Date(),
+                            status: 'ACTIVE',
+                        },
+                    });
+                }
+            }
+            else if ((qcAction === 'COMPLETE' || qcAction === 'DIRECT_VERIFY')) {
+                const activeSession = await tx.qCInspectionSession.findFirst({
+                    where: { bundleId, status: 'ACTIVE' },
+                    orderBy: { firstTapTime: 'desc' },
+                });
+                const now = new Date();
+                if (activeSession) {
+                    const mins = activeSession.firstTapTime
+                        ? Math.max(0.1, Number(((now.getTime() - new Date(activeSession.firstTapTime).getTime()) / 60000).toFixed(1)))
+                        : 1;
+                    await tx.qCInspectionSession.update({
+                        where: { id: activeSession.id },
+                        data: {
+                            secondTapTime: now,
+                            durationMinutes: mins,
+                            status: 'COMPLETED',
+                            totalChecked: bundle.quantity,
+                            verifiedQty: bundle.quantity,
+                            defectiveQty: 0,
+                            reworkQty: 0,
+                            rejectedQty: 0,
+                            overallResult: 'PASS',
+                            ...(resolvedQcStaffId ? { qcStaffId: resolvedQcStaffId } : {}),
+                        },
+                    });
+                }
+                else if (resolvedQcStaffId) {
+                    await tx.qCInspectionSession.create({
+                        data: {
+                            sessionNumber: `QC-FLR-${Date.now()}-${bundleId}-${Math.random().toString(36).slice(2, 6)}`,
+                            qcStaffId: resolvedQcStaffId,
+                            nfcCardId: resolvedQcNfcCardId || 'QC-CONSOLE',
+                            readerId: 'FLOOR-QC-01',
+                            allocationId: resolvedQcAllocId ?? null,
+                            productionOrderId: bundle.productionOrderId,
+                            bundleId,
+                            operationId: qcOperationId ?? null,
+                            shiftId: resolvedQcShiftId ?? null,
+                            inspectionType: 'FINAL_QC',
+                            firstTapTime: now,
+                            secondTapTime: now,
+                            durationMinutes: 0.5,
+                            status: 'COMPLETED',
+                            totalChecked: bundle.quantity,
+                            verifiedQty: bundle.quantity,
+                            defectiveQty: 0,
+                            reworkQty: 0,
+                            rejectedQty: 0,
+                            overallResult: 'PASS',
+                        },
+                    });
+                }
+            }
             // Close open stage log if any
             const openStageLog = await tx.bundleStageLog.findFirst({
                 where: { bundleId, outTime: null },
@@ -800,6 +975,22 @@ class IotDemoService {
                         : {}),
                 },
             });
+            const updatedBundle = await tx.bundle.findUniqueOrThrow({
+                where: { id: bundleId },
+                include: {
+                    currentWorker: true,
+                    currentMachine: true,
+                    currentOperation: true,
+                    stageLogs: {
+                        include: { operation: true, operator: true },
+                        orderBy: { id: 'asc' },
+                    },
+                    qcInspectionSessions: {
+                        include: { qcStaff: true },
+                        orderBy: { firstTapTime: 'desc' },
+                    },
+                },
+            });
             const activeWorkerName = updatedBundle.currentWorker
                 ? `${updatedBundle.currentWorker.firstName} ${updatedBundle.currentWorker.lastName}`
                 : undefined;
@@ -809,6 +1000,8 @@ class IotDemoService {
                 status: nextStatus,
                 workerId: targetWorkerId,
                 workerName: activeWorkerName,
+                qcStaffId: resolvedQcStaffId,
+                qcStaffName: resolvedQcStaffName,
                 durationMinutes: nextStatus === 'COMPLETED' ? durationMinutes : undefined,
                 isEstimated,
                 productionOrderId: bundle.productionOrderId,
@@ -839,12 +1032,19 @@ class IotDemoService {
                 nextStatus,
                 nextCompletedQty,
                 totalQuantity: bundle.quantity,
+                qcAction,
             };
         }, { timeout: 15000 });
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, result.updatedBundle);
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        if (result.qcAction) {
+            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.QC_UPDATED, result.updatedBundle);
+            if (result.qcAction === 'COMPLETE' || result.qcAction === 'DIRECT_VERIFY') {
+                websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.QC_COMPLETED, result.updatedBundle);
+            }
+        }
         if (result.productionOrderId) {
             websocket_1.websocketService.publish("production-order.updated", { orderId: result.productionOrderId });
         }
@@ -855,6 +1055,320 @@ class IotDemoService {
             status: result.nextStatus,
             completedQuantity: result.nextCompletedQty,
             totalQuantity: result.totalQuantity,
+            updatedBundle: result.updatedBundle,
+            message: result.logMsg,
+        };
+    }
+    /**
+     * Verify Bundle QC with optional defective piece logging and rework bundle splitting.
+     * Example: Out of 40 pcs in B010, 2 are defective -> 38 pcs pass & complete on B010,
+     * and a 2-pc rework bundle (B010-RW1) is re-allocated back to the target sewing step.
+     */
+    async verifyBundleQC(params) {
+        const { bundleId, qcStaffId, defectiveQty, defectCategory, severity, notes, returnToOperationId } = params;
+        const parsedDefects = Math.floor(Number(defectiveQty || 0));
+        if (!Number.isFinite(parsedDefects) || parsedDefects < 0) {
+            throw new Error('Defective quantity must be 0 or greater.');
+        }
+        const result = await prisma_1.default.$transaction(async (tx) => {
+            await tx.$executeRaw `SELECT pg_advisory_xact_lock(${Number(bundleId) + 1000000})`;
+            const bundle = await tx.bundle.findUnique({
+                where: { id: bundleId },
+                include: {
+                    productionOrder: {
+                        include: {
+                            productionTasks: {
+                                include: { operation: true },
+                                orderBy: { sequenceOrder: 'asc' },
+                            },
+                        },
+                    },
+                    currentOperation: true,
+                    stageLogs: { orderBy: { id: 'desc' } },
+                },
+            });
+            if (!bundle)
+                throw new Error('Bundle not found');
+            if (bundle.status === 'COMPLETED' || bundle.status === 'QC_COMPLETED' || bundle.status === 'CLOSED') {
+                throw new Error(`Bundle ${bundle.bundleNumber} is already ${bundle.status}.`);
+            }
+            const originalQty = bundle.quantity;
+            if (parsedDefects > originalQty) {
+                throw new Error(`Defective quantity (${parsedDefects}) cannot exceed bundle quantity (${originalQty}).`);
+            }
+            const verifiedQty = originalQty - parsedDefects;
+            const qcAlloc = qcStaffId
+                ? await tx.qCStaffAllocation.findFirst({
+                    where: { productionOrderId: bundle.productionOrderId, qcStaffId, status: 'ACTIVE' },
+                    include: { qcStaff: true },
+                })
+                : await tx.qCStaffAllocation.findFirst({
+                    where: { productionOrderId: bundle.productionOrderId, status: 'ACTIVE' },
+                    include: { qcStaff: true },
+                    orderBy: { id: 'asc' },
+                });
+            const directStaff = !qcAlloc && qcStaffId
+                ? await tx.qCStaff.findUnique({ where: { id: qcStaffId } })
+                : null;
+            const resolvedStaff = qcAlloc?.qcStaff || directStaff;
+            if (!resolvedStaff) {
+                throw new Error('No active QC Inspector is allocated to this order.');
+            }
+            // Build ordered non-QC operations for rework routing
+            const seenOpIds = new Set();
+            const sewingOps = [];
+            for (const t of bundle.productionOrder?.productionTasks || []) {
+                if (t.operation && !seenOpIds.has(t.operationId)) {
+                    const isQc = t.operation.operationName.toLowerCase().includes('qc') ||
+                        t.operation.operationCode.toLowerCase().includes('qc');
+                    if (!isQc) {
+                        seenOpIds.add(t.operationId);
+                        sewingOps.push({ id: t.operationId, operationName: t.operation.operationName });
+                    }
+                }
+            }
+            const targetReworkOp = (returnToOperationId ? sewingOps.find((op) => op.id === returnToOperationId) : undefined) ||
+                sewingOps[0] ||
+                null;
+            const now = new Date();
+            const activeSession = await tx.qCInspectionSession.findFirst({
+                where: { bundleId, status: 'ACTIVE' },
+                orderBy: { firstTapTime: 'desc' },
+            });
+            const overallResult = parsedDefects > 0 ? 'REWORK_REQUIRED' : 'PASS';
+            const defectLabel = (defectCategory || 'Stitching Defect').trim();
+            const defectSev = (severity || 'MAJOR').toUpperCase();
+            const remarkText = notes?.trim() ||
+                (parsedDefects > 0
+                    ? `${verifiedQty}/${originalQty} passed, ${parsedDefects} defective (${defectLabel}) sent for rework`
+                    : `All ${originalQty} pcs verified & passed`);
+            let sessionId;
+            if (activeSession) {
+                const mins = activeSession.firstTapTime
+                    ? Math.max(0.1, Number(((now.getTime() - new Date(activeSession.firstTapTime).getTime()) / 60000).toFixed(1)))
+                    : 1;
+                const updatedSess = await tx.qCInspectionSession.update({
+                    where: { id: activeSession.id },
+                    data: {
+                        qcStaffId: resolvedStaff.id,
+                        secondTapTime: now,
+                        durationMinutes: mins,
+                        status: 'COMPLETED',
+                        totalChecked: originalQty,
+                        verifiedQty,
+                        defectiveQty: parsedDefects,
+                        reworkQty: parsedDefects,
+                        rejectedQty: 0,
+                        overallResult,
+                        remarks: remarkText,
+                    },
+                });
+                sessionId = updatedSess.id;
+            }
+            else {
+                const createdSess = await tx.qCInspectionSession.create({
+                    data: {
+                        sessionNumber: `QC-FLR-${Date.now()}-${bundleId}-${Math.random().toString(36).slice(2, 6)}`,
+                        qcStaffId: resolvedStaff.id,
+                        nfcCardId: resolvedStaff.nfcCardId || 'QC-CONSOLE',
+                        readerId: 'FLOOR-QC-01',
+                        allocationId: qcAlloc?.id ?? null,
+                        productionOrderId: bundle.productionOrderId,
+                        bundleId,
+                        operationId: bundle.currentOperationId ?? null,
+                        shiftId: qcAlloc?.shiftId ?? null,
+                        inspectionType: 'FINAL_QC',
+                        firstTapTime: now,
+                        secondTapTime: now,
+                        durationMinutes: 0.5,
+                        status: 'COMPLETED',
+                        totalChecked: originalQty,
+                        verifiedQty,
+                        defectiveQty: parsedDefects,
+                        reworkQty: parsedDefects,
+                        rejectedQty: 0,
+                        overallResult,
+                        remarks: remarkText,
+                    },
+                });
+                sessionId = createdSess.id;
+            }
+            let reworkBundle = null;
+            let defectRecord = null;
+            let logMsg = '';
+            if (parsedDefects > 0) {
+                const lastLog = bundle.stageLogs?.[0];
+                defectRecord = await tx.qCDefectRecord.create({
+                    data: {
+                        defectCode: `DEF-${Date.now().toString().slice(-6)}-${bundleId}`,
+                        sessionId,
+                        productionOrderId: bundle.productionOrderId,
+                        bundleId,
+                        productionWorkerId: lastLog?.operatorId ?? null,
+                        qcInspectorId: resolvedStaff.id,
+                        operationId: targetReworkOp?.id ?? bundle.currentOperationId ?? null,
+                        categoryName: defectLabel,
+                        severity: defectSev,
+                        defectQty: parsedDefects,
+                        description: remarkText,
+                        reworkNotes: targetReworkOp
+                            ? `Re-allocated ${parsedDefects} pcs to ${targetReworkOp.operationName}`
+                            : `Re-allocated ${parsedDefects} pcs for rework`,
+                        status: 'REWORK',
+                    },
+                });
+                if (verifiedQty > 0) {
+                    // 1. Pass & complete the good pieces on the original bundle
+                    await tx.bundle.update({
+                        where: { id: bundleId },
+                        data: {
+                            quantity: verifiedQty,
+                            completedQuantity: verifiedQty,
+                            status: 'COMPLETED',
+                            qcStatus: 'PASSED',
+                            currentWorkerId: null,
+                            currentMachineId: null,
+                            closedAt: now,
+                        },
+                    });
+                    // 2. Create a rework bundle for the defective pieces & place it back at targetReworkOp
+                    const baseCode = bundle.bundleNumber.replace(/-RW\d+$/i, '');
+                    const existingReworks = await tx.bundle.findMany({
+                        where: {
+                            productionOrderId: bundle.productionOrderId,
+                            bundleNumber: { startsWith: `${baseCode}-RW` },
+                        },
+                        select: { bundleNumber: true },
+                    });
+                    const reworkNumber = `${baseCode}-RW${existingReworks.length + 1}`;
+                    const createdRework = await tx.bundle.create({
+                        data: {
+                            bundleNumber: reworkNumber,
+                            productionOrderId: bundle.productionOrderId,
+                            quantity: parsedDefects,
+                            completedQuantity: 0,
+                            status: 'WAITING',
+                            qcStatus: 'REWORK',
+                            currentOperationId: targetReworkOp?.id ?? null,
+                            previousOperationId: bundle.currentOperationId ?? null,
+                        },
+                    });
+                    reworkBundle = await tx.bundle.findUniqueOrThrow({
+                        where: { id: createdRework.id },
+                        include: {
+                            currentWorker: true,
+                            currentMachine: true,
+                            currentOperation: true,
+                            stageLogs: { include: { operation: true, operator: true }, orderBy: { id: 'asc' } },
+                            qcInspectionSessions: { include: { qcStaff: true }, orderBy: { firstTapTime: 'desc' } },
+                        },
+                    });
+                    logMsg = `Bundle ${bundle.bundleNumber} QC by ${resolvedStaff.name}: ${verifiedQty} Passed, ${parsedDefects} Defective (${defectLabel}) → Rework Bundle ${reworkNumber} (${parsedDefects} pcs) allocated to ${targetReworkOp?.operationName || 'Step 1'}`;
+                }
+                else {
+                    // All pieces defective: return entire bundle back to targetReworkOp
+                    await tx.bundle.update({
+                        where: { id: bundleId },
+                        data: {
+                            completedQuantity: 0,
+                            status: 'WAITING',
+                            qcStatus: 'REWORK',
+                            currentOperationId: targetReworkOp?.id ?? null,
+                            previousOperationId: bundle.currentOperationId ?? null,
+                            currentWorkerId: null,
+                            currentMachineId: null,
+                            closedAt: null,
+                        },
+                    });
+                    logMsg = `Bundle ${bundle.bundleNumber} QC Failed (${parsedDefects}/${originalQty} ${defectLabel}) by ${resolvedStaff.name} → Returned to ${targetReworkOp?.operationName || 'Step 1'} for rework`;
+                }
+            }
+            else {
+                await tx.bundle.update({
+                    where: { id: bundleId },
+                    data: {
+                        completedQuantity: originalQty,
+                        status: 'COMPLETED',
+                        qcStatus: 'PASSED',
+                        currentWorkerId: null,
+                        currentMachineId: null,
+                        closedAt: now,
+                    },
+                });
+                logMsg = `Bundle ${bundle.bundleNumber} Verified & Passed Final QC by ${resolvedStaff.name} (${originalQty}/${originalQty} pcs)`;
+            }
+            const updatedBundle = await tx.bundle.findUniqueOrThrow({
+                where: { id: bundleId },
+                include: {
+                    currentWorker: true,
+                    currentMachine: true,
+                    currentOperation: true,
+                    stageLogs: { include: { operation: true, operator: true }, orderBy: { id: 'asc' } },
+                    qcInspectionSessions: { include: { qcStaff: true }, orderBy: { firstTapTime: 'desc' } },
+                },
+            });
+            const orderCompletedAggregate = await tx.bundle.aggregate({
+                where: { productionOrderId: bundle.productionOrderId },
+                _sum: { completedQuantity: true },
+            });
+            const allBundles = await tx.bundle.findMany({
+                where: { productionOrderId: bundle.productionOrderId },
+            });
+            const allFinished = allBundles.every((b) => b.status === 'COMPLETED' || b.status === 'QC_COMPLETED');
+            await tx.productionOrder.update({
+                where: { id: bundle.productionOrderId },
+                data: {
+                    completedQuantity: orderCompletedAggregate._sum.completedQuantity || 0,
+                    status: allFinished ? client_1.OrderStatus.QC : client_1.OrderStatus.RUNNING,
+                },
+            });
+            if (allFinished) {
+                await tx.productionTask.updateMany({
+                    where: { productionOrderId: bundle.productionOrderId },
+                    data: { status: 'COMPLETED' },
+                });
+            }
+            await this.writeActivity('BUNDLE', parsedDefects > 0 ? 'BUNDLE_QC_REWORK' : 'BUNDLE_COMPLETED', logMsg, {
+                bundleId,
+                bundleNumber: bundle.bundleNumber,
+                verifiedQty,
+                defectiveQty: parsedDefects,
+                defectCategory: parsedDefects > 0 ? defectLabel : undefined,
+                reworkBundleId: reworkBundle?.id,
+                reworkBundleNumber: reworkBundle?.bundleNumber,
+                qcStaffId: resolvedStaff.id,
+                qcStaffName: resolvedStaff.name,
+                productionOrderId: bundle.productionOrderId,
+            }, tx);
+            return {
+                updatedBundle,
+                reworkBundle,
+                defectRecord,
+                verifiedQty,
+                defectiveQty: parsedDefects,
+                logMsg,
+                productionOrderId: bundle.productionOrderId,
+            };
+        }, { timeout: 15000 });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_UPDATED, result.updatedBundle);
+        if (result.reworkBundle) {
+            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.BUNDLE_CREATED, result.reworkBundle);
+        }
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.QC_UPDATED, result.updatedBundle);
+        websocket_1.websocketService.publish(result.defectiveQty > 0 ? 'qc.defect.detected' : websocket_1.WEBSOCKET_EVENTS.QC_COMPLETED, result.defectRecord || result.updatedBundle);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+        if (result.productionOrderId) {
+            websocket_1.websocketService.publish('production-order.updated', { orderId: result.productionOrderId });
+        }
+        return {
+            success: true,
+            bundleId,
+            verifiedQty: result.verifiedQty,
+            defectiveQty: result.defectiveQty,
+            updatedBundle: result.updatedBundle,
+            reworkBundle: result.reworkBundle,
             message: result.logMsg,
         };
     }
@@ -896,6 +1410,9 @@ class IotDemoService {
                     qcStatus: 'PENDING',
                 },
             });
+            await prisma_1.default.qCInspectionSession.deleteMany({
+                where: { productionOrderId, readerId: 'FLOOR-QC-01' },
+            });
             await prisma_1.default.activityLog.deleteMany({
                 where: { productionOrderId },
             });
@@ -914,6 +1431,9 @@ class IotDemoService {
                     previousOperationId: null,
                     qcStatus: 'PENDING',
                 },
+            });
+            await prisma_1.default.qCInspectionSession.deleteMany({
+                where: { readerId: 'FLOOR-QC-01' },
             });
             await prisma_1.default.activityLog.deleteMany({});
         }
