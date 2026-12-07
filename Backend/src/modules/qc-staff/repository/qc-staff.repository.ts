@@ -95,7 +95,7 @@ export class QCStaffRepository {
     return this.enrichWithWorkerAttendance(staffList);
   }
 
-  private async enrichWithWorkerAttendance(staffList: any[]) {
+  public async enrichWithWorkerAttendance(staffList: any[]) {
     if (!staffList || staffList.length === 0) return staffList;
 
     const nfcCardIds = staffList
@@ -118,6 +118,7 @@ export class QCStaffRepository {
         nfcCardId: true,
         firstName: true,
         lastName: true,
+        status: true,
         attendanceStatus: true,
         isEligibleProduction: true,
         phone: true,
@@ -135,10 +136,37 @@ export class QCStaffRepository {
       const match =
         (s.nfcCardId && workerMap.get(s.nfcCardId.toLowerCase())) ||
         (s.staffId && workerMap.get(s.staffId.toLowerCase()));
+
+      const remarksStr = String(s.remarks || '');
+      const remarksAttMatch = remarksStr.match(/\[ATTENDANCE:(PRESENT|ON_LEAVE|ABSENT)\]/i);
+      const remarksAtt = remarksAttMatch ? remarksAttMatch[1].toUpperCase() : null;
+
+      let resolvedAttendance = 'PRESENT';
+      if (s.status !== 'ACTIVE') {
+        resolvedAttendance = 'INACTIVE';
+      } else if (match) {
+        if (match.status !== 'ACTIVE') {
+          resolvedAttendance = 'INACTIVE';
+        } else if (match.attendanceStatus && match.attendanceStatus.toUpperCase() !== 'PRESENT') {
+          resolvedAttendance = match.attendanceStatus.toUpperCase();
+        } else if (match.isEligibleProduction === false) {
+          resolvedAttendance = 'ABSENT';
+        } else {
+          resolvedAttendance = 'PRESENT';
+        }
+      } else if (remarksAtt) {
+        resolvedAttendance = remarksAtt;
+      }
+
+      const isEligible =
+        s.status === 'ACTIVE' &&
+        resolvedAttendance === 'PRESENT' &&
+        (match ? match.isEligibleProduction !== false : true);
+
       return {
         ...s,
-        attendanceStatus: match?.attendanceStatus || 'PRESENT',
-        isEligibleProduction: match?.isEligibleProduction !== undefined ? match.isEligibleProduction : true,
+        attendanceStatus: resolvedAttendance,
+        isEligibleProduction: isEligible,
         phone: s.phone || match?.phone || null,
         email: s.email || match?.email || null,
       };

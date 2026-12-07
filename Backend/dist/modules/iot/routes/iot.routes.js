@@ -37,6 +37,8 @@ router.get('/demo-data/:machineId', auth_middleware_1.requireAuth, ctrl.getDemoD
 router.post('/demo-scan/:machineId', auth_middleware_1.requireAuth, ctrl.simulateDemoScan.bind(ctrl));
 router.get('/demo/context', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.getContext.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/worker/toggle', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.toggleWorker.bind(iot_demo_controller_1.iotDemoController));
+router.post('/demo/operator/leave', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.setOperatorLeave.bind(iot_demo_controller_1.iotDemoController));
+router.post('/demo/operator/swap', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.swapOperator.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/machine/toggle', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.toggleMachine.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/bundle/advance', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.advanceBundle.bind(iot_demo_controller_1.iotDemoController));
 router.post('/demo/bundle/qc-verify', auth_middleware_1.requireAuth, iot_demo_controller_1.iotDemoController.verifyBundleQC.bind(iot_demo_controller_1.iotDemoController));

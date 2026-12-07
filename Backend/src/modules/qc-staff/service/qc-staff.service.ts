@@ -1,6 +1,7 @@
 import { QCStaffRepository } from '../repository/qc-staff.repository';
 import { CreateQCStaffDTO, UpdateQCStaffDTO, QCStaffFilterDTO } from '../dto/qc-staff.dto';
 import { websocketService, WEBSOCKET_EVENTS } from '../../websocket';
+import prisma from '../../../config/prisma';
 
 export class QCStaffService {
   private repo = new QCStaffRepository();
@@ -37,7 +38,46 @@ export class QCStaffService {
     if (!staff) {
       throw new Error(`QC Staff with ID ${id} not found.`);
     }
-    return staff;
+    const [enriched] = await this.repo.enrichWithWorkerAttendance([staff]);
+    return enriched || staff;
+  }
+
+  async updatePresence(id: number, attendanceStatus: 'PRESENT' | 'ON_LEAVE' | 'ABSENT') {
+    const existing = await this.repo.findById(id);
+    if (!existing) {
+      throw new Error(`QC Staff with ID ${id} not found.`);
+    }
+
+    const cleanRemarks = String(existing.remarks || '')
+      .replace(/\s*\[ATTENDANCE:(PRESENT|ON_LEAVE|ABSENT)\]/gi, '')
+      .trim();
+    const nextRemarks = cleanRemarks
+      ? `${cleanRemarks} [ATTENDANCE:${attendanceStatus}]`
+      : `[ATTENDANCE:${attendanceStatus}]`;
+
+    await prisma.qCStaff.update({
+      where: { id },
+      data: { remarks: nextRemarks },
+    });
+
+    const matchWhere: any[] = [{ employeeCode: existing.staffId }];
+    if (existing.nfcCardId) {
+      matchWhere.push({ nfcCardId: existing.nfcCardId });
+    }
+    await prisma.worker.updateMany({
+      where: { OR: matchWhere },
+      data: {
+        attendanceStatus,
+        isEligibleProduction: attendanceStatus === 'PRESENT',
+      },
+    });
+
+    const updated = await this.getById(id);
+    websocketService.publish('qc-staff.updated', updated);
+    websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, updated);
+    websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, updated);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    return updated;
   }
 
   async update(id: number, dto: UpdateQCStaffDTO) {

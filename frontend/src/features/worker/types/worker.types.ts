@@ -98,6 +98,9 @@ export interface WorkerData extends WorkerProfile {
   history?: WorkerHistoryItem[];
   todayCheckIn?: string;
   todayCheckOut?: string;
+  attendanceStatus?: 'PRESENT' | 'ON_LEAVE' | 'ABSENT' | string;
+  isEligibleProduction?: boolean;
+  isCheckedInToday?: boolean;
   avgMinutesPerBundle?: number;
   email?: string;
   phone?: string;

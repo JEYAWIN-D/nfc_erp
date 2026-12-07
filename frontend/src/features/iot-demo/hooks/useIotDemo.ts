@@ -5,6 +5,7 @@ import { useIotDemoStore } from '../store/iot-demo.store';
 import { attendanceService } from '@/features/attendance/services/attendance.service';
 import type { DemoActivityLog, VerifyBundleQCPayload } from '../types/iot-demo.types';
 import { iotDemoApiService } from '../services/iot-demo.service';
+import type { SetOperatorLeavePayload, SwapOperatorPayload } from '../types/iot-demo.types';
 
 import { useSearchParams } from 'react-router-dom';
 
@@ -369,6 +370,20 @@ export function useIotDemo() {
     },
   });
 
+  const setOperatorLeaveMutation = useMutation({
+    mutationFn: (payload: SetOperatorLeavePayload) => iotDemoApiService.setOperatorLeave(payload),
+    onSuccess: () => {
+      invalidateAllModules();
+    },
+  });
+
+  const swapOperatorMutation = useMutation({
+    mutationFn: (payload: SwapOperatorPayload) => iotDemoApiService.swapOperator(payload),
+    onSuccess: () => {
+      invalidateAllModules();
+    },
+  });
+
   const context = contextQuery.data || {
     orders: [],
     selectedOrder: null,
@@ -397,6 +412,7 @@ export function useIotDemo() {
     selectedOrder: context.selectedOrder || null,
     tasks: context.tasks || [],
     qcAllocations: context.qcAllocations || [],
+    availableOperators: (context as any).availableOperators || [],
     operations: context.operations || [],
     bundles: context.bundles || [],
     attendances: combinedAttendances,
@@ -411,6 +427,12 @@ export function useIotDemo() {
     verifyBundleQC: verifyBundleQCMutation.mutate,
     isVerifyingQC: verifyBundleQCMutation.isPending,
     pendingBundleId,
+    setOperatorLeave: setOperatorLeaveMutation.mutate,
+    setOperatorLeaveAsync: setOperatorLeaveMutation.mutateAsync,
+    isSettingOperatorLeave: setOperatorLeaveMutation.isPending,
+    swapOperator: swapOperatorMutation.mutate,
+    swapOperatorAsync: swapOperatorMutation.mutateAsync,
+    isSwappingOperator: swapOperatorMutation.isPending,
     resetDemo: resetDemoMutation.mutate,
     isResettingDemo: resetDemoMutation.isPending,
   };

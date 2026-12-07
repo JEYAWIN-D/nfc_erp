@@ -28,4 +28,7 @@ export interface UpdateWorkerDto {
   departmentId?: number;
   gradeId?: number;
   remarks?: string;
+  status?: string;
+  attendanceStatus?: "PRESENT" | "ABSENT" | "ON_LEAVE";
+  isEligibleProduction?: boolean;
 }

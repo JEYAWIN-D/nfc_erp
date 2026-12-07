@@ -31,6 +31,7 @@ import { BundleDemoCard } from './components/BundleDemoCard';
 import { DemoActivityLog } from './components/DemoActivityLog';
 import { WorkerAttendanceModal } from './components/WorkerAttendanceModal';
 import { QCVerificationModal } from './components/QCVerificationModal';
+import { SwapOperatorModal } from './components/SwapOperatorModal';
 
 export default function IotDemoPage() {
   const navigate = useNavigate();
@@ -47,6 +48,7 @@ export default function IotDemoPage() {
     selectedOrder,
     tasks,
     qcAllocations = [],
+    availableOperators = [],
     operations,
     bundles,
     attendances,
@@ -60,6 +62,10 @@ export default function IotDemoPage() {
     isAdvancingBundle,
     verifyBundleQC,
     pendingBundleId,
+    setOperatorLeave,
+    isSettingOperatorLeave,
+    swapOperatorAsync,
+    isSwappingOperator,
     resetDemo,
     isResettingDemo,
   } = useIotDemo();
@@ -67,6 +73,7 @@ export default function IotDemoPage() {
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [togglingWorkerId, setTogglingWorkerId] = useState<number | null>(null);
   const [activeModalWorkerId, setActiveModalWorkerId] = useState<number | null>(null);
+  const [swapModalWorker, setSwapModalWorker] = useState<any | null>(null);
   const [activeQcAllocationId, setActiveQcAllocationId] = useState<number | null>(null);
   const [optimisticAttendanceMap, setOptimisticAttendanceMap] = useState<Record<number, { attendanceType: string; tapTime: string }>>({});
 
@@ -221,7 +228,7 @@ export default function IotDemoPage() {
           delete next[workerId];
           return next;
         });
-        toast.error(err.message || 'Worker toggle failed');
+        toast.error(err?.response?.data?.error || err?.message || 'Worker toggle failed');
       },
     });
   };
@@ -606,6 +613,11 @@ export default function IotDemoPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3.5">
                     {qcAllocations.map((alloc: any) => {
                       const staff = alloc.qcStaff || {};
+                      const qcAttendance = String(staff.attendanceStatus || 'PRESENT').toUpperCase();
+                      const isQcPresent =
+                        staff.status !== 'INACTIVE' &&
+                        staff.isEligibleProduction !== false &&
+                        qcAttendance === 'PRESENT';
                       const inspectingBundle = qcInProgressBundles.find((b: any) =>
                         Array.isArray(b.qcInspectionSessions) &&
                         b.qcInspectionSessions.some((s: any) => s.status === 'ACTIVE' && Number(s.qcStaffId) === Number(staff.id))
@@ -619,7 +631,9 @@ export default function IotDemoPage() {
                           onClick={() => setActiveQcAllocationId(alloc.id)}
                           className={cn(
                             'group relative p-4 rounded-2xl border transition-all cursor-pointer select-none bg-zinc-900/90 hover:bg-zinc-900',
-                            isInspecting
+                            !isQcPresent
+                              ? 'border-red-500/50 hover:border-red-400 bg-red-950/15'
+                              : isInspecting
                               ? 'border-amber-500/50 hover:border-amber-400 shadow-lg shadow-amber-950/20'
                               : 'border-amber-500/20 hover:border-amber-400/60'
                           )}
@@ -640,12 +654,14 @@ export default function IotDemoPage() {
                             <span
                               className={cn(
                                 'text-[9px] font-bold px-2 py-0.5 rounded-full border uppercase tracking-wider shrink-0',
-                                isInspecting
+                                !isQcPresent
+                                  ? 'bg-red-500/20 text-red-300 border-red-500/40'
+                                  : isInspecting
                                   ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                                   : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
                               )}
                             >
-                              {isInspecting ? 'Inspecting' : 'Ready for QC'}
+                              {!isQcPresent ? qcAttendance.replace('_', ' ') : isInspecting ? 'Inspecting' : 'Ready for QC'}
                             </span>
                           </div>
 
@@ -730,6 +746,7 @@ export default function IotDemoPage() {
                         avgMinutesPerBundle={workerTimingStats[w.id]?.avgMinutesPerBundle || 14.5}
                         isCompleted={orderIsCompleted}
                         onOpenModal={() => setActiveModalWorkerId(w.id)}
+                        onOpenSwap={() => setSwapModalWorker(w)}
                         isLoading={togglingWorkerId === w.id}
                       />
                     );
@@ -1023,7 +1040,75 @@ export default function IotDemoPage() {
         onClaimBundle={(bundleId, workerId) => {
           handleAdvanceBundle(bundleId, workerId);
         }}
-        isLoading={togglingWorkerId === activeModalWorker?.id || isAdvancingBundle}
+        onMarkLeave={(workerId, attendanceStatus) => {
+          setOperatorLeave(
+            { workerId, attendanceStatus, productionOrderId: selectedOrderId || undefined },
+            {
+              onSuccess: (res: any) => {
+                toast.success(res?.message || `Operator marked ${attendanceStatus.replace('_', ' ')}`);
+              },
+              onError: (err: any) => {
+                toast.error(err?.response?.data?.error || err?.message || 'Failed to update operator status');
+              },
+            }
+          );
+        }}
+        onOpenSwap={(workerObj) => {
+          setActiveModalWorkerId(null);
+          setSwapModalWorker(workerObj);
+        }}
+        isLoading={togglingWorkerId === activeModalWorker?.id || isAdvancingBundle || isSettingOperatorLeave}
+      />
+
+      {/* ── Swap Operator Modal ── */}
+      <SwapOperatorModal
+        isOpen={!!swapModalWorker}
+        onClose={() => setSwapModalWorker(null)}
+        currentWorker={
+          swapModalWorker
+            ? (() => {
+                const latestAtt = getLatestWorkerAttendance(swapModalWorker.id);
+                const isCheckedInNow = latestAtt?.attendanceType === 'IN';
+                const rawAtt = String(swapModalWorker.attendanceStatus || 'PRESENT').toUpperCase();
+                return {
+                  ...swapModalWorker,
+                  isCheckedInToday: isCheckedInNow,
+                  attendanceStatus:
+                    rawAtt === 'ON_LEAVE'
+                      ? 'ON_LEAVE'
+                      : rawAtt === 'ABSENT' || !isCheckedInNow
+                      ? 'ABSENT'
+                      : 'PRESENT',
+                  name:
+                    `${swapModalWorker.firstName || ''} ${swapModalWorker.lastName || ''}`.trim() ||
+                    swapModalWorker.employeeCode,
+                };
+              })()
+            : null
+        }
+        operationId={(activeTasks || []).find((t: any) => Number(t.workerId) === Number(swapModalWorker?.id))?.operationId}
+        operationName={(activeTasks || []).find((t: any) => Number(t.workerId) === Number(swapModalWorker?.id))?.operation?.operationName}
+        machineId={(activeTasks || []).find((t: any) => Number(t.workerId) === Number(swapModalWorker?.id))?.machineId}
+        machineCode={(activeTasks || []).find((t: any) => Number(t.workerId) === Number(swapModalWorker?.id))?.machine?.machineCode}
+        availableOperators={availableOperators}
+        isLoading={isSwappingOperator}
+        onConfirmSwap={async ({ operationId, machineId, currentWorkerId, replacementWorkerId, reason }) => {
+          if (!selectedOrderId) return;
+          try {
+            const res = await swapOperatorAsync({
+              productionOrderId: Number(selectedOrderId),
+              operationId,
+              machineId,
+              currentWorkerId,
+              replacementWorkerId,
+              reason,
+            });
+            toast.success(res?.message || 'Operator swapped successfully');
+            setSwapModalWorker(null);
+          } catch (err: any) {
+            toast.error(err?.response?.data?.error || err?.message || 'Operator swap failed');
+          }
+        }}
       />
 
       {/* ── QC Verification Modal ── */}

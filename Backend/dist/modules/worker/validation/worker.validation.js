@@ -33,6 +33,8 @@ exports.updateWorkerSchema = zod_1.z.object({
     joiningDate: zod_1.z.string().optional().transform(val => val ? new Date(val) : undefined),
     remarks: zod_1.z.string().optional(),
     status: zod_1.z.nativeEnum(client_1.RecordStatus).optional(),
+    attendanceStatus: zod_1.z.enum(["PRESENT", "ABSENT", "ON_LEAVE"]).optional(),
+    isEligibleProduction: zod_1.z.boolean().optional(),
 });
 exports.changeWorkerStatusSchema = zod_1.z.object({
     status: zod_1.z.enum([client_1.RecordStatus.ACTIVE, client_1.RecordStatus.INACTIVE])

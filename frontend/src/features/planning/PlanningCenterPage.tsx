@@ -1,10 +1,13 @@
 import { useState, useMemo, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
-import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck, Printer, Plus } from "lucide-react";
+import { Activity, Play, ArrowRight, Package, Layers, CheckCircle, Wand2, Users, Cpu, ShieldAlert, CheckSquare, Clock, ChevronUp, ChevronDown, ChevronRight, RotateCcw, ShieldCheck, Printer, Plus, RefreshCw } from "lucide-react";
 import { useProductionOrders } from "../production-order/hooks/useProductionOrderData";
 import { useLivePlanningResources } from "./hooks/useLivePlanningResources";
+import { useWorkers } from "../worker/hooks/useWorkers";
+import { iotDemoApiService } from "../iot-demo/services/iot-demo.service";
+import { SwapOperatorModal } from "../iot-demo/components/SwapOperatorModal";
 import { useOperations } from "../operation/hooks/useOperations";
 import { useOperationBundles } from "./hooks/useOperationBundles";
 import { usePlanningMutations } from "./hooks/usePlanningMutations";
@@ -78,6 +81,8 @@ export default function PlanningCenterPage() {
 
   const { orders, isLoading: loadingOrders } = useProductionOrders();
   const { data: resources, isLoading: loadingResources } = useLivePlanningResources(selectedShiftId);
+  const { data: allWorkersList = [] } = useWorkers();
+  const queryClient = useQueryClient();
   const { data: operations = [], isLoading: loadingOps } = useOperations({ status: 'ACTIVE' });
   const { publishPlan } = usePlanningMutations();
   const { data: historyData = [], isLoading: loadingHistory } = usePlanningHistory();
@@ -171,6 +176,8 @@ export default function PlanningCenterPage() {
   const [publishedOrderNumber, setPublishedOrderNumber] = useState<string>("");
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [isCustomShiftModalOpen, setIsCustomShiftModalOpen] = useState(false);
+  const [swapTarget, setSwapTarget] = useState<{ opId: number; opName: string; worker: any; machineId?: number; machineCode?: string } | null>(null);
+  const [isSwappingOperator, setIsSwappingOperator] = useState(false);
 
   // Sync state to localStorage whenever it changes
   useEffect(() => {
@@ -1019,6 +1026,103 @@ export default function PlanningCenterPage() {
                                     </button>
                                   </div>
 
+                                  {alloc.length > 0 && (
+                                    <div className="mt-1.5 flex flex-wrap gap-1.5 pl-2">
+                                      {alloc.map((slot, slotIdx) => {
+                                        const taskMatch = (existingTasks as any[]).find(
+                                          (t: any) =>
+                                            Number(t.operationId) === Number(opId) &&
+                                            Number(t.workerId) === Number(slot.workerId)
+                                        );
+                                        const liveWorkerMatch = allWorkersList.find(
+                                          (w: any) => Number(w.dbId || w.rawId || w.id) === Number(slot.workerId)
+                                        );
+                                        const workerMatch =
+                                          taskMatch?.worker ||
+                                          liveWorkerMatch ||
+                                          resources?.workers?.find((w: any) => Number(w.id) === Number(slot.workerId));
+                                        const machineMatch =
+                                          taskMatch?.machine ||
+                                          resources?.machines?.find((m: any) => Number(m.id) === Number(slot.machineId));
+                                        const rawAtt = String(
+                                          liveWorkerMatch?.attendanceStatus || workerMatch?.attendanceStatus || 'PRESENT'
+                                        ).toUpperCase();
+                                        const isCheckedInToday =
+                                          typeof taskMatch?.worker?.isCheckedInToday === 'boolean'
+                                            ? taskMatch.worker.isCheckedInToday
+                                            : typeof liveWorkerMatch?.isCheckedInToday === 'boolean'
+                                            ? liveWorkerMatch.isCheckedInToday
+                                            : true;
+                                        const workerAttendance =
+                                          rawAtt === 'ON_LEAVE'
+                                            ? 'ON_LEAVE'
+                                            : rawAtt === 'ABSENT' || (taskMatch && !isCheckedInToday) || !isCheckedInToday
+                                            ? 'ABSENT'
+                                            : 'PRESENT';
+                                        const isOnLeaveOrAbsent =
+                                          workerAttendance === 'ON_LEAVE' ||
+                                          workerAttendance === 'ABSENT' ||
+                                          workerMatch?.isEligibleProduction === false ||
+                                          String(workerMatch?.status || 'ACTIVE').toUpperCase() === 'INACTIVE';
+                                        const workerLabel = workerMatch
+                                          ? `${workerMatch.firstName || ''} ${workerMatch.lastName || ''}`.trim() ||
+                                            workerMatch.employeeCode
+                                          : `Worker #${slot.workerId}`;
+                                        const machineLabel = machineMatch?.machineCode || `M-${slot.machineId}`;
+
+                                        return (
+                                          <div
+                                            key={`${opId}-${slot.workerId}-${slotIdx}`}
+                                            className={cn(
+                                              'inline-flex items-center gap-2 rounded-lg border px-2.5 py-1 text-[11px]',
+                                              isOnLeaveOrAbsent
+                                                ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
+                                                : 'border-white/10 bg-zinc-900/80 text-zinc-200'
+                                            )}
+                                          >
+                                            <span className="font-medium truncate max-w-[140px]">{workerLabel}</span>
+                                            <span className="font-mono text-[10px] text-cyan-400">{machineLabel}</span>
+                                            {isOnLeaveOrAbsent && (
+                                              <span className="rounded bg-red-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-red-300 border border-red-500/30">
+                                                {workerAttendance.replace('_', ' ')}
+                                              </span>
+                                            )}
+                                            <button
+                                              type="button"
+                                                onClick={() =>
+                                                  setSwapTarget({
+                                                    opId,
+                                                    opName: (op as any).name || (op as any).operationName || `Step ${stepIdx + 1}`,
+                                                    machineId: slot.machineId,
+                                                    machineCode: machineLabel,
+                                                    worker: {
+                                                      id: slot.workerId,
+                                                      name: workerLabel,
+                                                      employeeCode: workerMatch?.employeeCode,
+                                                      attendanceStatus: workerAttendance,
+                                                      isCheckedInToday,
+                                                      isEligibleProduction: workerMatch?.isEligibleProduction,
+                                                      status: workerMatch?.status,
+                                                    },
+                                                  })
+                                                }
+                                              className={cn(
+                                                'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold cursor-pointer transition-colors',
+                                                isOnLeaveOrAbsent
+                                                  ? 'bg-amber-500 text-black hover:bg-amber-400'
+                                                  : 'bg-white/10 text-zinc-200 hover:bg-amber-500/20 hover:text-amber-300'
+                                              )}
+                                              title="Swap operator"
+                                            >
+                                              <RefreshCw className="w-2.5 h-2.5" />
+                                              Swap
+                                            </button>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  )}
+
                                   {/* Phase 3.4: Live Tracker */}
                                   {selectedOrder.status === 'running' && (
                                     <LiveOperationTracker operationId={opId} />
@@ -1177,6 +1281,131 @@ export default function PlanningCenterPage() {
         onClose={() => setIsCustomShiftModalOpen(false)}
         existingShifts={shifts}
         onShiftCreatedAndSelected={(newShiftId) => handleSelectShift(newShiftId)}
+      />
+
+      {/* Swap Operator Modal (Live & Draft Plans) */}
+      <SwapOperatorModal
+        isOpen={!!swapTarget}
+        onClose={() => setSwapTarget(null)}
+        currentWorker={swapTarget?.worker || null}
+        operationId={swapTarget?.opId}
+        operationName={swapTarget?.opName}
+        machineId={swapTarget?.machineId}
+        machineCode={swapTarget?.machineCode}
+        availableOperators={
+          (() => {
+            const assignedOpByWorkerId = new Map<number, string>();
+            Object.entries(assignments || {}).forEach(([opIdKey, slots]) => {
+              const opIdNum = Number(opIdKey);
+              if (selectedOperations.length > 0 && !selectedOperations.includes(opIdNum)) return;
+              const opObj = operations.find((o) => Number(o.id) === opIdNum);
+              const opTitle = (opObj as any)?.name || (opObj as any)?.operationName || `Op #${opIdNum}`;
+              (slots || []).forEach((s) => {
+                if (s.workerId) {
+                  assignedOpByWorkerId.set(Number(s.workerId), opTitle);
+                }
+              });
+            });
+
+            const liveById = new Map<number, any>();
+            allWorkersList.forEach((w: any) => {
+              const id = Number(w.dbId || w.rawId || w.id);
+              if (id) liveById.set(id, w);
+            });
+            const mergedMap = new Map<number, any>();
+            (resources?.workers || []).forEach((w: any) => {
+              const id = Number(w.id);
+              const live = liveById.get(id);
+              const rawAtt = String(live?.attendanceStatus || w.attendanceStatus || 'PRESENT').toUpperCase();
+              const checkedIn = live ? Boolean(live.isCheckedInToday) : Boolean(w.isCheckedInToday);
+              const busyLabel =
+                assignedOpByWorkerId.get(id) ||
+                live?.currentAssignment?.operation ||
+                (Array.isArray(w.assignments) && w.assignments.length > 0 ? 'Active assignment' : undefined);
+              mergedMap.set(id, {
+                ...w,
+                name: w.name || `${w.firstName || ''} ${w.lastName || ''}`.trim() || w.employeeCode,
+                status: String(w.status || 'ACTIVE').toUpperCase(),
+                isCheckedInToday: checkedIn,
+                isAlreadyAssigned: Boolean(busyLabel),
+                assignedOperationLabel: busyLabel,
+                isEligibleProduction: w.isEligibleProduction !== false && live?.isEligibleProduction !== false,
+                attendanceStatus: rawAtt === 'ON_LEAVE' ? 'ON_LEAVE' : !checkedIn ? 'ABSENT' : rawAtt,
+              });
+            });
+            allWorkersList.forEach((w: any) => {
+              const id = Number(w.dbId || w.rawId || w.id);
+              if (!id || mergedMap.has(id)) return;
+              const rawAtt = String(w.attendanceStatus || 'PRESENT').toUpperCase();
+              const checkedIn = Boolean(w.isCheckedInToday);
+              const busyLabel = assignedOpByWorkerId.get(id) || w.currentAssignment?.operation;
+              mergedMap.set(id, {
+                ...w,
+                id,
+                name: `${w.firstName || ''} ${w.lastName || ''}`.trim() || w.employeeCode,
+                status: String(w.status || 'ACTIVE').toUpperCase(),
+                isCheckedInToday: checkedIn,
+                isAlreadyAssigned: Boolean(busyLabel),
+                assignedOperationLabel: busyLabel,
+                isEligibleProduction: w.isEligibleProduction !== false,
+                attendanceStatus: rawAtt === 'ON_LEAVE' ? 'ON_LEAVE' : !checkedIn ? 'ABSENT' : rawAtt,
+              });
+            });
+            return Array.from(mergedMap.values());
+          })()
+        }
+        isLoading={isSwappingOperator}
+        onConfirmSwap={async ({ operationId, machineId, currentWorkerId, replacementWorkerId, reason }) => {
+          if (!swapTarget || !selectedOrderId) return;
+          const targetOpId = operationId || swapTarget.opId;
+          const targetMachineId = machineId ?? swapTarget.machineId;
+          const hasPersistedTask = (existingTasks as any[]).some(
+            (t: any) =>
+              Number(t.operationId) === Number(targetOpId) &&
+              Number(t.workerId) === Number(currentWorkerId) &&
+              (!targetMachineId || Number(t.machineId) === Number(targetMachineId))
+          );
+          setIsSwappingOperator(true);
+          try {
+            if (hasPersistedTask) {
+              await iotDemoApiService.swapOperator({
+                productionOrderId: Number(selectedOrderId),
+                operationId: targetOpId,
+                machineId: targetMachineId,
+                currentWorkerId,
+                replacementWorkerId,
+                reason,
+              });
+            }
+            let replacedOneSlot = false;
+            setAssignments((prev) => {
+              const currentSlots = prev[targetOpId] || [];
+              return {
+                ...prev,
+                [targetOpId]: currentSlots.map((slot) => {
+                  const matchesWorker = Number(slot.workerId) === Number(currentWorkerId);
+                  const matchesMachine = !targetMachineId || Number(slot.machineId) === Number(targetMachineId);
+                  if (!replacedOneSlot && matchesWorker && matchesMachine) {
+                    replacedOneSlot = true;
+                    return { ...slot, workerId: replacementWorkerId };
+                  }
+                  return slot;
+                }),
+              };
+            });
+            toast.success('Operator swapped successfully');
+            setSwapTarget(null);
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: ['planning'] }),
+              queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] }),
+              queryClient.invalidateQueries({ queryKey: ['workers'] }),
+            ]);
+          } catch (err: any) {
+            toast.error(err?.response?.data?.error || err?.message || 'Failed to swap operator');
+          } finally {
+            setIsSwappingOperator(false);
+          }
+        }}
       />
     </div>
   );

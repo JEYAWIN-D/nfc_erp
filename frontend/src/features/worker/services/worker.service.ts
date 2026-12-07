@@ -66,16 +66,31 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
   let todayCheckOut: string | undefined = undefined;
   let attendanceState: 'present' | 'checked_out' | 'assigned_not_present' = 'assigned_not_present';
 
-  const mappedAttendanceRecords = attendanceLogs.map((att: any) => {
+  const sortedLogs = [...attendanceLogs].sort(
+    (a, b) => new Date(b.tapTime || 0).getTime() - new Date(a.tapTime || 0).getTime()
+  );
+  const latestTodayTap = sortedLogs.find(
+    (att: any) => new Date(att.tapTime).toDateString() === new Date().toDateString()
+  );
+  const isCheckedInToday =
+    latestTodayTap?.attendanceType === 'IN' || latestTodayTap?.attendanceType === 'CHECK_IN';
+
+  if (latestTodayTap) {
+    if (latestTodayTap.attendanceType === 'IN' || latestTodayTap.attendanceType === 'CHECK_IN') {
+      attendanceState = 'present';
+    } else if (latestTodayTap.attendanceType === 'OUT' || latestTodayTap.attendanceType === 'CHECK_OUT') {
+      attendanceState = 'checked_out';
+    }
+  }
+
+  const mappedAttendanceRecords = sortedLogs.map((att: any) => {
     const isToday = new Date(att.tapTime).toDateString() === new Date().toDateString();
     if (isToday) {
-      if (att.attendanceType === 'IN' && !todayCheckIn) {
+      if ((att.attendanceType === 'IN' || att.attendanceType === 'CHECK_IN') && !todayCheckIn) {
         todayCheckIn = att.tapTime;
-        attendanceState = 'present';
       }
-      if (att.attendanceType === 'OUT' && !todayCheckOut) {
+      if ((att.attendanceType === 'OUT' || att.attendanceType === 'CHECK_OUT') && !todayCheckOut) {
         todayCheckOut = att.tapTime;
-        attendanceState = 'checked_out';
       }
     }
 
@@ -139,6 +154,9 @@ export const mapWorkerAPIToUI = (data: WorkerAPIResponse, attendanceLogs: any[] 
     currentAssignment,
     joiningDate: new Date(data.createdAt),
     status: (data.status?.toLowerCase() || 'active') as WorkerStatus,
+    attendanceStatus: ((data as any).attendanceStatus || 'PRESENT').toUpperCase(),
+    isEligibleProduction: (data as any).isEligibleProduction !== false,
+    isCheckedInToday,
     createdAt: new Date(data.createdAt),
     updatedAt: new Date(data.updatedAt),
     
@@ -275,6 +293,22 @@ export const workerService = {
 
     const { data } = await apiClient.patch<{ success: boolean; data: WorkerAPIResponse }>(`/workers/${target.id}/status`, {
       status: 'INACTIVE'
+    });
+    return data.data;
+  },
+
+  async updateAttendanceStatus(id: string | number, attendanceStatus: 'PRESENT' | 'ON_LEAVE' | 'ABSENT') {
+    let numericId = Number(id);
+    if (isNaN(numericId) || numericId <= 0) {
+      const { data: searchData } = await apiClient.get<any>(`/workers?limit=500`);
+      const list = Array.isArray(searchData?.data?.data) ? searchData.data.data : (Array.isArray(searchData?.data) ? searchData.data : []);
+      const target = list.find((w: any) => w.employeeCode === String(id) || String(w.id) === String(id));
+      if (!target) throw new Error('Worker not found');
+      numericId = target.id;
+    }
+
+    const { data } = await apiClient.put<{ success: boolean; data: WorkerAPIResponse }>(`/workers/${numericId}`, {
+      attendanceStatus,
     });
     return data.data;
   }

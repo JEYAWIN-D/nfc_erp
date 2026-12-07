@@ -87,6 +87,30 @@ export class QCStaffController {
     }
   };
 
+  updatePresence = async (req: Request, res: Response) => {
+    try {
+      const id = Number(req.params.id);
+      const rawStatus = String(req.body?.attendanceStatus || '').toUpperCase();
+      if (!['PRESENT', 'ON_LEAVE', 'ABSENT'].includes(rawStatus)) {
+        return res.status(400).json({
+          success: false,
+          message: 'attendanceStatus must be PRESENT, ON_LEAVE, or ABSENT',
+        });
+      }
+      const staff = await this.service.updatePresence(id, rawStatus as 'PRESENT' | 'ON_LEAVE' | 'ABSENT');
+      return res.status(200).json({
+        success: true,
+        message: `QC Staff marked ${rawStatus}`,
+        data: staff,
+      });
+    } catch (err: any) {
+      return res.status(400).json({
+        success: false,
+        message: err.message || 'Failed to update QC Staff presence',
+      });
+    }
+  };
+
   delete = async (req: Request, res: Response) => {
     try {
       const id = Number(req.params.id);

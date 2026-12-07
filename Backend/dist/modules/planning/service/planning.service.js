@@ -309,6 +309,16 @@ class PlanningService {
             }
             const createdAssignments = [];
             if (data.assignments && data.assignments.length > 0) {
+                const seenPlanWorkers = new Set();
+                for (const a of data.assignments) {
+                    if (a.workerId) {
+                        const wId = Number(a.workerId);
+                        if (seenPlanWorkers.has(wId)) {
+                            throw new Error(`Worker #${wId} cannot be assigned to multiple operations or machines at the same time.`);
+                        }
+                        seenPlanWorkers.add(wId);
+                    }
+                }
                 const machineIds = data.assignments.map(a => a.machineId);
                 const workerIds = data.assignments.map(a => a.workerId);
                 const machineUpdates = data.assignments.map(a => tx.assignment.updateMany({

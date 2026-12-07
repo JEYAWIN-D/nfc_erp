@@ -5,20 +5,29 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.QCService = void 0;
 const qc_repository_1 = require("../repository/qc.repository");
+const qc_staff_repository_1 = require("../../qc-staff/repository/qc-staff.repository");
 const prisma_1 = __importDefault(require("../../../config/prisma"));
 const websocket_1 = require("../../websocket");
 class QCService {
     repo = new qc_repository_1.QCRepository();
+    qcStaffRepo = new qc_staff_repository_1.QCStaffRepository();
+    async assertQCStaffPresent(qcStaffId) {
+        const staff = await prisma_1.default.qCStaff.findUnique({ where: { id: qcStaffId } });
+        if (!staff || staff.status !== 'ACTIVE') {
+            throw new Error(`QC staff member (ID: ${qcStaffId}) not found or inactive`);
+        }
+        const [enriched] = await this.qcStaffRepo.enrichWithWorkerAttendance([staff]);
+        const attStatus = String(enriched?.attendanceStatus || 'PRESENT').toUpperCase();
+        if (attStatus !== 'PRESENT' || enriched?.isEligibleProduction === false) {
+            throw new Error(`Cannot assign ${staff.name} (${staff.staffId}): QC Inspector is currently ${attStatus.replace('_', ' ')} and not PRESENT.`);
+        }
+        return enriched;
+    }
     // ═══════════════════════════════════════════════════════════════════════
     // 1. QC STAFF ALLOCATION (PLANNING MODULE INTEGRATION)
     // ═══════════════════════════════════════════════════════════════════════
     async allocateStaff(dto) {
-        const staff = await prisma_1.default.qCStaff.findUnique({
-            where: { id: dto.qcStaffId }
-        });
-        if (!staff || staff.status !== 'ACTIVE') {
-            throw new Error(`QC staff member (ID: ${dto.qcStaffId}) not found or inactive`);
-        }
+        await this.assertQCStaffPresent(dto.qcStaffId);
         const order = await prisma_1.default.productionOrder.findUnique({
             where: { id: dto.productionOrderId }
         });
@@ -56,6 +65,8 @@ class QCService {
             reason: 'Initial QC staff project allocation'
         });
         websocket_1.websocketService.publish('qc.allocation.created', allocation);
+        websocket_1.websocketService.publish('production-order.updated', { orderId: dto.productionOrderId });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         return allocation;
     }
     async getAllocations(filters = {}) {
@@ -76,49 +87,16 @@ class QCService {
             where.floorId = Number(filters.floorId);
         }
         const allocations = await this.repo.findAllocations(where);
-        // Enrich qcStaff with worker attendance status
-        const nfcCardIds = allocations
-            .map((a) => a.qcStaff?.nfcCardId)
-            .filter((id) => Boolean(id));
-        const staffIds = allocations
-            .map((a) => a.qcStaff?.staffId)
-            .filter((id) => Boolean(id));
-        const workers = await prisma_1.default.worker.findMany({
-            where: {
-                OR: [
-                    { nfcCardId: { in: nfcCardIds } },
-                    { employeeCode: { in: staffIds } },
-                ],
-            },
-            select: {
-                id: true,
-                employeeCode: true,
-                nfcCardId: true,
-                firstName: true,
-                lastName: true,
-                attendanceStatus: true,
-                isEligibleProduction: true,
-            },
-        });
-        const workerMap = new Map();
-        for (const w of workers) {
-            if (w.nfcCardId)
-                workerMap.set(w.nfcCardId.toLowerCase(), w);
-            if (w.employeeCode)
-                workerMap.set(w.employeeCode.toLowerCase(), w);
-        }
+        const staffToEnrich = allocations.map((a) => a.qcStaff).filter(Boolean);
+        const enrichedList = await this.qcStaffRepo.enrichWithWorkerAttendance(staffToEnrich);
+        const enrichedMap = new Map(enrichedList.map((s) => [s.id, s]));
         return allocations.map((a) => {
-            const qcStaff = a.qcStaff;
-            if (qcStaff) {
-                const match = (qcStaff.nfcCardId && workerMap.get(qcStaff.nfcCardId.toLowerCase())) ||
-                    (qcStaff.staffId && workerMap.get(qcStaff.staffId.toLowerCase()));
-                if (match) {
-                    qcStaff.attendanceStatus = match.attendanceStatus;
-                    qcStaff.isEligibleProduction = match.isEligibleProduction;
-                    if (match.firstName) {
-                        qcStaff.name = `${match.firstName} ${match.lastName || ''}`.trim();
-                    }
-                }
+            if (a.qcStaff && enrichedMap.has(a.qcStaff.id)) {
+                const enriched = enrichedMap.get(a.qcStaff.id);
+                Object.assign(a.qcStaff, {
+                    attendanceStatus: enriched.attendanceStatus,
+                    isEligibleProduction: enriched.isEligibleProduction,
+                });
             }
             return a;
         });
@@ -161,10 +139,7 @@ class QCService {
         const existing = await this.repo.findAllocationById(dto.allocationId);
         if (!existing)
             throw new Error('QC Staff allocation not found');
-        const newStaff = await prisma_1.default.qCStaff.findUnique({ where: { id: dto.newWorkerId } });
-        if (!newStaff || newStaff.status !== 'ACTIVE') {
-            throw new Error('Replacement QC staff member not found or inactive');
-        }
+        await this.assertQCStaffPresent(dto.newWorkerId);
         const previousStaffId = existing.qcStaffId;
         // Update allocation to new staff
         const updated = await this.repo.updateAllocation(dto.allocationId, {
@@ -199,6 +174,8 @@ class QCService {
             previousStaffId,
             newStaffId: dto.newWorkerId
         });
+        websocket_1.websocketService.publish('production-order.updated', { orderId: existing.productionOrderId });
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         return updated;
     }
     async transferLocation(dto) {

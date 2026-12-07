@@ -61,10 +61,26 @@ export interface OrderWorkflowContext {
   selectedOrder: any | null;
   tasks: any[];
   qcAllocations?: any[];
+  availableOperators?: any[];
   operations: any[];
   bundles: any[];
   attendances?: any[];
   workerTimingStats?: Record<string, any>;
+}
+
+export interface SetOperatorLeavePayload {
+  workerId: number;
+  attendanceStatus: 'PRESENT' | 'ON_LEAVE' | 'ABSENT';
+  productionOrderId?: number;
+}
+
+export interface SwapOperatorPayload {
+  productionOrderId: number;
+  operationId?: number;
+  machineId?: number;
+  currentWorkerId: number;
+  replacementWorkerId: number;
+  reason?: string;
 }
 
 export interface IIoTProviderStrategy {
@@ -74,6 +90,8 @@ export interface IIoTProviderStrategy {
   toggleMachine(machineId: number, targetStatus?: string): Promise<ToggleMachineResponse>;
   advanceBundle(bundleId: number, workerId?: number, qcStaffId?: number, verifyDirect?: boolean): Promise<AdvanceBundleResponse>;
   verifyBundleQC?(payload: VerifyBundleQCPayload): Promise<VerifyBundleQCResponse>;
+  setOperatorLeave?(payload: SetOperatorLeavePayload): Promise<any>;
+  swapOperator?(payload: SwapOperatorPayload): Promise<any>;
   resetDemo(productionOrderId?: number): Promise<{ success: boolean; message: string }>;
   getLogs(): Promise<DemoActivityLog[]>;
 }

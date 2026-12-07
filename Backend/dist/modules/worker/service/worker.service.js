@@ -108,7 +108,11 @@ class WorkerService {
                 throw new Error("Grade does not exist");
             }
         }
-        const updatedWorker = await this.repository.update(id, data);
+        const updatePayload = { ...data };
+        if (data.attendanceStatus !== undefined) {
+            updatePayload.isEligibleProduction = data.attendanceStatus === "PRESENT";
+        }
+        const updatedWorker = await this.repository.update(id, updatePayload);
         const activeDesignation = data.designation || worker.designation;
         if (activeDesignation && (activeDesignation.toLowerCase().includes('qc') || activeDesignation.toLowerCase().includes('quality'))) {
             try {
@@ -137,6 +141,11 @@ class WorkerService {
             }
         }
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.WORKER_UPDATED, updatedWorker);
+        if (data.attendanceStatus !== undefined) {
+            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, updatedWorker);
+            websocket_1.websocketService.publish('qc-staff.updated', updatedWorker);
+            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+        }
         return updatedWorker;
     }
     async changeStatus(id, status) {

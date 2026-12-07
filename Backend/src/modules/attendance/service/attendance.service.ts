@@ -56,6 +56,9 @@ export class AttendanceService {
     const currentAttendance = await this.attendanceRepo.findCurrentAttendance(workerId, activeAssignment.shiftId);
 
     if (attendanceType === AttendanceType.IN) {
+      if (String((worker as any).attendanceStatus || '').toUpperCase() === "ON_LEAVE") {
+        throw new Error("Worker is marked ON LEAVE and cannot check IN");
+      }
       if (currentAttendance && currentAttendance.attendanceType === AttendanceType.IN) {
         throw new Error("Worker has already clocked IN on this machine");
       }
@@ -76,6 +79,14 @@ export class AttendanceService {
       tapTime: new Date(),
     });
 
+    if (attendanceType === AttendanceType.IN) {
+      await prisma.worker.update({
+        where: { id: workerId },
+        data: { attendanceStatus: "PRESENT", isEligibleProduction: true },
+      });
+      websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, { id: workerId, attendanceStatus: "PRESENT", isEligibleProduction: true });
+    }
+
     // 7. Emit WebSocket Event
     const eventName = attendanceType === AttendanceType.IN 
       ? WEBSOCKET_EVENTS.ATTENDANCE_IN 
@@ -83,6 +94,7 @@ export class AttendanceService {
       
     websocketService.publish(eventName, record);
     websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, record);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
 
     return record;
   }
@@ -168,12 +180,21 @@ export class AttendanceService {
       }
     });
 
+    if (data.attendanceType !== "OUT") {
+      await prisma.worker.update({
+        where: { id: targetWorker.id },
+        data: { attendanceStatus: "PRESENT", isEligibleProduction: true },
+      });
+      websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, { id: targetWorker.id, attendanceStatus: "PRESENT", isEligibleProduction: true });
+    }
+
     const eventName = data.attendanceType === "IN" 
       ? WEBSOCKET_EVENTS.ATTENDANCE_IN 
       : WEBSOCKET_EVENTS.ATTENDANCE_OUT;
       
     websocketService.publish(eventName, record);
     websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, record);
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
 
     return record;
   }

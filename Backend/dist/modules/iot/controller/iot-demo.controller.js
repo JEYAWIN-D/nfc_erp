@@ -28,6 +28,46 @@ class IotDemoController {
             return res.status(400).json({ success: false, error: err.message || 'Worker toggle failed' });
         }
     }
+    async setOperatorLeave(req, res) {
+        try {
+            const { workerId, attendanceStatus, productionOrderId } = req.body;
+            if (!workerId || !attendanceStatus) {
+                return res.status(400).json({ success: false, error: 'workerId and attendanceStatus are required' });
+            }
+            const result = await iot_demo_service_1.iotDemoService.setOperatorLeave({
+                workerId: Number(workerId),
+                attendanceStatus: String(attendanceStatus).toUpperCase(),
+                productionOrderId: productionOrderId ? Number(productionOrderId) : undefined,
+            });
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Failed to update operator leave status' });
+        }
+    }
+    async swapOperator(req, res) {
+        try {
+            const { productionOrderId, operationId, machineId, currentWorkerId, replacementWorkerId, reason } = req.body;
+            if (!productionOrderId || !currentWorkerId || !replacementWorkerId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'productionOrderId, currentWorkerId, and replacementWorkerId are required',
+                });
+            }
+            const result = await iot_demo_service_1.iotDemoService.swapOperator({
+                productionOrderId: Number(productionOrderId),
+                operationId: operationId ? Number(operationId) : undefined,
+                machineId: machineId ? Number(machineId) : undefined,
+                currentWorkerId: Number(currentWorkerId),
+                replacementWorkerId: Number(replacementWorkerId),
+                reason,
+            });
+            return res.status(200).json({ success: true, data: result });
+        }
+        catch (err) {
+            return res.status(400).json({ success: false, error: err.message || 'Failed to swap operator' });
+        }
+    }
     async toggleMachine(req, res) {
         try {
             const { machineId, targetStatus } = req.body;

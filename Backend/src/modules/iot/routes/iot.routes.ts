@@ -40,6 +40,8 @@ router.get('/demo-data/:machineId', requireAuth, ctrl.getDemoData.bind(ctrl));
 router.post('/demo-scan/:machineId', requireAuth, ctrl.simulateDemoScan.bind(ctrl));
 router.get('/demo/context', requireAuth, iotDemoController.getContext.bind(iotDemoController));
 router.post('/demo/worker/toggle', requireAuth, iotDemoController.toggleWorker.bind(iotDemoController));
+router.post('/demo/operator/leave', requireAuth, iotDemoController.setOperatorLeave.bind(iotDemoController));
+router.post('/demo/operator/swap', requireAuth, iotDemoController.swapOperator.bind(iotDemoController));
 router.post('/demo/machine/toggle', requireAuth, iotDemoController.toggleMachine.bind(iotDemoController));
 router.post('/demo/bundle/advance', requireAuth, iotDemoController.advanceBundle.bind(iotDemoController));
 router.post('/demo/bundle/qc-verify', requireAuth, iotDemoController.verifyBundleQC.bind(iotDemoController));

@@ -1,6 +1,7 @@
 import prisma from '../../../config/prisma';
 import { OrderStatus } from '@prisma/client';
 import { websocketService, WEBSOCKET_EVENTS } from "../../websocket";
+import { QCStaffRepository } from '../../qc-staff/repository/qc-staff.repository';
 
 export interface DemoActivityLogEntry {
   id: string;
@@ -12,6 +13,8 @@ export interface DemoActivityLogEntry {
 }
 
 export class IotDemoService {
+  private qcStaffRepo = new QCStaffRepository();
+
   /**
    * Helper to write timestamped activity logs to Database (ActivityLog model)
    */
@@ -112,9 +115,58 @@ export class IotDemoService {
     let qcAllocations: any[] = [];
     let latestAttendances: any[] = [];
     let fallbackQcOp: any = null;
+    let availableOperators: any[] = [];
+
+    const availableOperatorsPromise = prisma.worker.findMany({
+      where: {
+        status: 'ACTIVE',
+      },
+      select: {
+        id: true,
+        employeeCode: true,
+        firstName: true,
+        lastName: true,
+        designation: true,
+        status: true,
+        attendanceStatus: true,
+        isEligibleProduction: true,
+        departmentId: true,
+        department: { select: { id: true, name: true } },
+        grade: { select: { id: true, code: true, name: true, priority: true } },
+        skills: { select: { skillId: true, skill: { select: { id: true, name: true } } } },
+        assignments: {
+          where: { status: 'ACTIVE' },
+          select: {
+            id: true,
+            operationId: true,
+            machineId: true,
+            shiftId: true,
+            operation: { select: { operationName: true } },
+            machine: { select: { machineCode: true } },
+          },
+        },
+        productionTasks: {
+          where: {
+            status: { in: ['ASSIGNED', 'RUNNING'] },
+            productionOrder: { status: { notIn: ['COMPLETED', 'CLOSED'] } },
+          },
+          select: {
+            id: true,
+            productionOrderId: true,
+            operationId: true,
+            machineId: true,
+            operation: { select: { operationName: true } },
+            machine: { select: { machineCode: true } },
+            productionOrder: { select: { orderNumber: true } },
+          },
+        },
+      },
+      orderBy: [{ grade: { priority: 'asc' } }, { firstName: 'asc' }],
+      take: 300,
+    });
 
     if (productionOrderId) {
-      const [fetchedOrders, fetchedOrder, fetchedLogs, fetchedQcAllocations, fetchedAttendances, fetchedQcOp] =
+      const [fetchedOrders, fetchedOrder, fetchedLogs, fetchedQcAllocations, fetchedAttendances, fetchedQcOp, fetchedAvailOps] =
         await Promise.all([
           ordersPromise,
           prisma.productionOrder.findUnique({ where: { id: productionOrderId }, include: orderInclude }),
@@ -137,6 +189,7 @@ export class IotDemoService {
               ],
             },
           }),
+          availableOperatorsPromise,
         ]);
 
       orders = fetchedOrders;
@@ -145,8 +198,10 @@ export class IotDemoService {
       qcAllocations = fetchedQcAllocations;
       latestAttendances = fetchedAttendances;
       fallbackQcOp = fetchedQcOp;
+      availableOperators = fetchedAvailOps;
     } else {
       orders = await ordersPromise;
+      availableOperators = [];
       if (orders.length > 0) {
         const activeOrder =
           orders.find(
@@ -159,7 +214,7 @@ export class IotDemoService {
           ) || orders[0];
         productionOrderId = activeOrder.id;
 
-        const [fetchedOrder, fetchedLogs, fetchedQcAllocations, fetchedAttendances, fetchedQcOp] =
+        const [fetchedOrder, fetchedLogs, fetchedQcAllocations, fetchedAttendances, fetchedQcOp, fetchedAvailOps] =
           await Promise.all([
             prisma.productionOrder.findUnique({ where: { id: productionOrderId }, include: orderInclude }),
             this.getActivityLogs(productionOrderId),
@@ -181,6 +236,7 @@ export class IotDemoService {
                 ],
               },
             }),
+            availableOperatorsPromise,
           ]);
 
         selectedOrder = fetchedOrder;
@@ -188,6 +244,7 @@ export class IotDemoService {
         qcAllocations = fetchedQcAllocations;
         latestAttendances = fetchedAttendances;
         fallbackQcOp = fetchedQcOp;
+        availableOperators = fetchedAvailOps;
       }
     }
 
@@ -326,12 +383,93 @@ export class IotDemoService {
       (log) => !(log.details as any)?.productionOrderId || (log.details as any).productionOrderId === productionOrderId
     );
 
+    // Enrich qcAllocations with real worker/remarks attendance status
+    if (qcAllocations.length > 0) {
+      const enrichedStaff = await this.qcStaffRepo.enrichWithWorkerAttendance(
+        qcAllocations.map((a: any) => a.qcStaff).filter(Boolean)
+      );
+      const staffById = new Map<number, any>(enrichedStaff.map((s: any) => [s.id, s]));
+      qcAllocations = qcAllocations.map((a: any) => ({
+        ...a,
+        qcStaff: a.qcStaff && staffById.has(a.qcStaff.id) ? staffById.get(a.qcStaff.id) : a.qcStaff,
+      }));
+    }
+
+    // Enrich operators with today's live Check-IN status so Swap strictly matches Attendance Tracking
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date();
+    endOfDay.setHours(23, 59, 59, 999);
+    const todayTaps = await prisma.attendance.findMany({
+      where: { tapTime: { gte: startOfDay, lte: endOfDay } },
+      select: { workerId: true, attendanceType: true, tapTime: true },
+      orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+    });
+    const latestTodayTapMap = new Map<number, string>();
+    for (const t of todayTaps) {
+      if (!latestTodayTapMap.has(t.workerId)) {
+        latestTodayTapMap.set(t.workerId, t.attendanceType);
+      }
+    }
+
+    if (Array.isArray(selectedOrder?.productionTasks)) {
+      selectedOrder.productionTasks = selectedOrder.productionTasks.map((t: any) =>
+        t.worker
+          ? {
+              ...t,
+              worker: {
+                ...t.worker,
+                isCheckedInToday: latestTodayTapMap.get(t.worker.id) === 'IN',
+              },
+            }
+          : t
+      );
+    }
+
+    availableOperators = (availableOperators || []).map((op: any) => {
+      const todayType = latestTodayTapMap.get(op.id);
+      const isCheckedInToday = todayType === 'IN';
+      const rawAtt = String(op.attendanceStatus || 'PRESENT').toUpperCase();
+      let effectiveStatus = rawAtt;
+      if (op.isEligibleProduction === false && rawAtt === 'PRESENT') {
+        effectiveStatus = 'ABSENT';
+      } else if (rawAtt === 'PRESENT' && !isCheckedInToday) {
+        effectiveStatus = 'ABSENT';
+      }
+      const activeAssign = Array.isArray(op.assignments) ? op.assignments[0] : null;
+      const activeTask = Array.isArray(op.productionTasks) ? op.productionTasks[0] : null;
+      const isAlreadyAssigned = Boolean(activeAssign || activeTask);
+      const assignedOperationLabel = activeTask
+        ? `${activeTask.operation?.operationName || 'Operation'}${activeTask.machine?.machineCode ? ` (${activeTask.machine.machineCode})` : ''}`
+        : activeAssign
+        ? `${activeAssign.operation?.operationName || 'Operation'}${activeAssign.machine?.machineCode ? ` (${activeAssign.machine.machineCode})` : ''}`
+        : undefined;
+
+      const isEligibleForSwap =
+        op.status === 'ACTIVE' &&
+        op.isEligibleProduction !== false &&
+        rawAtt !== 'ON_LEAVE' &&
+        rawAtt !== 'ABSENT' &&
+        isCheckedInToday &&
+        !isAlreadyAssigned;
+
+      return {
+        ...op,
+        isCheckedInToday,
+        attendanceStatus: effectiveStatus,
+        isAlreadyAssigned,
+        assignedOperationLabel,
+        isEligibleForSwap,
+      };
+    });
+
     return {
       orders,
       selectedOrder,
       tasks: selectedOrder.productionTasks,
       activeAssignments,
       qcAllocations,
+      availableOperators,
       operations: allOpsOrdered,
       bundles: selectedOrder.bundles,
       attendances: latestAttendances,
@@ -361,6 +499,15 @@ export class IotDemoService {
 
     const isCurrentlyIn = latestAttendance?.attendanceType === 'IN';
     const nextAttendanceType = isCurrentlyIn ? 'OUT' : 'IN';
+
+    if (nextAttendanceType === 'IN') {
+      const attStatus = String(worker.attendanceStatus || 'PRESENT').toUpperCase();
+      if (worker.status !== 'ACTIVE' || worker.isEligibleProduction === false || attStatus === 'ON_LEAVE' || attStatus === 'ABSENT') {
+        throw new Error(
+          `Cannot check in ${worker.firstName} ${worker.lastName}: Operator is marked ${attStatus.replace('_', ' ')}. Set to Present or swap the operator.`
+        );
+      }
+    }
 
     const firstAssignment =
       worker.assignments.length > 0
@@ -491,6 +638,269 @@ export class IotDemoService {
       status: nextAttendanceType === 'IN' ? 'PRESENT' : 'ABSENT',
       workerName,
       message: `${workerName} ${nextAttendanceType === 'IN' ? 'Checked In' : 'Checked Out'}`,
+    };
+  }
+
+  /**
+   * Mark an operator ON_LEAVE, ABSENT, or back to PRESENT.
+   * If marked ON_LEAVE/ABSENT while checked IN, automatically checks them OUT.
+   */
+  async setOperatorLeave(params: {
+    workerId: number;
+    attendanceStatus: 'PRESENT' | 'ON_LEAVE' | 'ABSENT';
+    productionOrderId?: number;
+  }) {
+    const { workerId, attendanceStatus, productionOrderId } = params;
+    if (!['PRESENT', 'ON_LEAVE', 'ABSENT'].includes(attendanceStatus)) {
+      throw new Error('attendanceStatus must be PRESENT, ON_LEAVE, or ABSENT');
+    }
+
+    const worker = await prisma.worker.findUnique({ where: { id: workerId } });
+    if (!worker) throw new Error('Operator not found');
+
+    const updatedWorker = await prisma.worker.update({
+      where: { id: workerId },
+      data: {
+        attendanceStatus,
+        isEligibleProduction: attendanceStatus === 'PRESENT',
+      },
+    });
+
+    if (attendanceStatus !== 'PRESENT') {
+      const latestAtt = await prisma.attendance.findFirst({
+        where: { workerId },
+        orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+      });
+      if (latestAtt?.attendanceType === 'IN') {
+        await prisma.attendance.create({
+          data: {
+            workerId,
+            assignmentId: latestAtt.assignmentId,
+            terminalId: latestAtt.terminalId,
+            machineId: latestAtt.machineId,
+            shiftId: latestAtt.shiftId,
+            attendanceType: 'OUT',
+            tapTime: new Date(),
+          },
+        });
+      }
+    }
+
+    const workerName = `${worker.firstName} ${worker.lastName}`.trim();
+    const logMsg = `Operator ${workerName} (${worker.employeeCode}) marked ${attendanceStatus.replace('_', ' ')}`;
+    await this.writeActivity('ATTENDANCE', 'OPERATOR_LEAVE', logMsg, {
+      workerId,
+      attendanceStatus,
+      productionOrderId,
+    });
+
+    websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, updatedWorker);
+    websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, { workerId, attendanceStatus });
+    websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+    if (productionOrderId) {
+      websocketService.publish('production-order.updated', { orderId: productionOrderId });
+    }
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+
+    return {
+      success: true,
+      worker: updatedWorker,
+      attendanceStatus,
+      message: logMsg,
+    };
+  }
+
+  /**
+   * Swap an assigned operator (e.g. ON_LEAVE / ABSENT) with an available PRESENT replacement operator
+   * for a production order / operation step. Updates ProductionTasks, Assignments, and any active bundle.
+   */
+  async swapOperator(params: {
+    productionOrderId: number;
+    operationId?: number;
+    machineId?: number;
+    currentWorkerId: number;
+    replacementWorkerId: number;
+    reason?: string;
+  }) {
+    const { productionOrderId, operationId, machineId, currentWorkerId, replacementWorkerId, reason } = params;
+    if (Number(currentWorkerId) === Number(replacementWorkerId)) {
+      throw new Error('Replacement operator must be different from the current operator.');
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const [oldWorker, newWorker] = await Promise.all([
+        tx.worker.findUnique({ where: { id: currentWorkerId } }),
+        tx.worker.findUnique({ where: { id: replacementWorkerId } }),
+      ]);
+
+      if (!oldWorker) throw new Error('Current operator not found.');
+      if (!newWorker || newWorker.status !== 'ACTIVE') {
+        throw new Error('Replacement operator not found or inactive.');
+      }
+
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date();
+      endOfDay.setHours(23, 59, 59, 999);
+      const todayLatestTap = await tx.attendance.findFirst({
+        where: {
+          workerId: replacementWorkerId,
+          tapTime: { gte: startOfDay, lte: endOfDay },
+        },
+        orderBy: [{ tapTime: 'desc' }, { id: 'desc' }],
+      });
+
+      const newAtt = String(newWorker.attendanceStatus || 'PRESENT').toUpperCase();
+      if (newWorker.isEligibleProduction === false || newAtt === 'ON_LEAVE' || newAtt === 'ABSENT') {
+        throw new Error(
+          `Cannot swap with ${newWorker.firstName} ${newWorker.lastName}: replacement operator is ${newAtt.replace('_', ' ')} and not PRESENT.`
+        );
+      }
+      if (!todayLatestTap || todayLatestTap.attendanceType !== 'IN') {
+        throw new Error(
+          `Cannot swap with ${newWorker.firstName} ${newWorker.lastName}: operator shows ABSENT on Attendance (not checked IN today).`
+        );
+      }
+
+      const [existingBusyTask, existingActiveAssign] = await Promise.all([
+        tx.productionTask.findFirst({
+          where: {
+            workerId: replacementWorkerId,
+            status: { in: ['ASSIGNED', 'RUNNING'] },
+            productionOrder: { status: { notIn: ['COMPLETED', 'CLOSED'] } },
+          },
+          include: { operation: true, machine: true, productionOrder: true },
+        }),
+        tx.assignment.findFirst({
+          where: { workerId: replacementWorkerId, status: 'ACTIVE' },
+          include: { operation: true, machine: true },
+        }),
+      ]);
+
+      if (existingBusyTask || existingActiveAssign) {
+        const busyOp = existingBusyTask?.operation?.operationName || existingActiveAssign?.operation?.operationName || 'another operation';
+        const busyMach = existingBusyTask?.machine?.machineCode || existingActiveAssign?.machine?.machineCode;
+        throw new Error(
+          `Cannot swap with ${newWorker.firstName} ${newWorker.lastName}: already assigned to ${busyOp}${busyMach ? ` (${busyMach})` : ''}. An operator cannot handle multiple operations at the same time.`
+        );
+      }
+
+      const taskWhere: any = {
+        productionOrderId,
+        workerId: currentWorkerId,
+        ...(operationId ? { operationId } : {}),
+        ...(machineId ? { machineId } : {}),
+      };
+
+      const matchingTasks = await tx.productionTask.findMany({
+        where: taskWhere,
+        include: { operation: true, machine: true, shift: true },
+      });
+
+      if (matchingTasks.length === 0) {
+        throw new Error('No assigned task found for the current operator on this order.');
+      }
+
+      await tx.productionTask.updateMany({
+        where: taskWhere,
+        data: { workerId: replacementWorkerId },
+      });
+
+      // Update active machine/operation assignments
+      for (const task of matchingTasks) {
+        await tx.assignment.updateMany({
+          where: {
+            workerId: currentWorkerId,
+            operationId: task.operationId,
+            ...(task.machineId ? { machineId: task.machineId } : {}),
+            status: 'ACTIVE',
+          },
+          data: {
+            status: 'COMPLETED',
+            releasedAt: new Date(),
+          },
+        });
+
+        if (task.machineId && task.shiftId) {
+          const existingNewAssign = await tx.assignment.findFirst({
+            where: {
+              workerId: replacementWorkerId,
+              machineId: task.machineId,
+              operationId: task.operationId,
+              shiftId: task.shiftId,
+              status: 'ACTIVE',
+            },
+          });
+
+          if (!existingNewAssign) {
+            await tx.assignment.create({
+              data: {
+                workerId: replacementWorkerId,
+                machineId: task.machineId,
+                operationId: task.operationId,
+                shiftId: task.shiftId,
+                status: 'ACTIVE',
+                assignedBy: 'Supervisor Swap',
+                remarks: reason?.trim() || `Swapped for ${oldWorker.firstName} ${oldWorker.lastName}`,
+              },
+            });
+          }
+        }
+      }
+
+      // Transfer any in-progress bundle currently held by the old operator on this order/operation
+      const activeBundles = await tx.bundle.findMany({
+        where: {
+          productionOrderId,
+          currentWorkerId,
+          status: 'IN_PROGRESS',
+          ...(operationId ? { currentOperationId: operationId } : {}),
+        },
+      });
+
+      if (activeBundles.length > 0) {
+        await tx.bundle.updateMany({
+          where: { id: { in: activeBundles.map((b) => b.id) } },
+          data: { currentWorkerId: replacementWorkerId },
+        });
+      }
+
+      const oldName = `${oldWorker.firstName} ${oldWorker.lastName}`.trim();
+      const newName = `${newWorker.firstName} ${newWorker.lastName}`.trim();
+      const opNames = Array.from(new Set(matchingTasks.map((t) => t.operation?.operationName).filter(Boolean))).join(', ');
+      const swapReason = reason?.trim() || 'Operator on leave';
+
+      const logMsg = `Swapped Operator ${oldName} → ${newName} (${opNames || 'Operation'}) · Reason: ${swapReason}`;
+      await this.writeActivity(
+        'SYSTEM',
+        'OPERATOR_SWAPPED',
+        logMsg,
+        {
+          productionOrderId,
+          operationId,
+          previousWorkerId: currentWorkerId,
+          replacementWorkerId,
+          reason: swapReason,
+        },
+        tx
+      );
+
+      return { logMsg, oldName, newName, tasksUpdated: matchingTasks.length };
+    }, { timeout: 15000 });
+
+    websocketService.publish(WEBSOCKET_EVENTS.ASSIGNMENT_UPDATED, { productionOrderId });
+    websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, { currentWorkerId, replacementWorkerId });
+    websocketService.publish(WEBSOCKET_EVENTS.BUNDLE_UPDATED, { productionOrderId });
+    websocketService.publish(WEBSOCKET_EVENTS.MACHINE_UPDATED, {});
+    websocketService.publish('production-order.updated', { orderId: productionOrderId });
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_LIVEFLOOR_UPDATED, {});
+
+    return {
+      success: true,
+      message: result.logMsg,
+      tasksUpdated: result.tasksUpdated,
     };
   }
 

@@ -13,7 +13,9 @@ import {
   CheckCircle2,
   XCircle,
   Briefcase,
-  ArrowRight
+  ArrowRight,
+  RefreshCw,
+  AlertTriangle
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -34,6 +36,8 @@ interface WorkerAttendanceModalProps {
   onClose: () => void;
   onToggleAttendance: (workerId: number, selectedBundleId?: number) => void;
   onClaimBundle?: (bundleId: number, workerId: number) => void;
+  onMarkLeave?: (workerId: number, status: 'PRESENT' | 'ON_LEAVE' | 'ABSENT') => void;
+  onOpenSwap?: (worker: any) => void;
   isLoading: boolean;
 }
 
@@ -50,6 +54,8 @@ export function WorkerAttendanceModal({
   onClose,
   onToggleAttendance,
   onClaimBundle,
+  onMarkLeave,
+  onOpenSwap,
   isLoading,
 }: WorkerAttendanceModalProps) {
   const [selectedBundleId, setSelectedBundleId] = useState<number | undefined>(undefined);
@@ -84,10 +90,16 @@ export function WorkerAttendanceModal({
   if (!isOpen || !worker) return null;
 
   const name = `${worker.firstName || ''} ${worker.lastName || ''}`.trim() || worker.employeeCode;
+  const rawAttendanceStatus = String(worker.attendanceStatus || 'PRESENT').toUpperCase();
+  const isOnLeaveOrAbsent =
+    rawAttendanceStatus === 'ON_LEAVE' ||
+    rawAttendanceStatus === 'ABSENT' ||
+    worker.status === 'INACTIVE' ||
+    worker.isEligibleProduction === false;
   const attendanceType = latestAttendance?.attendanceType;
-  const isCheckedIn = attendanceType === 'IN';
-  const isCheckedOut = attendanceType === 'OUT';
-  const isAssigned = !isCheckedIn && !isCheckedOut;
+  const isCheckedIn = !isOnLeaveOrAbsent && attendanceType === 'IN';
+  const isCheckedOut = !isOnLeaveOrAbsent && attendanceType === 'OUT';
+  const isAssigned = !isOnLeaveOrAbsent && !isCheckedIn && !isCheckedOut;
 
   const formatTime = (timeVal?: string | Date) => {
     if (!timeVal) return 'Not recorded today';
@@ -371,12 +383,38 @@ export function WorkerAttendanceModal({
             </div>
           )}
 
+          {/* Leave / Swap Alert Banner */}
+          {isOnLeaveOrAbsent && (
+            <div className="p-3.5 rounded-xl bg-amber-500/15 border border-amber-500/40 text-amber-200 text-xs flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-amber-400 shrink-0" />
+                <div>
+                  <p className="font-bold">Operator Marked {rawAttendanceStatus.replace('_', ' ')}</p>
+                  <p className="text-[11px] text-amber-300/80">
+                    Cannot check-in while on leave or absent. Swap with a present operator or restore to Present.
+                  </p>
+                </div>
+              </div>
+              {onOpenSwap && (
+                <button
+                  type="button"
+                  onClick={() => onOpenSwap(worker)}
+                  className="shrink-0 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-[11px] flex items-center gap-1.5 cursor-pointer"
+                >
+                  <RefreshCw className="w-3 h-3" />
+                  Swap
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Attendance Toggle Actions */}
           <div className="pt-2 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <button
-                disabled={isLoading || (isCheckedIn && activeBundles.length === 0 && !selectedBundleId)}
+                disabled={isLoading || isOnLeaveOrAbsent || (isCheckedIn && activeBundles.length === 0 && !selectedBundleId)}
                 onClick={() => {
+                  if (isOnLeaveOrAbsent) return;
                   if (!isCheckedIn) {
                     // Check IN worker first
                     onToggleAttendance(worker.id);
@@ -451,12 +489,42 @@ export function WorkerAttendanceModal({
               </button>
             </div>
 
-            <button
-              onClick={onClose}
-              className="w-full py-2 px-4 rounded-xl bg-zinc-800/60 hover:bg-zinc-800 text-white/60 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
-            >
-              Close Window
-            </button>
+            <div className="flex items-center gap-2">
+              {onMarkLeave && (
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() =>
+                    onMarkLeave(worker.id, isOnLeaveOrAbsent ? 'PRESENT' : 'ON_LEAVE')
+                  }
+                  className={cn(
+                    'flex-1 py-2 px-3 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50',
+                    isOnLeaveOrAbsent
+                      ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/30 text-emerald-300'
+                      : 'bg-amber-500/15 hover:bg-amber-500/25 border-amber-500/30 text-amber-300'
+                  )}
+                >
+                  {isOnLeaveOrAbsent ? 'Mark as PRESENT' : 'Mark ON LEAVE'}
+                </button>
+              )}
+              {onOpenSwap && (
+                <button
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => onOpenSwap(worker)}
+                  className="flex-1 py-2 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  Swap Operator
+                </button>
+              )}
+              <button
+                onClick={onClose}
+                className="flex-1 py-2 px-4 rounded-xl bg-zinc-800/60 hover:bg-zinc-800 text-white/60 hover:text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                Close Window
+              </button>
+            </div>
           </div>
         </div>
       </div>

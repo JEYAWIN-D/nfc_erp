@@ -121,7 +121,12 @@ export class WorkerService {
       }
     }
 
-    const updatedWorker = await this.repository.update(id, data);
+    const updatePayload: any = { ...data };
+    if (data.attendanceStatus !== undefined) {
+      updatePayload.isEligibleProduction = data.attendanceStatus === "PRESENT";
+    }
+
+    const updatedWorker = await this.repository.update(id, updatePayload);
 
     const activeDesignation = data.designation || worker.designation;
     if (activeDesignation && (activeDesignation.toLowerCase().includes('qc') || activeDesignation.toLowerCase().includes('quality'))) {
@@ -151,6 +156,11 @@ export class WorkerService {
     }
 
     websocketService.publish(WEBSOCKET_EVENTS.WORKER_UPDATED, updatedWorker);
+    if (data.attendanceStatus !== undefined) {
+      websocketService.publish(WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, updatedWorker);
+      websocketService.publish('qc-staff.updated', updatedWorker);
+      websocketService.publish(WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
+    }
     return updatedWorker;
   }
 

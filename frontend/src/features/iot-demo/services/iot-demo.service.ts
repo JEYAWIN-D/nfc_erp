@@ -5,6 +5,8 @@ import type {
   AdvanceBundleResponse,
   VerifyBundleQCPayload,
   VerifyBundleQCResponse,
+  SetOperatorLeavePayload,
+  SwapOperatorPayload,
   DemoActivityLog,
   OrderWorkflowContext,
 } from '../types/iot-demo.types';
@@ -34,6 +36,16 @@ export const iotDemoApiService = {
 
   async verifyBundleQC(payload: VerifyBundleQCPayload): Promise<VerifyBundleQCResponse> {
     const res = await api.post('/iot/demo/bundle/qc-verify', payload);
+    return res.data.data;
+  },
+
+  async setOperatorLeave(payload: SetOperatorLeavePayload): Promise<any> {
+    const res = await api.post('/iot/demo/operator/leave', payload);
+    return res.data.data;
+  },
+
+  async swapOperator(payload: SwapOperatorPayload): Promise<any> {
+    const res = await api.post('/iot/demo/operator/swap', payload);
     return res.data.data;
   },
 

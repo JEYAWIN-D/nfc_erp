@@ -1,6 +1,9 @@
 import * as React from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useWorkerStore } from '../store/worker.store';
 import { useWorker } from '../hooks/useWorker';
+import { workerService } from '../services/worker.service';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { formatTimeToIST } from '@/shared/utils/date.utils';
@@ -8,9 +11,30 @@ import { User, Wrench, Package, Clock, Loader2 } from 'lucide-react';
 
 export function WorkerDetailsDrawer() {
   const store = useWorkerStore();
+  const queryClient = useQueryClient();
   const { data: worker, isLoading } = useWorker(store.selectedWorkerId);
 
   const [activeTab, setActiveTab] = React.useState('profile');
+  const [updatingPresence, setUpdatingPresence] = React.useState(false);
+
+  const handleSetPresence = async (nextStatus: 'PRESENT' | 'ON_LEAVE' | 'ABSENT') => {
+    if (!worker) return;
+    setUpdatingPresence(true);
+    try {
+      await workerService.updateAttendanceStatus(worker.dbId || worker.rawId || worker.id, nextStatus);
+      toast.success(`${worker.firstName} ${worker.lastName} marked as ${nextStatus.replace('_', ' ')}`);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['workers'] }),
+        queryClient.invalidateQueries({ queryKey: ['planning'] }),
+        queryClient.invalidateQueries({ queryKey: ['iot-demo-context'] }),
+        queryClient.invalidateQueries({ queryKey: ['qc-staff'] }),
+      ]);
+    } catch (err: any) {
+      toast.error(err?.response?.data?.error || err?.message || 'Failed to update presence status');
+    } finally {
+      setUpdatingPresence(false);
+    }
+  };
 
   if (!store.isDrawerOpen) return null;
 
@@ -50,6 +74,38 @@ export function WorkerDetailsDrawer() {
                   <Badge className={worker.status === 'active' ? "bg-emerald-500/10 text-emerald-400 border-none" : "bg-amber-500/10 text-amber-400 border-none"}>
                     {worker.status.toUpperCase()}
                   </Badge>
+                  <Badge
+                    className={
+                      (worker.attendanceStatus || 'PRESENT').toUpperCase() === 'PRESENT'
+                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
+                        : "bg-red-500/15 text-red-300 border border-red-500/30"
+                    }
+                  >
+                    {(worker.attendanceStatus || 'PRESENT').toUpperCase().replace('_', ' ')}
+                  </Badge>
+                </div>
+                <div className="flex gap-1.5 mt-3 flex-wrap items-center">
+                  {(['PRESENT', 'ON_LEAVE', 'ABSENT'] as const).map((statusOption) => {
+                    const isCurrent = (worker.attendanceStatus || 'PRESENT').toUpperCase() === statusOption;
+                    return (
+                      <button
+                        key={statusOption}
+                        type="button"
+                        disabled={updatingPresence || isCurrent}
+                        onClick={() => handleSetPresence(statusOption)}
+                        className={cn(
+                          'px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border transition-colors cursor-pointer disabled:opacity-50',
+                          isCurrent
+                            ? statusOption === 'PRESENT'
+                              ? 'bg-emerald-500 text-black border-emerald-400'
+                              : 'bg-amber-500 text-black border-amber-400'
+                            : 'bg-white/5 text-white/70 border-white/10 hover:bg-white/10 hover:text-white'
+                        )}
+                      >
+                        {statusOption === 'PRESENT' ? 'Set Present' : statusOption === 'ON_LEAVE' ? 'Mark On Leave' : 'Mark Absent'}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>

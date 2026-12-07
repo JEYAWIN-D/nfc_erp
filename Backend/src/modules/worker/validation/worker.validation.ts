@@ -34,6 +34,8 @@ export const updateWorkerSchema = z.object({
   joiningDate: z.string().optional().transform(val => val ? new Date(val) : undefined),
   remarks: z.string().optional(),
   status: z.nativeEnum(RecordStatus).optional(),
+  attendanceStatus: z.enum(["PRESENT", "ABSENT", "ON_LEAVE"]).optional(),
+  isEligibleProduction: z.boolean().optional(),
 });
 
 export const changeWorkerStatusSchema = z.object({

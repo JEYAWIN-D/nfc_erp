@@ -39,7 +39,7 @@ export default function QCStaffPage() {
 
   const { data: shifts = [] } = useShifts();
   const { data: stats } = useQCStaffStats();
-  const { deleteStaff, isDeleting } = useQCStaffMutations();
+  const { deleteStaff, updatePresence, isDeleting, isUpdatingPresence } = useQCStaffMutations();
 
   const queryParams = useMemo(() => {
     const params: any = {};
@@ -226,6 +226,7 @@ export default function QCStaffPage() {
                 <th className="py-3.5 px-4">Factory / Unit</th>
                 <th className="py-3.5 px-4">Assigned Shift</th>
                 <th className="py-3.5 px-4">RFID / NFC Card</th>
+                <th className="py-3.5 px-4">Presence</th>
                 <th className="py-3.5 px-4">Status</th>
                 <th className="py-3.5 px-4">Allocated</th>
                 <th className="py-3.5 px-4 text-right">Actions</th>
@@ -309,6 +310,36 @@ export default function QCStaffPage() {
                         ) : (
                           <span className="text-white/20 italic">No Card</span>
                         )}
+                      </td>
+
+                      {/* Presence */}
+                      <td className="py-3.5 px-4" onClick={(e) => e.stopPropagation()}>
+                        {(() => {
+                          const att = String((staff as any).attendanceStatus || 'PRESENT').toUpperCase();
+                          const badgeClass =
+                            att === 'PRESENT'
+                              ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                              : att === 'ON_LEAVE'
+                              ? 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+                              : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+                          return (
+                            <select
+                              value={att === 'ON_LEAVE' || att === 'ABSENT' ? att : 'PRESENT'}
+                              disabled={isUpdatingPresence || staff.status !== 'ACTIVE'}
+                              onChange={(e) =>
+                                updatePresence({
+                                  id: staff.id,
+                                  attendanceStatus: e.target.value as 'PRESENT' | 'ON_LEAVE' | 'ABSENT',
+                                })
+                              }
+                              className={`px-2 py-1 rounded-lg text-[10px] font-bold border outline-none cursor-pointer ${badgeClass}`}
+                            >
+                              <option value="PRESENT" className="bg-zinc-900 text-emerald-300">PRESENT</option>
+                              <option value="ON_LEAVE" className="bg-zinc-900 text-amber-300">ON LEAVE</option>
+                              <option value="ABSENT" className="bg-zinc-900 text-rose-300">ABSENT</option>
+                            </select>
+                          );
+                        })()}
                       </td>
 
                       {/* Status */}

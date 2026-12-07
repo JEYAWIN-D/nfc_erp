@@ -26,6 +26,16 @@ export function QCSwapModal({
 
   if (!isOpen || !allocation) return null;
 
+  const isQCPresent = (s: any) =>
+    s?.status === 'ACTIVE' &&
+    s?.isEligibleProduction !== false &&
+    String(s?.attendanceStatus || '').toUpperCase() === 'PRESENT';
+
+  const candidates = qcStaffList
+    .filter((s: any) => s.id !== allocation.qcStaffId)
+    .sort((a: any, b: any) => Number(isQCPresent(b)) - Number(isQCPresent(a)));
+  const presentCandidatesCount = candidates.filter(isQCPresent).length;
+
   const currentInspectorName = (allocation.qcStaff as any)?.name ||
     `${(allocation.qcStaff as any)?.firstName || ''} ${(allocation.qcStaff as any)?.lastName || ''}`.trim() ||
     'Current Inspector';
@@ -34,6 +44,12 @@ export function QCSwapModal({
     e.preventDefault();
     if (!newWorkerId) {
       toast.error('Please select a replacement QC Inspector');
+      return;
+    }
+    const chosen = qcStaffList.find((s: any) => Number(s.id) === Number(newWorkerId));
+    if (!chosen || !isQCPresent(chosen)) {
+      const attLabel = String((chosen as any)?.attendanceStatus || 'ABSENT').replace('_', ' ');
+      toast.error(`Cannot swap to ${chosen?.name || 'inspector'}: only PRESENT QC Inspectors can be assigned (${attLabel}).`);
       return;
     }
     if (newWorkerId === allocation.qcStaffId) {
@@ -104,14 +120,16 @@ export function QCSwapModal({
               onChange={(e) => setNewWorkerId(Number(e.target.value))}
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-xs text-white font-medium focus:outline-none focus:border-amber-500"
             >
-              <option value="">-- Choose New QC Inspector (50 Available) --</option>
-              {qcStaffList
-                .filter((s: any) => s.id !== allocation.qcStaffId)
-                .map((s: any) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'}
+              <option value="">-- Choose PRESENT QC Inspector ({presentCandidatesCount} Present) --</option>
+              {candidates.map((s: any) => {
+                const present = isQCPresent(s);
+                const attLabel = String(s.attendanceStatus || 'ABSENT').replace('_', ' ');
+                return (
+                  <option key={s.id} value={s.id} disabled={!present}>
+                    {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'}{!present ? ` ⚠️ [${attLabel} — CANNOT ASSIGN]` : ' ✓ [PRESENT]'}
                   </option>
-                ))}
+                );
+              })}
             </select>
           </div>
 

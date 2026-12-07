@@ -23,9 +23,13 @@ export function useAttendanceRecords() {
           const workerKey = String(w.rawId ?? w.id);
           const existing = tapMap.get(workerKey) || tapMap.get(w.employeeCode);
 
+          const attStatus = String(w.attendanceStatus || '').toUpperCase();
+          const isExplicitLeave = w.status === "on_leave" || attStatus === 'ON_LEAVE';
+
           if (existing) {
             return {
               ...existing,
+              status: isExplicitLeave && !w.isCheckedInToday ? "on_leave" : existing.status,
               workerName: existing.workerName !== 'Unknown' ? existing.workerName : `${w.firstName} ${w.lastName}`,
               employeeCode: w.employeeCode || existing.employeeCode,
               department: w.department || existing.department,
@@ -36,7 +40,6 @@ export function useAttendanceRecords() {
             };
           }
 
-          const isLeave = w.status === "on_leave";
           return {
             id: `att_${workerKey}_${todayStr}`,
             workerId: workerKey,
@@ -47,7 +50,7 @@ export function useAttendanceRecords() {
             machineId: w.currentAssignment?.machineId,
             machineName: w.currentAssignment?.machineId || "—",
             date: todayStr,
-            status: isLeave ? "on_leave" : ("absent" as const),
+            status: isExplicitLeave ? "on_leave" : ("absent" as const),
             isLate: false,
             nfcCardId: w.nfcCardId || "NFC-000000",
             workingHours: 0,

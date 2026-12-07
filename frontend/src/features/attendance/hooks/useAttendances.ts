@@ -23,11 +23,15 @@ export function useTodayAttendances() {
     socket.on('attendance.in', handleUpdate);
     socket.on('attendance.out', handleUpdate);
     socket.on('attendance.updated', handleUpdate);
+    socket.on('worker.updated', handleUpdate);
+    socket.on('dashboard.refresh', handleUpdate);
 
     return () => {
       socket.off('attendance.in', handleUpdate);
       socket.off('attendance.out', handleUpdate);
       socket.off('attendance.updated', handleUpdate);
+      socket.off('worker.updated', handleUpdate);
+      socket.off('dashboard.refresh', handleUpdate);
     };
   }, [queryClient]);
 

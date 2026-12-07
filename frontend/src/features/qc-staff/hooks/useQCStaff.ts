@@ -71,6 +71,21 @@ export function useQCStaffMutations() {
     },
   });
 
+  const updatePresenceMutation = useMutation({
+    mutationFn: ({ id, attendanceStatus }: { id: number; attendanceStatus: 'PRESENT' | 'ON_LEAVE' | 'ABSENT' }) =>
+      qcStaffService.updatePresence(id, attendanceStatus),
+    onSuccess: (data, vars) => {
+      toast.success(`${data.name} marked ${vars.attendanceStatus.replace('_', ' ')}`);
+      queryClient.invalidateQueries({ queryKey: QC_STAFF_KEYS.all, refetchType: 'active' });
+      queryClient.invalidateQueries({ queryKey: ['qc'], refetchType: 'active' });
+      queryClient.invalidateQueries({ queryKey: ['planning'], refetchType: 'active' });
+      queryClient.invalidateQueries({ queryKey: ['iot-demo-context'], refetchType: 'active' });
+    },
+    onError: (err: any) => {
+      toast.error(err?.response?.data?.message || err?.message || 'Failed to update QC Staff presence');
+    },
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id: number) => qcStaffService.delete(id),
     onSuccess: () => {
@@ -85,9 +100,11 @@ export function useQCStaffMutations() {
   return {
     createStaff: createMutation.mutateAsync,
     updateStaff: updateMutation.mutateAsync,
+    updatePresence: updatePresenceMutation.mutateAsync,
     deleteStaff: deleteMutation.mutateAsync,
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
+    isUpdatingPresence: updatePresenceMutation.isPending,
     isDeleting: deleteMutation.isPending,
   };
 }

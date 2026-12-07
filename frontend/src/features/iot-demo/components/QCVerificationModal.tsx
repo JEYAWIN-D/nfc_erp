@@ -61,6 +61,11 @@ export function QCVerificationModal({
 
   const staff = allocation.qcStaff;
   const positions: string[] = Array.isArray(allocation.positions) ? allocation.positions : [];
+  const attendanceStatus = String(staff.attendanceStatus || 'PRESENT').toUpperCase();
+  const isQcPresent =
+    staff.status !== 'INACTIVE' &&
+    staff.isEligibleProduction !== false &&
+    attendanceStatus === 'PRESENT';
 
   const sewingOperations = (operations || []).filter(
     (op: any) =>
@@ -235,6 +240,16 @@ export function QCVerificationModal({
                 <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-300">
                   {staff.staffId}
                 </span>
+                <span
+                  className={cn(
+                    'text-[10px] font-bold px-2 py-0.5 rounded-full border uppercase',
+                    isQcPresent
+                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                      : 'bg-red-500/20 border-red-500/40 text-red-300'
+                  )}
+                >
+                  {attendanceStatus.replace('_', ' ')}
+                </span>
               </div>
               <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-white/50">
                 <span>{staff.designation || 'QC Inspector'}</span>
@@ -270,6 +285,20 @@ export function QCVerificationModal({
 
         {/* Body */}
         <div className="p-5 overflow-y-auto space-y-5 custom-scrollbar">
+          {!isQcPresent && (
+            <div className="p-3.5 rounded-xl bg-red-500/15 border border-red-500/40 text-red-200 text-xs flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-red-400 shrink-0" />
+              <div>
+                <p className="font-bold">
+                  QC Inspector is {attendanceStatus.replace('_', ' ')} — Verification Blocked
+                </p>
+                <p className="text-[11px] text-red-300/80 mt-0.5">
+                  Only PRESENT QC inspectors can inspect or verify bundles. Mark {staff.name} as PRESENT in QC Staff or swap QC Inspector in Production Planning.
+                </p>
+              </div>
+            </div>
+          )}
+
           {/* 1. In Progress QC Bundles */}
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
@@ -303,7 +332,7 @@ export function QCVerificationModal({
                         </div>
                         <div className="flex items-center gap-2">
                           <button
-                            disabled={isBusy}
+                            disabled={isBusy || !isQcPresent}
                             onClick={() => openDefectForm(b)}
                             className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                           >
@@ -311,7 +340,7 @@ export function QCVerificationModal({
                             Log Defect
                           </button>
                           <button
-                            disabled={isBusy}
+                            disabled={isBusy || !isQcPresent}
                             onClick={() => onVerifyBundle(b.id, staff.id, false)}
                             className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50"
                           >
@@ -369,7 +398,7 @@ export function QCVerificationModal({
 
                         <div className="flex items-center gap-2 flex-wrap">
                           <button
-                            disabled={isBusy}
+                            disabled={isBusy || !isQcPresent}
                             onClick={() => openDefectForm(b)}
                             className="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                           >
@@ -377,7 +406,7 @@ export function QCVerificationModal({
                             Log Defect
                           </button>
                           <button
-                            disabled={isBusy}
+                            disabled={isBusy || !isQcPresent}
                             onClick={() => onVerifyBundle(b.id, staff.id, false)}
                             className="px-3 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-white/10 text-white text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
                           >
@@ -385,7 +414,7 @@ export function QCVerificationModal({
                             Start QC
                           </button>
                           <button
-                            disabled={isBusy}
+                            disabled={isBusy || !isQcPresent}
                             onClick={() => onVerifyBundle(b.id, staff.id, true)}
                             className={cn(
                               'px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 transition-all cursor-pointer active:scale-95 disabled:opacity-50'

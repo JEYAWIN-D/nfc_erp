@@ -50,6 +50,9 @@ class AttendanceService {
         // 5. Check duplicate IN or OUT before IN
         const currentAttendance = await this.attendanceRepo.findCurrentAttendance(workerId, activeAssignment.shiftId);
         if (attendanceType === client_1.AttendanceType.IN) {
+            if (String(worker.attendanceStatus || '').toUpperCase() === "ON_LEAVE") {
+                throw new Error("Worker is marked ON LEAVE and cannot check IN");
+            }
             if (currentAttendance && currentAttendance.attendanceType === client_1.AttendanceType.IN) {
                 throw new Error("Worker has already clocked IN on this machine");
             }
@@ -69,12 +72,20 @@ class AttendanceService {
             attendanceType,
             tapTime: new Date(),
         });
+        if (attendanceType === client_1.AttendanceType.IN) {
+            await prisma_1.default.worker.update({
+                where: { id: workerId },
+                data: { attendanceStatus: "PRESENT", isEligibleProduction: true },
+            });
+            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.WORKER_UPDATED, { id: workerId, attendanceStatus: "PRESENT", isEligibleProduction: true });
+        }
         // 7. Emit WebSocket Event
         const eventName = attendanceType === client_1.AttendanceType.IN
             ? websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_IN
             : websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_OUT;
         websocket_1.websocketService.publish(eventName, record);
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, record);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         return record;
     }
     async getAllAttendances(params) {
@@ -144,11 +155,19 @@ class AttendanceService {
                 shift: true,
             }
         });
+        if (data.attendanceType !== "OUT") {
+            await prisma_1.default.worker.update({
+                where: { id: targetWorker.id },
+                data: { attendanceStatus: "PRESENT", isEligibleProduction: true },
+            });
+            websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.WORKER_UPDATED, { id: targetWorker.id, attendanceStatus: "PRESENT", isEligibleProduction: true });
+        }
         const eventName = data.attendanceType === "IN"
             ? websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_IN
             : websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_OUT;
         websocket_1.websocketService.publish(eventName, record);
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.ATTENDANCE_UPDATED, record);
+        websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});
         return record;
     }
 }

@@ -266,6 +266,16 @@ export function QCStaffAllocationModal({
     }
   };
 
+  const isQCPresent = (s: any) =>
+    s?.status === 'ACTIVE' &&
+    s?.isEligibleProduction !== false &&
+    String(s?.attendanceStatus || '').toUpperCase() === 'PRESENT';
+
+  const presentCount = useMemo(
+    () => combinedStaffList.filter(isQCPresent).length,
+    [combinedStaffList]
+  );
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!qcStaffId) {
@@ -273,8 +283,9 @@ export function QCStaffAllocationModal({
       return;
     }
     const chosenStaff = (combinedStaffList || []).find((s: any) => Number(s.id) === Number(qcStaffId)) as any;
-    if (chosenStaff && (chosenStaff.attendanceStatus === 'ABSENT' || chosenStaff.attendanceStatus === 'ON_LEAVE' || chosenStaff.status === 'on_leave')) {
-      toast.error(`Cannot assign ${chosenStaff.name}: QC Inspector is marked ABSENT today.`);
+    if (!chosenStaff || !isQCPresent(chosenStaff)) {
+      const attLabel = String(chosenStaff?.attendanceStatus || 'ABSENT').replace('_', ' ');
+      toast.error(`Cannot assign ${chosenStaff?.name || 'inspector'}: only PRESENT QC Inspectors can be assigned (currently ${attLabel}).`);
       return;
     }
     if (responsibilities.length === 0) {
@@ -391,7 +402,7 @@ export function QCStaffAllocationModal({
                 1. Select QC Staff Member
               </span>
               <span className="text-[10px] font-normal text-purple-400/80">
-                {combinedStaffList.length} Active QC Inspector{combinedStaffList.length !== 1 ? 's' : ''} available
+                {presentCount} Present / {combinedStaffList.length} Total (Present-only assignment)
               </span>
             </label>
 
@@ -412,15 +423,18 @@ export function QCStaffAllocationModal({
               disabled={!!initialAllocation}
               className="w-full bg-zinc-950 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white font-medium focus:outline-none focus:border-purple-500"
             >
-              <option value="">-- Choose QC Inspector ({combinedStaffList.length} Available) --</option>
-              {filteredStaffList.map((s: any) => {
-                const isAbsent = s.attendanceStatus === 'ABSENT' || s.attendanceStatus === 'ON_LEAVE' || s.status === 'on_leave';
-                return (
-                  <option key={s.id} value={s.id} disabled={isAbsent}>
-                    {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'} • [{s.unitName || 'Unit 1'}]{isAbsent ? ' ⚠️ [ABSENT TODAY]' : ''}
-                  </option>
-                );
-              })}
+              <option value="">-- Choose PRESENT QC Inspector ({presentCount} Present) --</option>
+              {[...filteredStaffList]
+                .sort((a: any, b: any) => Number(isQCPresent(b)) - Number(isQCPresent(a)))
+                .map((s: any) => {
+                  const present = isQCPresent(s);
+                  const attLabel = String(s.attendanceStatus || 'ABSENT').replace('_', ' ');
+                  return (
+                    <option key={s.id} value={s.id} disabled={!present}>
+                      {s.name} ({s.staffId}) — {s.designation} • RFID: {s.nfcCardId || 'No Card'} • [{s.unitName || 'Unit 1'}]{!present ? ` ⚠️ [${attLabel} — CANNOT ASSIGN]` : ' ✓ [PRESENT]'}
+                    </option>
+                  );
+                })}
             </select>
 
             {/* Selected Inspector Badge */}
