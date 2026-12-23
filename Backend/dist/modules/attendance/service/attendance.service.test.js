@@ -4,7 +4,10 @@ const attendance_service_1 = require("./attendance.service");
 const client_1 = require("@prisma/client");
 jest.mock("../../../config/prisma", () => ({
     __esModule: true,
-    default: {},
+    default: {
+        worker: { update: jest.fn() },
+        bundle: { findFirst: jest.fn() },
+    },
 }));
 jest.mock("../../websocket", () => ({
     websocketService: {

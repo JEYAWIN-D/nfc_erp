@@ -460,19 +460,51 @@ class QCService {
     // ═══════════════════════════════════════════════════════════════════════
     async submitInspectionResults(sessionId, dto) {
         const session = await this.repo.findSessionById(sessionId);
-        if (!session)
-            throw new Error('QC Inspection session not found');
+        if (!session) {
+            const err = new Error('QC Inspection session not found');
+            err.status = 404;
+            throw err;
+        }
+        // Prevent overwriting already finalized/closed QC records
+        if (session.status === 'SUPERVISOR_CLOSED' ||
+            (session.status === 'COMPLETED' && Boolean(session.overallResult) && (session.totalChecked || 0) > 0)) {
+            const err = new Error('QC inspection record is already finalized and cannot be overwritten.');
+            err.status = 409;
+            throw err;
+        }
+        // Enforce Total Inspected = Verified/Pass + Defective + Rework + Rejected
+        const totalChecked = Number(dto.totalChecked) || 0;
+        const verifiedQty = Number(dto.verifiedQty) || 0;
+        const defectiveQty = Number(dto.defectiveQty) || 0;
+        const reworkQty = Number(dto.reworkQty) || 0;
+        const rejectedQty = Number(dto.rejectedQty) || 0;
+        if (verifiedQty < 0 || defectiveQty < 0 || reworkQty < 0 || rejectedQty < 0 || totalChecked < 0) {
+            const err = new Error('QC quantities cannot be negative.');
+            err.status = 400;
+            throw err;
+        }
+        const tallySum = verifiedQty + defectiveQty + reworkQty + rejectedQty;
+        if (totalChecked > 0 && tallySum !== totalChecked) {
+            const err = new Error(`Invalid QC quantity combination: Verified (${verifiedQty}) + Defective (${defectiveQty}) + Rework (${reworkQty}) + Rejected (${rejectedQty}) = ${tallySum}, expected Total Inspected (${totalChecked}).`);
+            err.status = 400;
+            throw err;
+        }
         // Create defect records if any were recorded
         const createdDefects = [];
         if (dto.defects && dto.defects.length > 0) {
+            if (!session.productionOrderId || !session.bundleId) {
+                const err = new Error('Cannot log defects: QC session is not linked to a valid production order and bundle.');
+                err.status = 400;
+                throw err;
+            }
             let defectIdx = 1;
             for (const d of dto.defects) {
                 const defectCode = `DEF-${Date.now().toString().slice(-6)}-${defectIdx++}`;
                 const record = await this.repo.createDefectRecord({
                     defectCode,
                     sessionId: session.id,
-                    productionOrderId: session.productionOrderId || 1,
-                    bundleId: session.bundleId || 1,
+                    productionOrderId: session.productionOrderId,
+                    bundleId: session.bundleId,
                     machineId: session.machineId || null,
                     productionWorkerId: session.productionWorkerId || null,
                     qcInspectorId: session.qcStaffId,

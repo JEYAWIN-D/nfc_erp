@@ -1,5 +1,15 @@
 import { Request, Response, NextFunction } from 'express';
+import { z } from 'zod';
 import { MachineTypeService } from '../service/machine-type.service';
+
+const createMachineTypeSchema = z.object({
+  code: z.string().trim().min(1, 'Machine type code is required').max(50),
+  name: z.string().trim().min(1, 'Machine type name is required').max(100),
+  description: z.string().trim().max(255).optional().nullable(),
+  status: z.enum(['ACTIVE', 'INACTIVE']).optional(),
+});
+
+const updateMachineTypeSchema = createMachineTypeSchema.partial();
 
 export class MachineTypeController {
   private service = new MachineTypeService();
@@ -15,7 +25,11 @@ export class MachineTypeController {
 
   getById = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const record = await this.service.getById(Number(req.params.id));
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: 'Invalid machine type ID' });
+      }
+      const record = await this.service.getById(id);
       res.status(200).json({ success: true, data: record });
     } catch (error) {
       next(error);
@@ -24,7 +38,8 @@ export class MachineTypeController {
 
   create = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const record = await this.service.create(req.body);
+      const data = createMachineTypeSchema.parse(req.body);
+      const record = await this.service.create(data);
       res.status(201).json({ success: true, data: record });
     } catch (error) {
       next(error);
@@ -33,7 +48,12 @@ export class MachineTypeController {
 
   update = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      const record = await this.service.update(Number(req.params.id), req.body);
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: 'Invalid machine type ID' });
+      }
+      const data = updateMachineTypeSchema.parse(req.body);
+      const record = await this.service.update(id, data);
       res.status(200).json({ success: true, data: record });
     } catch (error) {
       next(error);
@@ -42,7 +62,11 @@ export class MachineTypeController {
 
   delete = async (req: Request, res: Response, next: NextFunction) => {
     try {
-      await this.service.delete(Number(req.params.id));
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: 'Invalid machine type ID' });
+      }
+      await this.service.delete(id);
       res.status(200).json({ success: true, message: "Deleted successfully" });
     } catch (error) {
       next(error);

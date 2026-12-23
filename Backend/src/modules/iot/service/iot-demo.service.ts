@@ -500,6 +500,17 @@ export class IotDemoService {
     const isCurrentlyIn = latestAttendance?.attendanceType === 'IN';
     const nextAttendanceType = isCurrentlyIn ? 'OUT' : 'IN';
 
+    if (nextAttendanceType === 'OUT') {
+      const activeBundle = await prisma.bundle.findFirst({
+        where: { currentWorkerId: worker.id, status: 'IN_PROGRESS' },
+      });
+      if (activeBundle) {
+        throw new Error(
+          `Cannot check out: Worker currently has Bundle ${activeBundle.bundleNumber} in progress. Complete it first.`
+        );
+      }
+    }
+
     if (nextAttendanceType === 'IN') {
       const attStatus = String(worker.attendanceStatus || 'PRESENT').toUpperCase();
       if (worker.status !== 'ACTIVE' || worker.isEligibleProduction === false || attStatus === 'ON_LEAVE' || attStatus === 'ABSENT') {

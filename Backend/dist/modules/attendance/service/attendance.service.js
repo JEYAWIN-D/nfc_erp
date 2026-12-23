@@ -61,6 +61,12 @@ class AttendanceService {
             if (!currentAttendance || currentAttendance.attendanceType === client_1.AttendanceType.OUT) {
                 throw new Error("Worker cannot clock OUT without clocking IN first");
             }
+            const activeBundle = await prisma_1.default.bundle?.findFirst?.({
+                where: { currentWorkerId: workerId, status: "IN_PROGRESS" },
+            });
+            if (activeBundle) {
+                throw new Error(`Cannot clock OUT: Worker currently has Bundle ${activeBundle.bundleNumber} in progress. Complete it first.`);
+            }
         }
         // 6. Create Attendance Record
         const record = await this.attendanceRepo.create({
@@ -124,7 +130,10 @@ class AttendanceService {
         if (!targetWorker) {
             throw new Error(`Worker "${data.workerId}" not found`);
         }
-        // 2. Resolve Active Assignment or fallback
+        // 2. Validate Worker status & resolve Assignment / Shift / Machine / Terminal
+        if (targetWorker.status !== client_1.RecordStatus.ACTIVE) {
+            throw new Error("Worker not found or not active");
+        }
         const activeAssignment = await prisma_1.default.assignment.findFirst({
             where: { workerId: targetWorker.id, status: client_1.RecordStatus.ACTIVE },
             include: { machine: true, shift: true }
@@ -134,18 +143,51 @@ class AttendanceService {
         }) || await prisma_1.default.assignment.findFirst({
             include: { machine: true, shift: true }
         });
-        const firstTerminal = (await prisma_1.default.terminal.findFirst({ where: { status: client_1.RecordStatus.ACTIVE } })) || { id: 1 };
-        const firstShift = activeAssignment?.shift || (await prisma_1.default.shift.findFirst({ where: { status: client_1.RecordStatus.ACTIVE } })) || { id: 1 };
-        const targetMachine = activeAssignment?.machine || (await prisma_1.default.machine.findFirst({ where: { status: client_1.RecordStatus.ACTIVE } })) || { id: 1 };
+        const firstTerminal = (await prisma_1.default.terminal.findFirst({ where: { status: client_1.RecordStatus.ACTIVE } })) ||
+            (await prisma_1.default.terminal.findFirst());
+        const firstShift = activeAssignment?.shift ||
+            (await prisma_1.default.shift.findFirst({ where: { status: client_1.RecordStatus.ACTIVE } })) ||
+            (await prisma_1.default.shift.findFirst());
+        const targetMachine = activeAssignment?.machine ||
+            (await prisma_1.default.machine.findFirst({ where: { status: client_1.RecordStatus.ACTIVE } })) ||
+            (await prisma_1.default.machine.findFirst());
+        if (!activeAssignment || !firstTerminal || !firstShift || !targetMachine) {
+            throw new Error("Missing active assignment, terminal, shift, or machine for manual attendance");
+        }
+        // 3. Enforce parity with IoT tap attendance validation
+        const normalizedType = data.attendanceType === "OUT" ? client_1.AttendanceType.OUT : client_1.AttendanceType.IN;
+        const latestAtt = await prisma_1.default.attendance.findFirst({
+            where: { workerId: targetWorker.id },
+            orderBy: [{ tapTime: "desc" }, { id: "desc" }],
+        });
+        if (normalizedType === client_1.AttendanceType.IN) {
+            if (String(targetWorker.attendanceStatus || "").toUpperCase() === "ON_LEAVE") {
+                throw new Error("Worker is marked ON LEAVE and cannot check IN");
+            }
+            if (latestAtt && latestAtt.attendanceType === client_1.AttendanceType.IN) {
+                throw new Error("Worker has already clocked IN");
+            }
+        }
+        else {
+            if (!latestAtt || latestAtt.attendanceType === client_1.AttendanceType.OUT) {
+                throw new Error("Worker cannot clock OUT without clocking IN first");
+            }
+            const activeBundle = await prisma_1.default.bundle.findFirst({
+                where: { currentWorkerId: targetWorker.id, status: "IN_PROGRESS" },
+            });
+            if (activeBundle) {
+                throw new Error(`Cannot clock OUT: Worker currently has Bundle ${activeBundle.bundleNumber} in progress. Complete it first.`);
+            }
+        }
         const tapTime = data.tapTime ? new Date(data.tapTime) : new Date();
         const record = await prisma_1.default.attendance.create({
             data: {
                 workerId: targetWorker.id,
-                assignmentId: activeAssignment?.id || 1,
+                assignmentId: activeAssignment.id,
                 terminalId: firstTerminal.id,
                 machineId: targetMachine.id,
                 shiftId: firstShift.id,
-                attendanceType: data.attendanceType === "OUT" ? client_1.AttendanceType.OUT : client_1.AttendanceType.IN,
+                attendanceType: normalizedType,
                 tapTime,
             },
             include: {

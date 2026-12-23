@@ -66,6 +66,14 @@ export class AttendanceService {
       if (!currentAttendance || currentAttendance.attendanceType === AttendanceType.OUT) {
         throw new Error("Worker cannot clock OUT without clocking IN first");
       }
+      const activeBundle = await prisma.bundle?.findFirst?.({
+        where: { currentWorkerId: workerId, status: "IN_PROGRESS" },
+      });
+      if (activeBundle) {
+        throw new Error(
+          `Cannot clock OUT: Worker currently has Bundle ${activeBundle.bundleNumber} in progress. Complete it first.`
+        );
+      }
     }
 
     // 6. Create Attendance Record
@@ -145,7 +153,11 @@ export class AttendanceService {
       throw new Error(`Worker "${data.workerId}" not found`);
     }
 
-    // 2. Resolve Active Assignment or fallback
+    // 2. Validate Worker status & resolve Assignment / Shift / Machine / Terminal
+    if (targetWorker.status !== RecordStatus.ACTIVE) {
+      throw new Error("Worker not found or not active");
+    }
+
     const activeAssignment = await prisma.assignment.findFirst({
       where: { workerId: targetWorker.id, status: RecordStatus.ACTIVE },
       include: { machine: true, shift: true }
@@ -156,20 +168,60 @@ export class AttendanceService {
       include: { machine: true, shift: true }
     });
 
-    const firstTerminal = (await prisma.terminal.findFirst({ where: { status: RecordStatus.ACTIVE } })) || { id: 1 };
-    const firstShift = activeAssignment?.shift || (await prisma.shift.findFirst({ where: { status: RecordStatus.ACTIVE } })) || { id: 1 };
-    const targetMachine = activeAssignment?.machine || (await prisma.machine.findFirst({ where: { status: RecordStatus.ACTIVE } })) || { id: 1 };
+    const firstTerminal =
+      (await prisma.terminal.findFirst({ where: { status: RecordStatus.ACTIVE } })) ||
+      (await prisma.terminal.findFirst());
+    const firstShift =
+      activeAssignment?.shift ||
+      (await prisma.shift.findFirst({ where: { status: RecordStatus.ACTIVE } })) ||
+      (await prisma.shift.findFirst());
+    const targetMachine =
+      activeAssignment?.machine ||
+      (await prisma.machine.findFirst({ where: { status: RecordStatus.ACTIVE } })) ||
+      (await prisma.machine.findFirst());
+
+    if (!activeAssignment || !firstTerminal || !firstShift || !targetMachine) {
+      throw new Error("Missing active assignment, terminal, shift, or machine for manual attendance");
+    }
+
+    // 3. Enforce parity with IoT tap attendance validation
+    const normalizedType = data.attendanceType === "OUT" ? AttendanceType.OUT : AttendanceType.IN;
+    const latestAtt = await prisma.attendance.findFirst({
+      where: { workerId: targetWorker.id },
+      orderBy: [{ tapTime: "desc" }, { id: "desc" }],
+    });
+
+    if (normalizedType === AttendanceType.IN) {
+      if (String((targetWorker as any).attendanceStatus || "").toUpperCase() === "ON_LEAVE") {
+        throw new Error("Worker is marked ON LEAVE and cannot check IN");
+      }
+      if (latestAtt && latestAtt.attendanceType === AttendanceType.IN) {
+        throw new Error("Worker has already clocked IN");
+      }
+    } else {
+      if (!latestAtt || latestAtt.attendanceType === AttendanceType.OUT) {
+        throw new Error("Worker cannot clock OUT without clocking IN first");
+      }
+      const activeBundle = await prisma.bundle.findFirst({
+        where: { currentWorkerId: targetWorker.id, status: "IN_PROGRESS" },
+      });
+      if (activeBundle) {
+        throw new Error(
+          `Cannot clock OUT: Worker currently has Bundle ${activeBundle.bundleNumber} in progress. Complete it first.`
+        );
+      }
+    }
 
     const tapTime = data.tapTime ? new Date(data.tapTime) : new Date();
 
     const record = await prisma.attendance.create({
       data: {
         workerId: targetWorker.id,
-        assignmentId: activeAssignment?.id || 1,
+        assignmentId: activeAssignment.id,
         terminalId: firstTerminal.id,
         machineId: targetMachine.id,
         shiftId: firstShift.id,
-        attendanceType: data.attendanceType === "OUT" ? AttendanceType.OUT : AttendanceType.IN,
+        attendanceType: normalizedType,
         tapTime,
       },
       include: {

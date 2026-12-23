@@ -17,5 +17,14 @@ exports.createProductionOrderSchema = zod_1.z.object({
 });
 exports.updateProductionOrderSchema = exports.createProductionOrderSchema.partial();
 exports.updateProductionOrderStatusSchema = zod_1.z.object({
-    status: zod_1.z.enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "CLOSED"]),
+    status: zod_1.z.enum([
+        "DRAFT",
+        "PLANNED",
+        "READY_FOR_PRODUCTION",
+        "RUNNING",
+        "IN_PROGRESS",
+        "QC",
+        "COMPLETED",
+        "CLOSED",
+    ]),
 });

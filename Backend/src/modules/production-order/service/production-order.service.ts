@@ -76,7 +76,28 @@ export class ProductionOrderService {
   }
 
   async changeStatus(id: number, status: OrderStatus) {
-    await this.findById(id);
+    const order = await this.findById(id);
+
+    // Block backwards transitions out of terminal states (COMPLETED / CLOSED)
+    if (order.status === OrderStatus.CLOSED) {
+      if (status !== order.status) {
+        throw new Error(`Cannot transition order from terminal status ${order.status} to ${status}`);
+      }
+    }
+    if (order.status === OrderStatus.COMPLETED && status !== OrderStatus.COMPLETED && status !== OrderStatus.CLOSED) {
+      throw new Error(`Cannot transition completed order back to ${status}`);
+    }
+
+    // Block starting production without valid planning tasks and bundles
+    const isStartingProduction = status === OrderStatus.RUNNING || status === OrderStatus.IN_PROGRESS;
+    if (isStartingProduction) {
+      const hasTasks = Array.isArray(order.productionTasks) && order.productionTasks.length > 0;
+      const hasBundles = Array.isArray(order.bundles) && order.bundles.length > 0;
+      if (!hasTasks || !hasBundles) {
+        throw new Error("Cannot start production: order must have planned tasks and bundles first.");
+      }
+    }
+
     const updated = await this.repository.changeStatus(id, status);
 
     websocketService.publish("production-order.updated", { orderId: id, status });

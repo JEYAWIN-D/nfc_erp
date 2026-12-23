@@ -88,6 +88,9 @@ export class IotCommandService {
       return existing; // Idempotent handling
     }
 
+    const ackStatus = String(deviceAcknowledgement?.status || '').toUpperCase();
+    const isFailure = ackStatus === 'FAILED' || ackStatus === 'REJECTED' || ackStatus === 'ERROR';
+
     const acknowledgedAt = new Date();
     const sentTime = existing.sent_at ? new Date(existing.sent_at).getTime() : acknowledgedAt.getTime();
     const responseTimeMs = Math.max(0, acknowledgedAt.getTime() - sentTime);
@@ -95,8 +98,8 @@ export class IotCommandService {
     const updated = await (prisma as any).iot_command_logs.update({
       where: { command_uuid: commandUuid },
       data: {
-        acknowledgement_status: 'ACKNOWLEDGED',
-        delivery_status: 'ACKNOWLEDGED',
+        acknowledgement_status: isFailure ? 'FAILED' : 'ACKNOWLEDGED',
+        delivery_status: isFailure ? 'FAILED' : 'ACKNOWLEDGED',
         device_acknowledgement: deviceAcknowledgement,
         acknowledged_at: acknowledgedAt,
         response_time_ms: responseTimeMs,

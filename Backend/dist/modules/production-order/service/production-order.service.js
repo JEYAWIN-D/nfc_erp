@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.ProductionOrderService = void 0;
 const production_order_repository_1 = require("../repository/production-order.repository");
+const client_1 = require("@prisma/client");
 const prisma_1 = __importDefault(require("../../../config/prisma"));
 const websocket_1 = require("../../websocket");
 class ProductionOrderService {
@@ -64,7 +65,25 @@ class ProductionOrderService {
         return updated;
     }
     async changeStatus(id, status) {
-        await this.findById(id);
+        const order = await this.findById(id);
+        // Block backwards transitions out of terminal states (COMPLETED / CLOSED)
+        if (order.status === client_1.OrderStatus.CLOSED) {
+            if (status !== order.status) {
+                throw new Error(`Cannot transition order from terminal status ${order.status} to ${status}`);
+            }
+        }
+        if (order.status === client_1.OrderStatus.COMPLETED && status !== client_1.OrderStatus.COMPLETED && status !== client_1.OrderStatus.CLOSED) {
+            throw new Error(`Cannot transition completed order back to ${status}`);
+        }
+        // Block starting production without valid planning tasks and bundles
+        const isStartingProduction = status === client_1.OrderStatus.RUNNING || status === client_1.OrderStatus.IN_PROGRESS;
+        if (isStartingProduction) {
+            const hasTasks = Array.isArray(order.productionTasks) && order.productionTasks.length > 0;
+            const hasBundles = Array.isArray(order.bundles) && order.bundles.length > 0;
+            if (!hasTasks || !hasBundles) {
+                throw new Error("Cannot start production: order must have planned tasks and bundles first.");
+            }
+        }
         const updated = await this.repository.changeStatus(id, status);
         websocket_1.websocketService.publish("production-order.updated", { orderId: id, status });
         websocket_1.websocketService.publish(websocket_1.WEBSOCKET_EVENTS.DASHBOARD_REFRESH, {});

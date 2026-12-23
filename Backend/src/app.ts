@@ -57,6 +57,22 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
     });
   }
 
+  // Handle Prisma / Driver-Adapter Foreign Key Constraint (P2003 / PG 23001 / 23503) -> 409 Conflict
+  const pgOrigCode = err.meta?.driverAdapterError?.cause?.originalCode;
+  const isFkError =
+    err.code === "P2003" ||
+    pgOrigCode === "23001" ||
+    pgOrigCode === "23503" ||
+    (typeof err.message === "string" &&
+      (err.message.includes("violates RESTRICT") || err.message.includes("foreign key constraint")));
+  if (isFkError) {
+    return res.status(409).json({
+      success: false,
+      error: "Cannot delete or modify record because it is referenced by existing records.",
+      message: "Cannot delete or modify record because it is referenced by existing records.",
+    });
+  }
+
   // Handle Zod Schema Validation Errors
   if (err.name === "ZodError") {
     return res.status(400).json({

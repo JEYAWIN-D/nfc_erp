@@ -83,7 +83,7 @@ class IotController {
                     tapTime: parsedTapTime,
                     receivedAt: new Date(),
                     isOffline: !!req.body.isOffline,
-                    kind: kind || null,
+                    kind: kind ? String(kind) : 'NFC_TAP',
                     direction: direction || null,
                     outcome: 'pending',
                     reason: 'awaiting_processing',

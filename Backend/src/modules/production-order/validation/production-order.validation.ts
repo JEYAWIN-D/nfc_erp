@@ -17,5 +17,14 @@ export const createProductionOrderSchema = z.object({
 export const updateProductionOrderSchema = createProductionOrderSchema.partial();
 
 export const updateProductionOrderStatusSchema = z.object({
-  status: z.enum(["PLANNED", "IN_PROGRESS", "COMPLETED", "CLOSED"]),
+  status: z.enum([
+    "DRAFT",
+    "PLANNED",
+    "READY_FOR_PRODUCTION",
+    "RUNNING",
+    "IN_PROGRESS",
+    "QC",
+    "COMPLETED",
+    "CLOSED",
+  ]),
 });

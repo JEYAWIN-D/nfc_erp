@@ -89,6 +89,36 @@ export class IotService {
 
         return { action: "SCAN_OUT", bundle: tag.bundle.bundleNumber, operation: operation.operationName, movedToQC: isFinalOperation };
       } else {
+        // SCAN IN — enforce sequential stage, ownership, and single-active-bundle rules
+        if (tag.bundle.currentOperationId && Number(tag.bundle.currentOperationId) !== Number(operation.id)) {
+          throw new Error(
+            `Sequential Gate: Bundle ${tag.bundle.bundleNumber} is not yet released to ${operation.operationName}.`
+          );
+        }
+        if (
+          tag.bundle.status === "IN_PROGRESS" &&
+          tag.bundle.currentWorkerId &&
+          Number(tag.bundle.currentWorkerId) !== Number(worker.id)
+        ) {
+          throw new Error(
+            `Bundle ${tag.bundle.bundleNumber} is currently In Progress with another operator.`
+          );
+        }
+        if (tx.bundle?.findFirst) {
+          const activeOtherBundle = await tx.bundle.findFirst({
+            where: {
+              currentWorkerId: worker.id,
+              status: "IN_PROGRESS",
+              id: { not: tag.bundle.id },
+            },
+          });
+          if (activeOtherBundle) {
+            throw new Error(
+              `Operator already has Bundle ${activeOtherBundle.bundleNumber} in progress. Complete it before starting another.`
+            );
+          }
+        }
+
         // SCAN IN
         const newLog = await tx.bundleStageLog.create({
           data: { bundleId: tag.bundle.id, tagId: tag.id, operationId: operation.id, operatorId: worker.id, inTime: new Date() }

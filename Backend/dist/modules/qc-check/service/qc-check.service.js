@@ -56,6 +56,17 @@ class QCCheckService {
             if (dto.qcTier === 'FINAL_QC' && dto.status === 'PASS' && bundle.status === 'QC_COMPLETED') {
                 throw new Error('Bundle already QC completed — duplicate scan ignored');
             }
+            // Mandatory piece-count reconciliation: Total Inspected (bundle.quantity) = Pass + Reject + Rework
+            const passQty = dto.passQuantity ?? 0;
+            const rejectQty = dto.rejectQuantity ?? 0;
+            const reworkQty = dto.reworkQuantity ?? 0;
+            if (passQty < 0 || rejectQty < 0 || reworkQty < 0) {
+                throw new Error('QC quantities cannot be negative');
+            }
+            const totalInspected = passQty + rejectQty + reworkQty;
+            if (totalInspected !== bundle.quantity) {
+                throw new Error(`Invalid QC quantity breakdown: Pass (${passQty}) + Reject (${rejectQty}) + Rework (${reworkQty}) = ${totalInspected}, expected Bundle Quantity (${bundle.quantity})`);
+            }
             if (dto.operationId) {
                 const op = await tx.operation.findUnique({ where: { id: dto.operationId } });
                 if (!op)

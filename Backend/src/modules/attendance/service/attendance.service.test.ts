@@ -3,7 +3,10 @@ import { AttendanceType, RecordStatus } from "@prisma/client";
 
 jest.mock("../../../config/prisma", () => ({
   __esModule: true,
-  default: {},
+  default: {
+    worker: { update: jest.fn() },
+    bundle: { findFirst: jest.fn() },
+  },
 }));
 
 jest.mock("../../websocket", () => ({

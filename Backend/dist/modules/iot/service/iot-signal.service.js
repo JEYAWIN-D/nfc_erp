@@ -13,6 +13,9 @@ class IotSignalService {
      * Performs deduplication, database transaction, audit logging, and WebSocket broadcasting.
      */
     async processSignal(signal) {
+        if (!signal || !signal.event_type || !signal.device_id) {
+            throw new Error("Invalid IoT signal: event_type and device_id are required.");
+        }
         const startTime = Date.now();
         const eventUuid = signal.event_id || `IOT-EVT-${Date.now()}-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
         const receivedTimestamp = new Date();
